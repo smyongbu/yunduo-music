@@ -1,0 +1,30 @@
+#phoneApp {
+  .real-library-tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 16px}
+  .real-library-tools button{background:#24382e;color:#8ee6b4;font-size:12px;min-height:36px;padding:0 12px;border-radius:8px}
+  .library-song-head{display:flex;flex:1;min-width:0;text-align:left;background:transparent;padding:0;color:inherit}
+  .mini-cover img,.collection-art img,.music-cover img,.drawer-cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .music-cover,.drawer-cover,.collection-art,.mini-cover{overflow:hidden}
+  .music-info{position:relative;padding-right:42px}
+  #musicFavorite{position:absolute;right:0;top:0;background:transparent;color:#00e887;font-size:29px;width:40px}
+  #showMusicLyrics{background:transparent;font-size:13px;color:#9c9ca1;padding:0 8px}
+  #showMusicLyrics[aria-pressed=true]{color:#00e887}
+  #musicLyricPanel{min-height:250px;flex:1;max-height:45cqh;overflow:auto;padding:20px 0;scrollbar-width:none}
+  #musicLyricPanel button{display:block;width:100%;min-height:48px;padding:10px 0;background:transparent;color:#8f8f95;text-align:center;line-height:1.6;font-size:16px}
+  #musicLyricPanel .current{color:#00e887;font-size:18px}
+  #musicTools{max-height:85vh}
+  #toolBody{margin-top:14px}
+  #toolBody p{margin:12px 0;color:#a8a8af;overflow-wrap:anywhere}
+  .tool-action{display:block;width:100%;background:transparent;text-align:left;padding:12px 0;color:#eeeef0;border-bottom:1px solid #333338;font-size:14px}
+  .tool-action:focus-visible,.tool-action:hover{color:#00e887}
+  .tool-field{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0;font-size:13px;color:#bbbcc2}
+  .tool-field input:not([type=checkbox]){width:100%;min-height:42px;padding:8px 12px;border:1px solid #45454b;border-radius:8px;background:#131315;color:white;font:inherit}
+  .tool-field input[type=checkbox]{accent-color:#00e887;width:20px;height:20px}
+  .tool-row{display:flex;gap:12px;border-bottom:1px solid #303035}
+  .tool-row button{background:transparent;color:#ddd;flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;font-size:13px}
+  .tool-row button:last-child{flex:0 0 48px;color:#83d5a7}
+  .remote-form{display:block}
+}
+
+#phoneApp {#musicLyricPanel small{display:block;font-size:12px;color:#a2a2aa;margin-top:5px}#musicLyricPanel span.sung{color:#00e887}.collection-caption button{background:transparent;color:#00e887}#collectionHeading button{background:transparent;color:#00e887;margin-left:10px;font-size:12px}}
+
+#phoneApp .tool-field select{width:100%;min-height:44px;background:#171719;color:#eee;border:1px solid #45454b;border-radius:8px;padding:8px;font:inherit}

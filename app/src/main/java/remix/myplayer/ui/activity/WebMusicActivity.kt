@@ -1,0 +1,490 @@
+package remix.myplayer.ui.activity
+
+import android.content.Intent
+import android.graphics.Color
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Build
+import android.provider.OpenableColumns
+import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import remix.myplayer.data.db.room.entity.PlayList
+import remix.myplayer.data.db.room.entity.WebDav
+import remix.myplayer.data.model.audio.Song
+import remix.myplayer.data.prefs.SettingPrefs
+import remix.myplayer.helper.AudioTagWriter
+import remix.myplayer.helper.AudioTagFile
+import remix.myplayer.lyric.provider.EmbeddedProvider
+import remix.myplayer.helper.EQHelper
+import remix.myplayer.helper.SleepTimer
+import remix.myplayer.lyric.LyricManager
+import remix.myplayer.lyric.PerWordLyricLine
+import remix.myplayer.lyric.provider.ILyricsProvider
+import remix.myplayer.data.model.misc.LyricOrder
+import remix.myplayer.data.model.smb.SmbClientDelegateProvider
+import remix.myplayer.data.db.room.entity.Smb
+import remix.myplayer.repo.SmbRepository
+import remix.myplayer.repo.ArtistRepository
+import remix.myplayer.misc.MediaScanner
+import com.bumptech.glide.Glide
+import java.io.ByteArrayOutputStream
+import remix.myplayer.repo.HistoryRepository
+import remix.myplayer.repo.PlayListRepository
+import remix.myplayer.repo.SongRepository
+import remix.myplayer.repo.WebDavRepository
+import remix.myplayer.repo.usecase.PlayFromUriUseCase
+import remix.myplayer.service.Command
+import remix.myplayer.service.MusicService
+import remix.myplayer.service.MusicServiceRemote
+import remix.myplayer.service.playback.MusicStateSource
+import remix.myplayer.ui.activity.base.BaseMusicActivity
+import remix.myplayer.ui.nav.MessageNotifier
+import remix.myplayer.util.Util
+import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
+import java.io.ByteArrayInputStream
+import java.io.File
+import javax.inject.Inject
+
+/** 本地网页为唯一主界面，服务、数据库及媒体能力复用 APlayer。 */
+@AndroidEntryPoint
+class ComposeActivity : BaseMusicActivity() {
+    @Inject lateinit var songs: SongRepository
+    @Inject lateinit var lists: PlayListRepository
+    @Inject lateinit var history: HistoryRepository
+    @Inject lateinit var dav: WebDavRepository
+    @Inject lateinit var prefs: SettingPrefs
+    @Inject lateinit var lyrics: LyricManager
+    @Inject lateinit var lyricProviders: Set<@JvmSuppressWildcards ILyricsProvider>
+    @Inject lateinit var smbRepo: SmbRepository
+    @Inject lateinit var smbProvider: SmbClientDelegateProvider
+    @Inject lateinit var playFromUri: PlayFromUriUseCase
+    @Inject lateinit var artists: ArtistRepository
+    private val mediaScanner by lazy { MediaScanner(this) }
+    private lateinit var web: WebView
+    private var ready = false
+    private var knownSongs = emptyList<Song>()
+    private val remoteSongs = mutableMapOf<String, Song>()
+    private val origin = "https://appassets.androidplatform.net"
+    private var documentRequestId: String? = null
+    private var exportContent = ""
+    private val pickText = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val requestId = documentRequestId ?: return@registerForActivityResult
+        documentRequestId = null
+        lifecycleScope.launch {
+            val data = withContext(Dispatchers.IO) {
+                runCatching { if (uri == null) null else contentResolver.openInputStream(uri)?.use { stream ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) { val count = stream.read(buffer); if (count < 0) break; require(output.size() + count <= 2_000_000); output.write(buffer, 0, count) }
+                    output.toByteArray().toString(Charsets.UTF_8)
+                } }.getOrNull()
+            }
+            emit("reply", JSONObject().put("id", requestId).put("ok", data != null).put("data", data).put("error", "已取消或文件无法读取"))
+        }
+    }
+    private val saveText = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { contentResolver.openOutputStream(uri)?.use { it.write(exportContent.toByteArray(Charsets.UTF_8)) } }
+        }
+    }
+    private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                uris.forEach { uri ->
+                    try {
+                        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "导入音乐"
+                        val values = ContentValues().apply { put(MediaStore.Audio.Media.DISPLAY_NAME, name); put(MediaStore.Audio.Media.MIME_TYPE, contentResolver.getType(uri) ?: "audio/mpeg"); if (Build.VERSION.SDK_INT >= 29) { put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/听歌与K歌"); put(MediaStore.Audio.Media.IS_PENDING, 1) } }
+                        val target = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: error("创建文件失败")
+                        try {
+                            contentResolver.openInputStream(uri)!!.use { input -> contentResolver.openOutputStream(target)!!.use { input.copyTo(it) } }
+                            if (Build.VERSION.SDK_INT >= 29) contentResolver.update(target, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+                        } catch (e: Exception) { contentResolver.delete(target, null, null); throw e }
+                    } catch (_: Exception) { android.util.Log.e("听歌错误", "导入音乐失败") }
+                }
+            }
+            runCatching { refresh() }.onFailure { emit("notice", "导入后请允许读取音乐，再刷新曲库") }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(13, 13, 13)
+        window.navigationBarColor = Color.rgb(21, 21, 21)
+        web = WebView(this)
+        setContentView(web)
+        web.setBackgroundColor(Color.rgb(13, 13, 13))
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+        web.addJavascriptInterface(Bridge(), "MusicHost")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
+                request.url.host != "appassets.androidplatform.net"
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                val uri = request.url
+                if (uri.scheme != "https" || uri.host != "appassets.androidplatform.net") return emptyResponse()
+                return try {
+                    val path = uri.path.orEmpty().removePrefix("/")
+                    if (path.contains("..")) return emptyResponse()
+                    if (path.startsWith("artist/")) {
+                        val id = path.removePrefix("artist/").toLongOrNull() ?: return emptyResponse()
+                        val artist = artists.allArtists().firstOrNull { it.artistID == id } ?: return emptyResponse()
+                        val bitmap = Glide.with(applicationContext).asBitmap().load(artist).submit(600, 600).get()
+                        val bytes = ByteArrayOutputStream().use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out); out.toByteArray() }
+                        return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bytes))
+                    }
+                    if (path.startsWith("cover/")) {
+                        val id = path.removePrefix("cover/").toLongOrNull() ?: return emptyResponse()
+                        val song = songs.song(id) ?: return emptyResponse()
+                        val embedded = MediaMetadataRetriever().let { retriever ->
+                            try { retriever.setDataSource(this@ComposeActivity, song.contentUri); retriever.embeddedPicture }
+                            finally { retriever.release() }
+                        }
+                        val image = embedded ?: runCatching {
+                            val bitmap = Glide.with(applicationContext).asBitmap().load(song).submit(600, 600).get()
+                            ByteArrayOutputStream().use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out); out.toByteArray() }
+                        }.getOrNull() ?: return emptyResponse()
+                        WebResourceResponse("image/jpeg", null, ByteArrayInputStream(image))
+                    } else {
+                        val mime = when (path.substringAfterLast('.')) {
+                            "html" -> "text/html"; "js" -> "application/javascript"; "css" -> "text/css"
+                            "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
+                        }
+                        WebResourceResponse(mime, "UTF-8", assets.open(path)).apply {
+                            responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")
+                        }
+                    }
+                } catch (_: Exception) { emptyResponse() }
+            }
+            override fun onPageFinished(view: WebView, url: String) { ready = url == "$origin/app/index.html" }
+        }
+        web.loadUrl("$origin/app/index.html")
+        lifecycleScope.launch { MessageNotifier.messages.collect { emit("notice", it) } }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { web.evaluateJavascript("window.NativeMusic?.back()", null) }
+        })
+        lifecycleScope.launch {
+            while (isActive) {
+                if (ready && isForeground) emit("state", state())
+                delay(500)
+            }
+        }
+    }
+
+    override fun onPermissionChanged(has: Boolean) {
+        super.onPermissionChanged(has)
+        if (has && ::web.isInitialized) lifecycleScope.launch { refresh() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val uri = intent?.data
+        if (uri != null && uri.scheme in setOf("content", "file")) {
+            intent = Intent()
+            lifecycleScope.launch { runCatching { playFromUri(uri) } }
+        }
+    }
+
+    override fun onMediaStoreChanged() {
+        super.onMediaStoreChanged()
+        if (::web.isInitialized) lifecycleScope.launch { refresh() }
+    }
+
+    override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
+    private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
+    private fun emit(event: String, data: Any) {
+        if (ready) web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
+    }
+    private fun command(code: Int, extra: (Intent) -> Unit = {}) {
+        check(MusicServiceRemote.service != null) { "播放服务尚未就绪，请稍后重试" }
+        val intent = Intent(MusicService.ACTION_CMD).putExtra(MusicService.EXTRA_COMMAND, code)
+        extra(intent); Util.sendLocalBroadcast(intent)
+    }
+    private fun songJson(song: Song): JSONObject = JSONObject().apply {
+        put("id", song.id.toString()); put("title", song.title); put("artist", song.artist)
+        put("album", song.album); put("genre", song.genre); put("duration", song.duration / 1000.0)
+        val safePath = if (song.isRemote()) Uri.parse(song.data).buildUpon().encodedAuthority(Uri.parse(song.data).host.orEmpty()).build().toString() else song.data
+        put("folder", if (song.isLocal()) File(song.data).parent.orEmpty() else "远程音乐"); put("path", safePath)
+        put("modified", song.dateModified); put("cover", if (song.isLocal()) "$origin/cover/${song.id}" else "")
+        put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
+    }
+    private fun state(): JSONObject {
+        val state = MusicStateSource.currentPlaybackUiState
+        val progress = MusicStateSource.currentProgressState
+        return JSONObject().apply {
+            put("song", songJson(state.song)); put("playing", state.isPlaying)
+            put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
+            put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
+            put("sleepRemaining", SleepTimer.getMillisUntilFinish())
+            put("lyricOffset", lyrics.offset / 1000.0)
+            put("lyric", JSONArray(lyrics.lyrics.orEmpty().map {
+                val line = JSONObject().put("time", it.time / 1000.0).put("text", it.content).put("translation", it.translation)
+                if (it is PerWordLyricLine) line.put("words", JSONArray(it.words.map { word -> JSONObject().put("time", word.time / 1000.0).put("text", word.content) }))
+                line
+            }))
+        }
+    }
+    private suspend fun refresh(): JSONObject {
+        check(hasPermission) { "请先允许读取手机音乐" }
+        val data = withContext(Dispatchers.IO) {
+            knownSongs = songs.allSongs()
+            JSONObject().put("songs", JSONArray(knownSongs.map(::songJson)))
+                .put("playlists", JSONArray(lists.allPlayLists().first().map { JSONObject().put("id", it.id.toString()).put("name", it.name).put("songs", JSONArray(it.audioIds.map(Long::toString))) }))
+                .put("history", JSONArray(history.allHistories().first().map { JSONObject().put("id", it.audio_id.toString()).put("count", it.play_count).put("at", it.last_play) }))
+        }
+        emit("library", data); return data
+    }
+    private suspend fun resolve(id: String): Song = remoteSongs[id] ?: withContext(Dispatchers.IO) { songs.song(id.toLong()) } ?: error("歌曲已不存在")
+
+    inner class Bridge {
+        @JavascriptInterface fun request(raw: String) {
+            if (raw.length > 2_000_000) return
+            lifecycleScope.launch {
+                var id = ""
+                try {
+                    val request = JSONObject(raw); id = request.getString("id")
+                    val args = request.optJSONObject("args") ?: JSONObject()
+                    val result: Any = when (request.getString("action")) {
+                        "library" -> refresh()
+                        "importAudio" -> { pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
+                        "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
+                        "exportText" -> { exportContent = args.getString("text"); saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
+                        "state" -> state()
+                        "play" -> {
+                            val selected = args.getString("id")
+                            val ids = args.optJSONArray("queue") ?: JSONArray().put(selected)
+                            val queue = (0 until ids.length()).map { resolve(ids.getString(it)) }
+                            val at = queue.indexOfFirst { it.id.toString() == selected }.coerceAtLeast(0)
+                            val service = MusicServiceRemote.service ?: error("播放服务尚未就绪")
+                            service.setPlayQueue(queue, Intent().putExtra(MusicService.EXTRA_COMMAND, Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION, at))
+                            true
+                        }
+                        "toggle" -> { command(Command.PLAY_PAUSE); true }
+                        "pause" -> { command(Command.PAUSE); true }
+                        "background" -> { moveTaskToBack(true); true }
+                        "exit" -> { command(Command.CLOSE_NOTIFY); moveTaskToBack(true); true }
+                        "next" -> { command(Command.SKIP_TO_NEXT); true }
+                        "previous" -> { command(Command.SKIP_TO_PREVIOUS); true }
+                        "seek" -> { val seconds = args.getDouble("seconds"); require(seconds.isFinite() && seconds >= 0); command(Command.SEEK_TO) { it.putExtra(MusicService.EXTRA_PROGRESS, (seconds * 1000).toLong()) }; true }
+                        "mode" -> { command(Command.CHANGE_MODEL); true }
+                        "favorite" -> {
+                            val songId = args.getString("id").toLong()
+                            if (songId == MusicStateSource.currentPlaybackUiState.song.id) command(Command.LOVE)
+                            else withContext(Dispatchers.IO) { lists.toggleFavorite(songId) }
+                            refresh()
+                        }
+                        "queue" -> withContext(Dispatchers.IO) { JSONArray((MusicServiceRemote.service?.playback?.getPlaylist() ?: emptyList()).map(::songJson)) }
+                        "enqueue" -> { val song = resolve(args.getString("id")); if (args.optBoolean("next")) command(Command.ADD_TO_NEXT_SONG) { it.putExtra(MusicService.EXTRA_SONG, song) } else MusicServiceRemote.insertToQueue(listOf(song)); true }
+                        "queueRemove" -> { MusicServiceRemote.removeFromQueue(listOf(args.getString("id").toLong())); true }
+                        "playlistCreate" -> { val name = args.getString("name").trim(); require(name.isNotEmpty() && name.length <= 100); check(!lists.checkPlayListExist(name)) { "已存在同名歌单" }; lists.insertPlayList(name); refresh() }
+                        "playlistSave" -> { val list = lists.observePlayList(args.getString("id").toLong()).first() ?: error("歌单不存在"); val ids = args.getJSONArray("songs"); val audioIds = ArrayList((0 until ids.length()).map { ids.getString(it).toLong() }); lists.updatePlayList(list.copy(name = args.optString("name", list.name), audioIds = audioIds)); refresh() }
+                        "playlistDelete" -> { val key = args.getString("id").toLong(); require(key != 1L) { "我的最爱不能删除" }; lists.deletePlayList(key); refresh() }
+                        "clearHistory" -> { history.clear(); refresh() }
+                        "sleep" -> { val minutes = args.getInt("minutes"); require(minutes in 0..1440); if (SleepTimer.isTicking()) SleepTimer.toggleTimer(1); if (minutes > 0) SleepTimer.toggleTimer(minutes * 60_000L); true }
+                        "speed" -> { val speed = args.getDouble("value"); require(speed in 0.25..3.0); prefs.speed = speed.toString(); true }
+                        "settings" -> JSONObject(prefs.sp.all.filterKeys { it !in setOf("last_song", "library") })
+                        "settingSave" -> {
+                            val key = args.getString("key"); val old = prefs.sp.all[key] ?: error("未知设置")
+                            require(!key.contains("color") && !key.contains("theme")) { "保留现有黑绿主题" }
+                            val edit = prefs.sp.edit()
+                            when (old) { is Boolean -> edit.putBoolean(key, args.getBoolean("value")); is Int -> edit.putInt(key, args.getInt("value")); is Float -> edit.putFloat(key, args.getDouble("value").toFloat()); is String -> edit.putString(key, args.getString("value")); else -> error("不支持此设置类型") }
+                            edit.apply(); true
+                        }
+                        "volume" -> { val value = args.getDouble("value"); require(value in 0.0..1.0); MusicServiceRemote.service?.playback?.setVolume(value.toFloat()); true }
+                        "eq" -> { EQHelper.init(this@ComposeActivity, MusicServiceRemote.getAudioSessionId() ?: 0, true); JSONObject().put("bands", EQHelper.bandNumber.toInt()).put("min", EQHelper.minLevel.toInt()).put("max", EQHelper.maxLevel.toInt()).put("enabled", EQHelper.enable).put("values", JSONArray((0 until EQHelper.bandNumber.toInt()).map { JSONObject().put("hz", EQHelper.getCenterFreq(it)).put("level", EQHelper.getBandLevel(it).toInt()) })) }
+                        "eqSave" -> { EQHelper.updateEnable(args.getBoolean("enabled")); if (args.has("band")) EQHelper.setBandLevel(args.getInt("band"), args.getInt("level")); true }
+                        "eqSystem" -> { EQHelper.startEqualizer(this@ComposeActivity) { }; true }
+                        "desktopLyrics" -> { lyrics.setDesktopLyricEnabled(args.getBoolean("enabled"), this@ComposeActivity); true }
+                        "tagRead" -> { val song = resolve(args.getString("id")); songJson(song) }
+                        "tagSave" -> {
+                            val song = resolve(args.getString("id"))
+                            val metadata = withContext(Dispatchers.IO) { AudioTagFile.readMetadata(File(song.data), readPictures = false)?.propertyMap }
+                            val oldLyrics = withContext(Dispatchers.IO) { runCatching { EmbeddedProvider.extractLyric(song) }.getOrDefault("") }
+                            AudioTagWriter.requestSaveAudioTag(this@ComposeActivity, song, args.getString("title"), args.getString("album"), args.getString("artist"),
+                                AudioTagFile.firstValue(metadata, AudioTagFile.ALBUM_ARTIST), AudioTagFile.firstValue(metadata, AudioTagFile.COMPOSER),
+                                args.optString("genre", song.genre), song.year, song.track ?: "", AudioTagFile.firstValue(metadata, AudioTagFile.DISC_NUMBER), args.optString("lyrics", oldLyrics))
+                            JSONObject().put("pending", true).put("message", "请在系统授权框确认，保存结果以媒体库刷新为准")
+                        }
+                        "remoteList" -> withContext(Dispatchers.IO) {
+                            val server = args.getString("url"); require(Uri.parse(server).scheme == "https") { "远程地址请使用HTTPS" }
+                            val client = OkHttpSardine(); client.setCredentials(args.optString("user"), args.optString("password"))
+                            JSONArray(client.list(server).drop(1).map { JSONObject().put("name", it.name).put("path", it.path).put("directory", it.isDirectory) })
+                        }
+                        "remotePlay" -> {
+                            val url = args.getString("url")
+                            require(Uri.parse(url).scheme == "https") { "远程地址请使用HTTPS" }
+                            val song = Song.Remote(args.getString("title"), "远程音乐", "未知歌手", 0, url, 0, "", "", "", System.currentTimeMillis(), args.optString("user"), args.optString("password"))
+                            remoteSongs[song.id.toString()] = song
+                            val service = MusicServiceRemote.service ?: error("播放服务尚未就绪")
+                            service.setPlayQueue(listOf(song), Intent().putExtra(MusicService.EXTRA_COMMAND, Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION, 0)); true
+                        }
+                        "remoteAccounts" -> withContext(Dispatchers.IO) {
+                            JSONArray(dav.allWebDav().first().map { JSONObject().put("id", it.id).put("name", it.alias).put("url", it.server).put("user", it.account) })
+                        }
+                        "remoteSave" -> withContext(Dispatchers.IO) {
+                            val url = args.getString("url"); require(Uri.parse(url).scheme == "https")
+                            dav.insertOrReplace(WebDav(args.optString("name", "我的网盘"), args.optString("user"), args.optString("password"), url, url)); true
+                        }
+                        "remoteBrowseSaved" -> withContext(Dispatchers.IO) {
+                            val account = dav.allWebDav().first().firstOrNull { it.id == args.getInt("id") } ?: error("账号不存在")
+                            val url = args.optString("url", account.server)
+                            require(Uri.parse(url).host == Uri.parse(account.server).host && Uri.parse(url).scheme == "https")
+                            val client = OkHttpSardine(); client.setCredentials(account.account, account.pwd)
+                            JSONArray(client.list(url).drop(1).map { JSONObject().put("name", it.name).put("path", it.path).put("directory", it.isDirectory) })
+                        }
+                        "remotePlaySaved" -> {
+                            val account = dav.allWebDav().first().firstOrNull { it.id == args.getInt("id") } ?: error("账号不存在")
+                            val url = args.getString("url"); require(Uri.parse(url).host == Uri.parse(account.server).host && Uri.parse(url).scheme == "https")
+                            val song = Song.Remote(args.getString("title"), account.alias, "远程音乐", 0, url, 0, "", "", "", System.currentTimeMillis(), account.account, account.pwd)
+                            remoteSongs[song.id.toString()] = song
+                            MusicServiceRemote.service?.setPlayQueue(listOf(song), Intent().putExtra(MusicService.EXTRA_COMMAND, Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION, 0)) ?: error("播放服务尚未就绪")
+                            true
+                        }
+                        "lyricsReload" -> { lyrics.updateLyrics(MusicStateSource.currentPlaybackUiState.song); true }
+                        "lyricSources" -> JSONArray(lyricProviders.map { JSONObject().put("id", it.id).put("name", it.displayName) })
+                        "lyricSource" -> { val source = lyricProviders.firstOrNull { it.id == args.getString("id") } ?: error("歌词源不存在"); lyrics.updateLyrics(MusicStateSource.currentPlaybackUiState.song, source); true }
+                        "lyricPriority" -> JSONArray(lyrics.lyricPrefs.generalLyricOrder)
+                        "lyricPrioritySave" -> {
+                            val order = args.getJSONArray("sources")
+                            require(order.length() in 1..6)
+                            val valid = setOf("Embedded", "Local", "Kugou", "Netease", "Qq", "Ignore")
+                            val ids = (0 until order.length()).map { order.getString(it) }
+                            require(ids.toSet().size == ids.size && ids.all { it in valid })
+                            lyrics.lyricPrefs.generalLyricOrder = order.toString(); true
+                        }
+                        "scanFolder" -> { val folder = File(args.getString("path")); require(folder.isDirectory && folder.canonicalPath.startsWith(android.os.Environment.getExternalStorageDirectory().canonicalPath + File.separator)); withContext(Dispatchers.IO) { mediaScanner.scan(folder) }; refresh() }
+                        "smbList" -> {
+                            val server = args.getString("server"); require(!server.contains('@') && !server.contains(".."))
+                            val smb = Smb("网络共享", args.optString("domain"), args.optString("user"), args.optString("password"), server, args.getString("share"), "")
+                            val delegate = smbProvider.getDelegate() ?: error("SMB模块尚未安装")
+                            JSONArray(delegate.listFiles(smb, args.optString("path", smb.getRoot())).filter { it.isDirectory || it.isAudio }.map { JSONObject().put("name", it.name).put("path", it.path).put("directory", it.isDirectory) })
+                        }
+                        "smbPlay" -> {
+                            val smb = Smb("网络共享", args.optString("domain"), args.optString("user"), args.optString("password"), args.getString("server"), args.getString("share"), "")
+                            val song = Song.Remote(args.getString("title"), smb.generateUri(args.getString("path")), smb.account, smb.pwd)
+                            remoteSongs[song.id.toString()] = song
+                            MusicServiceRemote.service?.setPlayQueue(listOf(song), Intent().putExtra(MusicService.EXTRA_COMMAND, Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION, 0)) ?: error("播放服务尚未就绪"); true
+                        }
+                        "smbSave" -> {
+                            val smb = Smb(args.getString("name"), args.optString("domain"), args.optString("user"), args.optString("password"), args.getString("server"), args.getString("share"), "")
+                            val delegate = smbProvider.getDelegate() ?: error("SMB模块尚未安装")
+                            delegate.checkConnection(smb); smbRepo.insertOrReplace(smb); true
+                        }
+                        "smbAccounts" -> JSONArray(smbRepo.allSmb().first().map { JSONObject().put("id", it.id).put("name", it.alias).put("root", it.getRoot()) })
+                        "smbSavedList" -> {
+                            val account = smbRepo.allSmb().first().firstOrNull { it.id == args.getInt("id") } ?: error("账号不存在")
+                            val path = args.optString("path", account.getRoot())
+                            require(path.startsWith(account.getRoot()))
+                            val delegate = smbProvider.getDelegate() ?: error("SMB模块尚未安装")
+                            JSONArray(delegate.listFiles(account, path).filter { it.isDirectory || it.isAudio }.map { JSONObject().put("name", it.name).put("path", it.path).put("directory", it.isDirectory) })
+                        }
+                        "smbSavedPlay" -> {
+                            val account = smbRepo.allSmb().first().firstOrNull { it.id == args.getInt("id") } ?: error("账号不存在")
+                            val song = Song.Remote(args.getString("title"), account.generateUri(args.getString("path")), account.account, account.pwd)
+                            remoteSongs[song.id.toString()] = song
+                            MusicServiceRemote.service?.setPlayQueue(listOf(song), Intent().putExtra(MusicService.EXTRA_COMMAND, Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION, 0)) ?: error("播放服务尚未就绪"); true
+                        }
+                        "queueSave" -> {
+                            val ids = args.getJSONArray("songs"); val queue = (0 until ids.length()).map { resolve(ids.getString(it)) }
+                            require(queue.isNotEmpty()); val service = MusicServiceRemote.service ?: error("播放服务尚未就绪")
+                            val previous = MusicStateSource.currentPlaybackUiState; val position = MusicStateSource.currentProgressState.position
+                            service.setPlayQueue(queue)
+                            service.playback.skipTo(queue.indexOfFirst { it.id == previous.song.id }.coerceAtLeast(0))
+                            service.playback.seek(position)
+                            if (previous.isPlaying) service.playback.start() else service.playback.pause()
+                            true
+                        }
+                        "statusLyrics" -> { lyrics.isStatusBarLyricEnabled = args.getBoolean("enabled"); true }
+                        "deleteAudio" -> {
+                            val song = resolve(args.getString("id")); require(song.isLocal())
+                            if (Build.VERSION.SDK_INT >= 30) {
+                                deleteSongLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(MediaStore.createDeleteRequest(contentResolver, listOf(song.contentUri)).intentSender).build())
+                                JSONObject().put("pending", true).put("message", "请在系统确认框中确认，取消不会删除原文件")
+                            } else error("此版本请在系统文件管理器删除原文件后刷新曲库")
+                        }
+                        "lyricsImport" -> {
+                            val song = MusicStateSource.currentPlaybackUiState.song
+                            withContext(Dispatchers.IO) { lyrics.lyricSearcher.importText(song, args.getString("text")) }
+                            lyrics.updateLyrics(song); true
+                        }
+                        "lyricsOffset" -> {
+                            val seconds = args.getDouble("seconds"); require(seconds.isFinite() && seconds in -600.0..600.0)
+                            val song = MusicStateSource.currentPlaybackUiState.song
+                            withContext(Dispatchers.IO) { lyrics.lyricSearcher.saveOffset(song, (seconds * 1000).toLong()) }
+                            lyrics.updateLyrics(song); true
+                        }
+                        "playbackSettings" -> JSONObject().put("断点续播", prefs.playAtBreakPoint).put("淡入淡出", prefs.crossFade)
+                            .put("回放增益", prefs.replayGainEnabled).put("增益峰值保护", prefs.replayGainPeakProtection)
+                            .put("摇动切歌", prefs.shake).put("屏幕常亮", prefs.keepScreenOn).put("显示文件名", prefs.showDisplayName)
+                            .put("循环播放列表", prefs.listLoop).put("定时后播完当前歌曲", prefs.exitAfterTimerFinish)
+                            .put("经典通知样式", prefs.classicNotify).put("显示歌词翻译", lyrics.isTranslationEnabled)
+                        "playbackSettingSave" -> {
+                            val value = args.getBoolean("value")
+                            when (args.getString("name")) {
+                                "断点续播" -> prefs.playAtBreakPoint = value
+                                "淡入淡出" -> prefs.crossFade = value
+                                "回放增益" -> prefs.replayGainEnabled = value
+                                "增益峰值保护" -> prefs.replayGainPeakProtection = value
+                                "摇动切歌" -> prefs.shake = value
+                                "屏幕常亮" -> { prefs.keepScreenOn = value; web.keepScreenOn = value }
+                                "显示文件名" -> prefs.showDisplayName = value
+                                "循环播放列表" -> prefs.listLoop = value
+                                "定时后播完当前歌曲" -> prefs.exitAfterTimerFinish = value
+                                "经典通知样式" -> prefs.classicNotify = value
+                                "显示歌词翻译" -> { lyrics.isTranslationEnabled = value; lyrics.updateLyrics(MusicStateSource.currentPlaybackUiState.song) }
+                                else -> error("未知设置")
+                            }; true
+                        }
+                        "playbackOptions" -> JSONObject().put("自动播放", prefs.autoPlay).put("封面下载", prefs.autoDownloadCover)
+                            .put("解码器", prefs.decoderMode).put("锁屏控制", prefs.lockScreen).put("扫描最小大小KB", prefs.scanSize / 1024)
+                            .put("回放增益模式", prefs.replayGainMode).put("前置增益dB", prefs.replayGainPreampDb).put("低音增强", EQHelper.bassBoostStrength)
+                        "playbackOptionSave" -> {
+                            when (args.getString("name")) {
+                                "自动播放" -> { val v = args.getInt("value"); require(v in 0..2); prefs.autoPlay = v }
+                                "封面下载" -> { val v = args.getInt("value"); require(v in 0..2); prefs.autoDownloadCover = v }
+                                "解码器" -> { val v = args.getInt("value"); require(v in 0..1); prefs.decoderMode = v }
+                                "锁屏控制" -> { val v = args.getInt("value"); require(v in 0..2); prefs.lockScreen = v }
+                                "扫描最小大小KB" -> { val v = args.getInt("value"); require(v in 0..102400); prefs.scanSize = v * 1024 }
+                                "回放增益模式" -> { val v = args.getInt("value"); require(v in 0..1); prefs.replayGainMode = v }
+                                "前置增益dB" -> { val v = args.getDouble("value"); require(v.isFinite() && v in -15.0..15.0); prefs.replayGainPreampDb = v.toFloat() }
+                                "低音增强" -> { val v = args.getInt("value"); require(v in 0..1000); EQHelper.bassBoostStrength = v }
+                                else -> error("未知设置")
+                            }; true
+                        }
+                        else -> error("不支持的操作")
+                    }
+                    emit("reply", JSONObject().put("id", id).put("ok", true).put("data", result))
+                    android.util.Log.i("听歌正常", "操作完成：" + request.getString("action"))
+                } catch (e: Exception) {
+                    // 不记录请求正文或凭据；错误日志只包含操作结果。
+                    android.util.Log.e("听歌错误", e.javaClass.simpleName)
+                    emit("reply", JSONObject().put("id", id).put("ok", false).put("error", if (e is IllegalArgumentException || e is IllegalStateException) e.message ?: "操作失败" else "操作失败，请检查权限、网络或文件"))
+                }
+            }
+        }
+    }
+}
