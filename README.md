@@ -15,6 +15,8 @@ app 复用 APlayer 的音乐服务、ExoPlayer、Room、歌词来源、封面、
 开发编译：gradlew.bat :app:compileFossDebugKotlin :app:processFossDebugMainManifest :feature_smb:compileFossDebugKotlin
 需要 JDK、Android SDK 36、NDK 28.2.13676358、CMake 4.1.2；SDK路径写入不提交的local.properties。默认不配置APK签名。本轮用户明确暂不安装，因此没有创建签名、生成安装交付包或操作手机安装。包名 xyz.karaoke.music，开发变体附加 .debug，不覆盖手机现有 APlayer。
 
+曲库顶部不显示扫描和导入按钮；扫描、导入音乐与导入歌单统一从右上角设置进入。
+
 ## 功能与状态
 具体来源、入口和验证范围见“功能对照.md”。浏览器已验证中文文件导入、真实播放、暂停/切歌、时长、队列、收藏、歌单创建/加入/刷新恢复及歌词安全渲染。安卓源代码和SMB模块开发编译通过；后台、通知、锁屏、耳机、标签写回、真实远程服务器与悬浮歌词均待真机验证，不能当作已验收。
 
