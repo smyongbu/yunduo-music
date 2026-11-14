@@ -29,3 +29,6 @@ fastlane/
 !**/LICENSE*.txt
 **/__pycache__/
 *.pyc
+
+# 原生SDK由校验脚本准备，权重始终按需下载
+app/src/main/jniLibs/

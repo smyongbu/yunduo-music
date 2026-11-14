@@ -78,6 +78,8 @@ class ComposeActivity : BaseMusicActivity() {
     @Inject lateinit var smbProvider: SmbClientDelegateProvider
     @Inject lateinit var playFromUri: PlayFromUriUseCase
     @Inject lateinit var artists: ArtistRepository
+    private val separation by lazy { remix.myplayer.karaoke.LocalSeparation.get(this) }
+    private val generatedSources=mutableMapOf<Long,Long>()
     private val mediaScanner by lazy { MediaScanner(this) }
     private lateinit var web: WebView
     private var ready = false
@@ -237,6 +239,7 @@ class ComposeActivity : BaseMusicActivity() {
         put("album", song.album); put("genre", song.genre); put("duration", song.duration / 1000.0)
         val safePath = if (song.isRemote()) Uri.parse(song.data).buildUpon().encodedAuthority(Uri.parse(song.data).host.orEmpty()).build().toString() else song.data
         put("folder", if (song.isLocal()) File(song.data).parent.orEmpty() else "远程音乐"); put("path", safePath)
+        put("accompaniment", separation.result(song));generatedSources[song.id]?.let{put("sourceSongId",it)}
         put("modified", song.dateModified); put("cover", if (song.isLocal()) "$origin/cover/${song.id}" else "")
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }
@@ -247,6 +250,7 @@ class ComposeActivity : BaseMusicActivity() {
             put("song", songJson(state.song)); put("playing", state.isPlaying)
             put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
             put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
+            put("separation",separation.snapshot())
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
             put("lyricOffset", lyrics.offset / 1000.0)
             put("lyric", JSONArray(lyrics.lyrics.orEmpty().map {
@@ -277,6 +281,17 @@ class ComposeActivity : BaseMusicActivity() {
                     val request = JSONObject(raw); id = request.getString("id")
                     val args = request.optJSONObject("args") ?: JSONObject()
                     val result: Any = when (request.getString("action")) {
+                        "separationStatus" -> separation.snapshot()
+                        "separationStart" -> { val song=resolve(args.getString("id")); separation.enqueue(song); true }
+                        "separationPause" -> { separation.pause(); true }
+                        "separationModelDownload" -> { separation.startDownload(); true }
+                        "separationModelDelete" -> { separation.deleteModel(); true }
+                        "separationPlay" -> {
+                            val original=resolve(args.getString("id"));val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
+                            val song=Song.Remote(original.title,original.album,original.artist,original.duration,Uri.fromFile(file).toString(),file.length(),original.year,original.genre,original.track,original.dateModified,"","")
+                            generatedSources[song.id]=original.id;remoteSongs[song.id.toString()]=song
+                            MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true
+                        }
                         "library" -> refresh()
                         "importAudio" -> { pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }

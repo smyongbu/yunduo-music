@@ -33,3 +33,6 @@
 
 # 修复Android5.0 VerifyError
 -keepclassmembers class androidx.compose.ui.platform.** { *; }
+
+# JNI方法名是分离运行时接口的一部分
+-keep class remix.myplayer.karaoke.NativeSeparator { *; }

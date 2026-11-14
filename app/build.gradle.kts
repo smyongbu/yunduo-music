@@ -196,6 +196,7 @@ androidComponents {
 
 
 dependencies {
+    implementation("org.apache.commons:commons-compress:1.27.1")
     implementation(libs.kotlinx.coroutines)
 //    implementation(libs.kotlinx.serialization)
 

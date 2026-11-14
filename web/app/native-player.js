@@ -4,6 +4,7 @@
   const host = window.MusicHost;
   const pending = new Map();
   let serial = 0, tracks = [], listRows = [], queue = [], activeId = '', player = {}, filter = null;
+  let separationState=null,generationPane=null,separationRevision=null;
   let lyricVisible = false, lyricOffset = 0, sortKey = 'title', sortDirection = 1;
   const native = !!host;
   const fileAudio = new Audio();
@@ -67,6 +68,7 @@
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
     playing=!!data.playing; clearInterval(playTimer);
+    if(data.separation)updateSeparation(data.separation);
     const duration=Math.max(0,Number(data.duration||song?.duration)||0),position=Math.max(0,Number(data.position)||0);
     if(song?.title){$('#singTitle').textContent=song.title;$('#miniTitle').textContent=song.title;$('#musicTitle').textContent=song.title;$('#drawerSong').textContent=song.title;}
     const meta=[song?.artist,song?.album].filter(Boolean).join(' · ');
@@ -110,8 +112,8 @@
     const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
     if(album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
-    // 分离引擎尚未接入，目前没有经过实际文件校验的可用伴奏。
-    if(!listenOnly)parts.unshift('未生成伴奏');
+    // 仅以手机校验过的实际成品判断伴奏状态。
+    if(!listenOnly){const state=song.accompaniment?.status||'missing';parts.unshift(state==='ready'?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏':'未生成伴奏')}
     return parts.join(' · ');
   }
   function visibleTracks(){
@@ -121,7 +123,7 @@
     else if(libraryScope==='recent')songs.sort((a,b)=>(b.modified||0)-(a.modified||0));
     else songs.sort((a,b)=>sortDirection*(sortKey==='duration'?(a.duration||0)-(b.duration||0):String(a[sortKey]||'').localeCompare(String(b[sortKey]||''),'zh-CN')));
     if(filter){if(filter.type==='playlist'){const list=listRows.find(l=>l.id===filter.id);songs=songs.filter(t=>(list?.songs||[]).includes(t.id));const order=playlistSort[filter.id];if(order)songs.sort((a,b)=>order.direction*(order.key==='duration'?(a.duration||0)-(b.duration||0):String(a[order.key]||'').localeCompare(String(b[order.key]||''),'zh-CN')));else songs.sort((a,b)=>(list?.songs||[]).indexOf(a.id)-(list?.songs||[]).indexOf(b.id));}else songs=songs.filter(t=>t[filter.type]===filter.id)}
-    if(category()==='ready')songs=[]; // 听歌引擎不把原曲伪装成已分离伴奏。
+    if(category()==='ready')songs=songs.filter(song=>song.accompaniment?.status==='ready');
     return songs;
   }
   renderLibrary = function(){
@@ -155,9 +157,10 @@
   }
   getSongMeta = name=>{const s=tracks.find(t=>t.id===name||t.title===name)||player.song||{};return {artist:s.artist||'未知歌手',album:s.album||'未知专辑',genre:s.genre||'未知流派'}};
   syncMusicPlayer = ()=>{}; syncMiniPlayer = ()=>{}; // 服务状态是唯一事实来源，不再让演示计时器覆盖它。
-  async function play(id,open=true){const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
+  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(song?.accompaniment?.status!=='ready'){openGeneration(song);return}const result=await perform('separationPlay',{id});if(result!==null)navigate('home');return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
   function installControls(){
-    ['#singPlay','#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>perform('toggle'));
+    $('#miniOpen').onclick=()=>{if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}navigate(listenOnly?'music':'home')};
+    ['#singPlay','#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>{if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}perform('toggle')});
     ['#musicNext','#nextSong','#miniNext'].forEach(id=>$(id).onclick=()=>perform('next'));
     ['#musicPrevious','#previousSong'].forEach(id=>$(id).onclick=()=>perform('previous'));
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));
@@ -178,9 +181,51 @@
     $('#deleteSongs').onclick=()=>{const body=openTool('从曲库隐藏');info(body,'仅隐藏选中歌曲，不删除手机原文件。');action(body,'确认隐藏',()=>{checkedSongs.forEach(id=>deletedSongs.add(id));checkedSongs.clear();sheet.close();renderLibrary()})};
   }
   async function queueSheet(){const data=await perform('queue');if(!data)return;queue=data;const body=openTool('播放队列 · '+queue.length+' 首');queue.forEach((s,index)=>{const row=document.createElement('div');row.className='tool-row';row.append(button(s.title,()=>{sheet.close();perform('play',{id:s.id,queue:queue.map(t=>t.id)})}));if(index>0)row.append(button('上移',async()=>{const ids=queue.map(t=>t.id);[ids[index-1],ids[index]]=[ids[index],ids[index-1]];await perform('queueSave',{songs:ids});sheet.close();queueSheet()}));row.append(button('移除',async()=>{await perform('queueRemove',{id:s.id});sheet.close();queueSheet()}));body.append(row)})}
-  function songActions(song){const body=openTool(song.title);$('#toolTitle').dataset.userText='true';action(body,'立即播放',()=>{sheet.close();play(song.id)});action(body,'下一首播放',()=>perform('enqueue',{id:song.id,next:true}));action(body,'加入播放队列',()=>perform('enqueue',{id:song.id}));action(body,'收藏／取消收藏',()=>perform('favorite',{id:song.id}));action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'K歌／分离',()=>{sheet.close();toast('人声分离模型尚未接入；请先准备伴奏文件')})}
+  function songActions(song){const body=openTool(song.title);$('#toolTitle').dataset.userText='true';action(body,'立即播放',()=>{sheet.close();play(song.id)});action(body,'下一首播放',()=>perform('enqueue',{id:song.id,next:true}));action(body,'加入播放队列',()=>perform('enqueue',{id:song.id}));action(body,'收藏／取消收藏',()=>perform('favorite',{id:song.id}));action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'生成伴奏',()=>openGeneration(song))}
   function selectPlaylist(id){const body=openTool('加入歌单');listRows.forEach(list=>action(body,list.name,async()=>{const songs=Array.from(new Set([...list.songs,id]));if(await perform('playlistSave',{id:list.id,name:list.name,songs})!==null){sheet.close();toast('已加入歌单')}}));}
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
+  function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
+  function updateSeparation(data){
+    separationState=data;
+    if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
+    if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
+    if(generationPane&&sheet.open&&sheet.dataset.title==='离线分离模型')renderGeneration();
+    if(player.song?.sourceSongId)$('.now-song-info p').textContent='伴奏 · 手机本地生成';
+  }
+  function openGeneration(song,modelsOnly=false){
+    if(!modelsOnly&&!song?.id)return toast('请先选择歌曲');
+    const body=openTool(modelsOnly?'离线分离模型':'生成伴奏');
+    if(!modelsOnly){const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title);info(body,'将原曲在手机上分离为伴奏和人声，原文件保持不变。')}
+    const modelText=info(body,'Spleeter 轻量离线分离 · 首次需下载约 33.6 MB，下载后可离线使用。');
+    const status=info(body,native?'正在检查手机模型与任务状态…':'网页开发模式：生成窗口可预览，实际分离在安卓手机上运行。');status.className='separation-status';status.setAttribute('role','status');
+    const progress=document.createElement('progress');progress.max=1;progress.value=0;progress.hidden=true;body.append(progress);
+    const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
+    const begin=action(body,modelsOnly?'下载模型':'开始生成',async()=>{
+      if(!native){error.textContent='当前页面没有安卓本地运行时，无法在网页中执行手机分离。源码已接入手机离线生成，请在后续安卓开发版中运行。';return}
+      error.textContent='';const task=separationState?.task;const ready=(!modelsOnly&&song.accompaniment?.status==='ready')||(!modelsOnly&&task?.songId===song.id&&task?.status==='complete');
+      if(ready){if(await perform('separationPlay',{id:song.id})!==null){sheet.close();navigate('home')}return}
+      const result=await perform(modelsOnly?'separationModelDownload':'separationStart',modelsOnly?{}:{id:song.id});if(result!==null){status.textContent='正在提交本地任务…';begin.disabled=true;setTimeout(()=>{if(generationPane?.begin===begin)begin.disabled=false},1000)}
+    });begin.classList.add('primary');
+    const pause=action(body,'暂停当前任务',()=>perform('separationPause'));pause.hidden=true;
+    if(!modelsOnly)action(body,'管理离线模型',()=>openGeneration(null,true));
+    else action(body,'删除手机模型',()=>{if(!native)return error.textContent='网页没有安装手机模型。';const b=openTool('删除离线模型');info(b,'只删除本应用手机端模型副本，保留已生成伴奏和原曲。');action(b,'确认删除',async()=>{if(await perform('separationModelDelete')!==null)openGeneration(null,true)})});
+    action(body,'稍后处理',()=>sheet.close());
+    generationPane={song,modelsOnly,modelText,status,progress,error,begin,pause};renderGeneration();
+    if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
+  }
+  function renderGeneration(){
+    const pane=generationPane;if(!pane||!separationState)return;const {song,modelsOnly,modelText,status,progress,begin,pause}=pane,model=separationState.model||{},task=separationState.task||{},download=model.download||{};
+    const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(task.status);
+    const same=!modelsOnly&&String(task.songId)===String(song.id);
+    const ready=!modelsOnly&&(song.accompaniment?.status==='ready'||(same&&task.status==='complete'));
+    modelText.textContent=(model.name||'Spleeter 轻量离线分离')+' · 下载 '+bytesLabel(model.bytes||35271738)+' · 手机占用 '+bytesLabel(model.occupied)+' · '+(model.ready?'模型已就绪':'模型尚未安装');
+    status.textContent=ready?'伴奏已就绪，可直接开始K歌。':task.status==='idle'?(model.ready?'模型已就绪，可开始手机本地生成。':'首次生成会先下载并校验离线模型。'):(task.message||'准备生成');
+    if(download.status==='downloading')status.textContent+=' · '+bytesLabel(download.bytes)+' / '+bytesLabel(download.total)+' · '+bytesLabel(download.speed)+'/秒'+(download.remainingSeconds>=0?' · 预计剩余 '+Math.ceil(download.remainingSeconds)+' 秒':'');
+    progress.hidden=!busy;progress.value=Math.max(0,Math.min(1,Number(task.progress)||0));pause.hidden=!busy;
+    begin.disabled=busy;begin.textContent=ready?'开始K歌':task.status==='paused'?(modelsOnly?'继续下载':'继续生成'):(modelsOnly?(model.ready?'校验模型':'下载模型'):'开始生成');
+    if(!modelsOnly&&busy&&!same)status.textContent='另一个任务正在处理：'+(task.title||'离线模型')+'。请等待或暂停当前任务。';
+  }
+  window.LocalKaraoke={models:()=>openGeneration(null,true)};
   function playerTools(){const body=openTool('播放设置');action(body,'播放队列',queueSheet);action(body,'播放速度',()=>{const b=openTool('播放速度');[.5,.75,1,1.25,1.5,2].forEach(value=>action(b,value+'×',()=>perform('speed',{value})))});action(body,'睡眠定时',()=>{const b=openTool('定时停止');[0,15,30,45,60,90].forEach(minutes=>action(b,minutes?minutes+' 分钟':'取消定时',()=>perform('sleep',{minutes})))});action(body,'均衡器',equalizerSheet);action(body,'重新搜索歌词',()=>perform('lyricsReload'));action(body,'歌词来源与优先级',lyricSources);action(body,'导入歌词',()=>pickFiles('.lrc,.txt',importLyrics));action(body,'歌词时间偏移',()=>{const b=openTool('歌词偏移');const offset=input(b,'偏移秒数',String(lyricOffset),'number');action(b,'应用',()=>{const n=Number(offset.value);if(Number.isFinite(n)&&Math.abs(n)<=600){if(native){perform('lyricsOffset',{seconds:n});lyricOffset=0}else{lyricOffset=n;const current=tracks.find(t=>t.id===activeId);if(current){current.lyricOffset=n;persistFile(current,browserFiles.get(activeId))}}sheet.close()}else toast('请输入 -600 到 600 秒')})});action(body,'状态栏歌词',()=>{const b=openTool('状态栏歌词');action(b,'开启',()=>perform('statusLyrics',{enabled:true}));action(b,'关闭',()=>perform('statusLyrics',{enabled:false}))});action(body,'悬浮歌词',()=>{const b=openTool('悬浮歌词');info(b,'安卓需要系统悬浮窗授权。');action(b,'开启',()=>perform('desktopLyrics',{enabled:true}));action(b,'关闭',()=>perform('desktopLyrics',{enabled:false}))});const volume=input(body,'音量（0–100）',String(Math.round(fileAudio.volume*100)),'range');volume.min=0;volume.max=100;volume.oninput=()=>perform('volume',{value:Number(volume.value)/100});}
   async function equalizerSheet(){const eq=await perform('eq');if(!eq)return;const body=openTool('均衡器');if(native&&!eq.values.length){info(body,'当前设备使用系统音效控制面板。');action(body,'打开系统均衡器',()=>perform('eqSystem'));return}const enabled=input(body,'启用','','checkbox');enabled.checked=eq.enabled;enabled.onchange=()=>perform('eqSave',{enabled:enabled.checked});eq.values.forEach((band,index)=>{const slider=input(body,Math.round(band.hz/1000)+' Hz',band.level,'range');slider.min=eq.min;slider.max=eq.max;slider.step=100;slider.onchange=()=>perform('eqSave',{enabled:enabled.checked,band:index,level:Number(slider.value)})});}
 
@@ -347,7 +392,7 @@
     }else if(id==='notification'){
       await nativeFields(['经典通知样式']);if(stillHere())settingEntry(body,'通知栏背景');
     }else if(id==='other'){
-      action(body,'均衡器',equalizerSheet);action(body,'关于',()=>{const b=settingsPage('关于',()=>settingCategory('other'));info(b,'人声分离 · 听歌与独立K歌 0.1.0');info(b,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');info(b,'网页主界面保留本项目黑绿美术；K歌录音与分离尚未接入。')});settingEntry(body,'清除缓存');
+      action(body,'均衡器',equalizerSheet);action(body,'离线分离模型',()=>openGeneration(null,true));action(body,'关于',()=>{const b=settingsPage('关于',()=>settingCategory('other'));info(b,'人声分离 · 听歌与独立K歌 0.1.0');info(b,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');info(b,'网页主界面保留本项目黑绿美术；K歌录音与分离尚未接入。')});settingEntry(body,'清除缓存');
     }
   }
 
@@ -443,7 +488,7 @@
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();
-  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent='原曲 · K歌伴奏尚未接入'};
+  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent=player.song?.sourceSongId?'伴奏 · 手机本地生成':'原曲'};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true);

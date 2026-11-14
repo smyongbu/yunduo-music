@@ -56,3 +56,14 @@ add_custom_command(TARGET blur POST_BUILD
         --remove-section .comment
         $<TARGET_FILE:blur>
         VERBATIM)
+
+# 分离运行时由 tools/prepare_separation_sdk.py 校验准备。
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main/jniLibs/${ANDROID_ABI}/libsherpa-onnx-c-api.so")
+    message(FATAL_ERROR "Run tools/prepare_separation_sdk.py --cache <external-cache> first")
+endif()
+add_library(sherpa_separation SHARED IMPORTED)
+set_target_properties(sherpa_separation PROPERTIES IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/src/main/jniLibs/${ANDROID_ABI}/libsherpa-onnx-c-api.so")
+add_library(karaoke_separation SHARED src/main/cpp/separation/bridge.cpp)
+target_compile_features(karaoke_separation PRIVATE cxx_std_17)
+target_link_libraries(karaoke_separation sherpa_separation ${log-lib})
+target_link_options(karaoke_separation PRIVATE "-Wl,-z,max-page-size=16384")
