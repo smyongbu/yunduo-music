@@ -39,7 +39,8 @@ class DevEntryTests(unittest.TestCase):
         self.assertEqual(status, 200)
         text = body.decode('utf-8')
         self.assertIn('app/native-player.js', text)
-        self.assertIn('可导入真实音频播放', text)
+        self.assertIn('previewDarkMode', text)
+        self.assertNotIn('所有音频操作均为演示', text)
         self.assertNotIn('data-state="complete"', text)
 
     def test_shared_frontend_is_served(self):

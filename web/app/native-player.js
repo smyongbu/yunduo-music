@@ -97,7 +97,7 @@
     const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
-  function openTool(title){delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
+  function openTool(title){sheet.removeAttribute('aria-busy');delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
   function input(body,label,value='',type='text'){const l=document.createElement('label');l.className='tool-field';l.textContent=label;const el=document.createElement('input');el.type=type;el.value=value;l.append(el);body.append(l);return el}
   function action(body,text,fn){const b=button(text,fn);b.className='tool-action';body.append(b);return b}
   function info(body,text){const p=document.createElement('p');p.textContent=text;body.append(p);return p}
@@ -192,6 +192,7 @@
     if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
     if(player.song?.sourceSongId)$('.now-song-info p').textContent='伴奏 · 手机本地生成';
   }
+  sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;generationPane.activity.hidden=true}});
   let modelCatalog=null,quickModelPane=null;
   let selectedModel=localStorage.getItem('karaoke-separation-model')||'spleeter-2stems-fp16';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;return data}).catch(()=>null);
@@ -211,36 +212,38 @@
   function openGeneration(song){
     if(!song?.id)return toast('请先选择歌曲');
     const body=openTool('生成伴奏');
-    {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title);info(body,'在手机上分离为伴奏和人声，原文件保持不变。')}
+    {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title)}
     const modelText=info(body,'当前模型：正在读取…');
-    const status=info(body,native?'正在读取模型状态…':'网页开发模式仅预览选择与生成窗口，实际分离在手机上运行。');status.className='separation-status';status.setAttribute('role','status');
+    const activity=document.createElement('div');activity.className='separation-activity';activity.hidden=true;activity.setAttribute('aria-hidden','true');for(let i=0;i<7;i++)activity.append(document.createElement('span'));body.append(activity);
+    const status=info(body,'');status.className='separation-status';status.setAttribute('role','status');
     const progress=document.createElement('progress');progress.max=1;progress.value=0;progress.hidden=true;body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
     const begin=action(body,'开始生成',async()=>{
-      if(!native){error.textContent='请在安卓开发版中生成；网页不会生成伴奏或显示虚假进度。';return}
+      if(!native){const pane=generationPane;pane.previewing=!pane.previewing;pane.previewStopped=!pane.previewing;renderGeneration();return}
       error.textContent='';const current=tracks.find(t=>t.id===song.id);const task=separationState?.task;
       const ready=(current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(task?.songId===song.id&&task?.status==='complete'&&task?.modelId===selectedModel);
       if(ready){if(await perform('separationPlay',{id:song.id})!==null){sheet.close();navigate('home')}return}
-      begin.disabled=true;const result=await perform('separationStart',{id:song.id});if(result!==null)status.textContent='正在提交手机本地任务…';renderGeneration();
+      const pane=generationPane;pane.submitting=true;renderGeneration();try{await perform('separationStart',{id:song.id})}finally{pane.submitting=false;if(generationPane===pane)renderGeneration()}
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
     action(body,'稍后处理',()=>sheet.close());
-    generationPane={song,modelText,status,progress,error,begin,pause};
+    generationPane={song,modelText,activity,status,progress,error,begin,pause,previewing:false,previewStopped:false,submitting:false};
     modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
   function renderGeneration(){
-    const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,error,begin,pause}=pane;
+    const pane=generationPane;if(!pane)return;const {song,modelText,activity,status,progress,error,begin,pause}=pane;
     const task=separationState?.task||{};const busy=['queued','installing','decoding','generating','verifying'].includes(task.status);
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
     modelText.textContent='当前模型：'+(models.find(model=>model.id===selectedModel)?.name||'正在读取…');
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
-    if(native)status.textContent=ready?'伴奏已就绪，可直接开始K歌。':busy||same?task.message||'准备生成':'已选择内置模型，生成过程无需联网。';
+    const active=busy||pane.submitting||pane.previewing;activity.hidden=!active;sheet.setAttribute('aria-busy',String(active));
+    status.textContent=!native?(pane.previewing?'动画预览中':pane.previewStopped?'预览已停止':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
     progress.hidden=!busy;progress.value=Math.max(0,Math.min(1,Number(task.progress)||0));pause.hidden=!busy;
-    if(begin){begin.disabled=busy||!models.length;begin.textContent=ready?'开始K歌':same&&task.status==='paused'?'继续生成':'开始生成'}
-    if(!models.length)status.textContent='模型清单读取失败，请重新打开页面。';
+    if(begin){begin.disabled=native&&(busy||pane.submitting)||!models.length;begin.textContent=!native&&pane.previewing?'停止预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
+    if(!models.length){status.textContent='模型清单读取失败，请重新打开页面。';status.hidden=false}
   }
   function playerTools(){const body=openTool('播放设置');action(body,'播放队列',queueSheet);action(body,'播放速度',()=>{const b=openTool('播放速度');[.5,.75,1,1.25,1.5,2].forEach(value=>action(b,value+'×',()=>perform('speed',{value})))});action(body,'睡眠定时',()=>{const b=openTool('定时停止');[0,15,30,45,60,90].forEach(minutes=>action(b,minutes?minutes+' 分钟':'取消定时',()=>perform('sleep',{minutes})))});action(body,'均衡器',equalizerSheet);action(body,'重新搜索歌词',()=>perform('lyricsReload'));action(body,'歌词来源与优先级',lyricSources);action(body,'导入歌词',()=>pickFiles('.lrc,.txt',importLyrics));action(body,'歌词时间偏移',()=>{const b=openTool('歌词偏移');const offset=input(b,'偏移秒数',String(lyricOffset),'number');action(b,'应用',()=>{const n=Number(offset.value);if(Number.isFinite(n)&&Math.abs(n)<=600){if(native){perform('lyricsOffset',{seconds:n});lyricOffset=0}else{lyricOffset=n;const current=tracks.find(t=>t.id===activeId);if(current){current.lyricOffset=n;persistFile(current,browserFiles.get(activeId))}}sheet.close()}else toast('请输入 -600 到 600 秒')})});action(body,'状态栏歌词',()=>{const b=openTool('状态栏歌词');action(b,'开启',()=>perform('statusLyrics',{enabled:true}));action(b,'关闭',()=>perform('statusLyrics',{enabled:false}))});action(body,'悬浮歌词',()=>{const b=openTool('悬浮歌词');info(b,'安卓需要系统悬浮窗授权。');action(b,'开启',()=>perform('desktopLyrics',{enabled:true}));action(b,'关闭',()=>perform('desktopLyrics',{enabled:false}))});const volume=input(body,'音量（0–100）',String(Math.round(fileAudio.volume*100)),'range');volume.min=0;volume.max=100;volume.oninput=()=>perform('volume',{value:Number(volume.value)/100});}
   async function equalizerSheet(){const eq=await perform('eq');if(!eq)return;const body=openTool('均衡器');if(native&&!eq.values.length){info(body,'当前设备使用系统音效控制面板。');action(body,'打开系统均衡器',()=>perform('eqSystem'));return}const enabled=input(body,'启用','','checkbox');enabled.checked=eq.enabled;enabled.onchange=()=>perform('eqSave',{enabled:enabled.checked});eq.values.forEach((band,index)=>{const slider=input(body,Math.round(band.hz/1000)+' Hz',band.level,'range');slider.min=eq.min;slider.max=eq.max;slider.step=100;slider.onchange=()=>perform('eqSave',{enabled:enabled.checked,band:index,level:Number(slider.value)})});}
