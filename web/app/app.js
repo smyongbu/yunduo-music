@@ -208,7 +208,6 @@ $('#miniPlay').onclick=()=>$('#singPlay').click();
 $('#miniOpen').onclick=()=>navigate('home');
 $('#miniNext').onclick=()=>{skipPlayerSong(1);navigate('library');syncMiniPlayer()};
 $('#libraryMenu').onclick=openLibraryDrawer;
-$('#sortSongs').onclick=()=>{sortAscending=!sortAscending;renderLibrary();toast(sortAscending?'按歌曲名称排序':'已恢复导入顺序')};
 $('#shuffleSongs').onclick=()=>{if(!visibleSongNames.length)return toast('当前列表没有歌曲');chooseSing(visibleSongNames[Math.floor(Math.random()*visibleSongNames.length)]);$('#singPlay').click();navigate('library');syncMiniPlayer()};
 appRoot.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{libraryScope='all';$('#scopeTitle').hidden=true;libraryCategory=b.dataset.category;collectionDetail=null;$('#songSearch').value='';b.scrollIntoView({block:'nearest',inline:'nearest'});appRoot.querySelectorAll('[data-category]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));renderLibrary()});
 let actionSong='';

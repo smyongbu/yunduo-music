@@ -95,3 +95,10 @@
  .settings-page input[type="number"]::-webkit-inner-spin-button,.settings-page input[type="number"]::-webkit-outer-spin-button{appearance:none;margin:0}
  .settings-page input[type="number"]{appearance:textfield;-moz-appearance:textfield}
 }
+
+#phoneApp {
+ .library-header-leading{display:flex;align-items:center;gap:10px;min-width:0}
+ .karaoke-mode-badge{display:inline-flex;align-items:center;gap:6px;color:var(--player-accent,#00e887);font-size:13px;white-space:nowrap}
+ .karaoke-mode-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+ .karaoke-mode-badge[hidden]{display:none}
+}

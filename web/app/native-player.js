@@ -142,12 +142,11 @@
     $('#musicVolume').oninput=e=>{$('#musicVolumeValue').textContent=e.target.value+'%';perform('volume',{value:Number(e.target.value)/100})};
     $('#musicRepeat').onclick=()=>perform('mode');$('#musicQueue').onclick=queueSheet;$('#musicMore').onclick=playerTools;
     $('#shuffleSongs').onclick=async()=>{if(!visibleIds.length)return;await perform('play',{id:visibleIds[0],queue:visibleIds});};
-    $('#sortSongs').onclick=()=>{const body=openTool('歌曲排序');['title','artist','album','duration','modified'].forEach((key,i)=>action(body,['歌名','歌手','专辑','时长','修改时间'][i],()=>{sortKey=key;if(filter?.type==='playlist')playlistSort[filter.id]={key,direction:sortDirection};save();sheet.close();renderLibrary()}));action(body,sortDirection===1?'改为降序':'改为升序',()=>{sortDirection*=-1;if(filter?.type==='playlist')playlistSort[filter.id]={key:sortKey,direction:sortDirection};save();sheet.close();renderLibrary()})};
+    $('#librarySort').onclick=()=>{const body=openTool('歌曲排序');['title','artist','album','duration','modified'].forEach((key,i)=>action(body,['歌名','歌手','专辑','时长','修改时间'][i],()=>{sortKey=key;if(filter?.type==='playlist')playlistSort[filter.id]={key,direction:sortDirection};save();sheet.close();renderLibrary()}));action(body,sortDirection===1?'改为降序':'改为升序',()=>{sortDirection*=-1;if(filter?.type==='playlist')playlistSort[filter.id]={key:sortKey,direction:sortDirection};save();sheet.close();renderLibrary()})};
     appRoot.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{libraryCategory=b.dataset.category;libraryScope='all';filter=null;collectionDetail=null;appRoot.querySelectorAll('[data-category]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));renderLibrary()});
     $('#collectionBack').onclick=()=>{filter=null;$('#songSearch').value='';renderLibrary()};$('#gridView').onclick=()=>{collectionView='grid';renderLibrary()};$('#listView').onclick=()=>{collectionView='list';renderLibrary()};
     $('#newPlaylist').onclick=()=>{const body=openTool('新建歌单');const name=input(body,'歌单名称');action(body,'创建',async()=>{if(!name.value.trim())return toast('请输入名称');if(await perform('playlistCreate',{name:name.value.trim()})!==null)sheet.close()})};
     $('#libraryFilter').onclick=()=>{const b=openTool('筛选歌曲');[['all','全部歌曲'],['history','播放历史'],['recent','最近新增']].forEach(([scope,label])=>action(b,label,()=>{libraryScope=scope;filter=null;sheet.close();renderLibrary()}))};
-    $('#librarySort').onclick=()=>$('#sortSongs').click();
     $('#libraryDensity').onclick=()=>{const compact=appRoot.classList.toggle('compact-song-list');$('#libraryDensity').setAttribute('aria-pressed',String(compact));save()};
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#libraryDensity').setAttribute('aria-pressed',String(appRoot.classList.contains('compact-song-list')));
@@ -426,7 +425,7 @@
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();
-  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('.now-song-info p').textContent='原曲 · K歌伴奏尚未接入'};
+  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent='原曲 · K歌伴奏尚未接入'};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true);

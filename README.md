@@ -15,6 +15,7 @@ app 复用 APlayer 的音乐服务、ExoPlayer、Room、歌词来源、封面、
 开发编译：gradlew.bat :app:compileFossDebugKotlin :app:processFossDebugMainManifest :feature_smb:compileFossDebugKotlin
 需要 JDK、Android SDK 36、NDK 28.2.13676358、CMake 4.1.2；SDK路径写入不提交的local.properties。默认不配置APK签名。本轮用户明确暂不安装，因此没有创建签名、生成安装交付包或操作手机安装。包名 xyz.karaoke.music，开发变体附加 .debug，不覆盖手机现有 APlayer。
 
+顶栏移除重复排序入口；开启K歌模式时显示绿色模式标记，关闭即隐藏。
 曲库操作栏显示“全部播放(数量)”，从当前列表首曲开始播放；右侧提供筛选、排序、紧凑列表和多选。
 右上角齿轮仅打开简单设置（K歌模式、曲库编辑、紧凑列表、文件名显示、扫描和导入）；侧边菜单→设置打开九类完整设置。
 曲库顶部不显示扫描和导入按钮；扫描、导入音乐与导入歌单从设置→常规进入。曲库分类可显隐和排序，至少保留一项；配置在当前应用/浏览器中持久保存。
