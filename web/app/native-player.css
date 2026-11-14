@@ -102,3 +102,6 @@
  .karaoke-mode-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
  .karaoke-mode-badge[hidden]{display:none}
 }
+
+#phoneApp[data-ui-theme="black"],#phoneApp[data-ui-theme="dark"]{color-scheme:dark}
+#phoneApp[data-ui-theme="light"]{color-scheme:light}

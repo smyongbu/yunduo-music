@@ -15,10 +15,11 @@ PREVIEW = ROOT.parent / "UI预览"
 
 def shell():
     text = (PREVIEW / "打开预览.html").read_text(encoding="utf-8")
-    text = text.replace('</head>', '<link rel="stylesheet" href="app/native-player.css"></head>')
+    text = text.replace('</head>', '<link rel="stylesheet" href="app/native-player.css"><link rel="stylesheet" href="app/preview-shell.css"><script src="app/preview-shell.js"></script></head>')
     text = text.replace('</body>', '<script src="app/translations.js"></script><script src="app/native-player.js"></script></body>')
     text = text.replace('安卓 K 歌界面预览，可体验选歌与人声分离流程，所有音频操作均为演示。',
                         '听歌功能开发页，可导入真实音频播放；K歌分离与录音尚未接入。')
+    text = text.replace('</h1>', '</h1><div class="preview-theme-controls"><label><input id="previewDarkMode" type="checkbox" role="switch">暗黑模式</label></div>', 1)
     text = re.sub(r'<button data-state="(?:selected|processing|complete|error)">.*?</button>', '', text)
     return text.encode("utf-8")
 

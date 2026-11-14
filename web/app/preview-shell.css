@@ -1,0 +1,17 @@
+/* 开发页外壳主题，不选择或覆盖手机应用内容。 */
+.preview-theme-controls{margin:0 0 20px}
+.preview-theme-controls label{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;min-height:40px}
+.preview-theme-controls input{width:18px;height:18px;accent-color:#00c77a}
+:root[data-preview-theme="dark"]{color-scheme:dark;background:#101318;color:#e4e9ef}
+:root[data-preview-theme="dark"] .preview-guide{background:#171b21;border-color:#303844}
+:root[data-preview-theme="dark"] .phone-stage{background:#101318}
+:root[data-preview-theme="dark"] .preview-guide h1{color:#edf2f7}
+:root[data-preview-theme="dark"] .preview-guide p,:root[data-preview-theme="dark"] .preview-guide li{color:#aeb9ca}
+:root[data-preview-theme="dark"] .screen-ratio{color:#d4dce7!important}
+:root[data-preview-theme="dark"] .preview-guide a{color:#b3a6ff}
+:root[data-preview-theme="dark"] .preview-guide button,:root[data-preview-theme="dark"] .preview-guide select{background:#222832;color:#e0e7ef;border-color:#3d4858}
+:root[data-preview-theme="dark"] .size-switch button.is-active{background:#303349;border-color:#aaa0ee;color:#e4deff}
+:root[data-preview-theme="dark"] .gesture-color-control{color:#c9d2df}
+:root[data-preview-theme="dark"] .phone-frame{border-color:#303947;box-shadow:0 24px 70px #0006}
+
+:root[data-preview-theme="dark"] #scaleSelect{background:#222832;color:#e0e7ef;border-color:#3d4858}
