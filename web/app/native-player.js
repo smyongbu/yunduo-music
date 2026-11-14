@@ -72,7 +72,7 @@
     const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
-  function openTool(title){$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
+  function openTool(title){sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
   function input(body,label,value='',type='text'){const l=document.createElement('label');l.className='tool-field';l.textContent=label;const el=document.createElement('input');el.type=type;el.value=value;l.append(el);body.append(l);return el}
   function action(body,text,fn){const b=button(text,fn);b.className='tool-action';body.append(b);return b}
   function info(body,text){const p=document.createElement('p');p.textContent=text;body.append(p);return p}
@@ -154,7 +154,69 @@
     action(body,'调整自动搜索优先级',async()=>{const values=await perform('lyricPriority');if(!values)return;const b=openTool('歌词优先级');const order=Array.isArray(values)?values:[];const names={Embedded:'内嵌歌词',Local:'本地歌词',Kugou:'酷狗歌词',Netease:'网易歌词',Qq:'QQ歌词',Ignore:'不再搜索'};function redraw(){b.replaceChildren();order.forEach((id,index)=>{const row=document.createElement('div');row.className='tool-row';row.append(document.createTextNode(names[id]||id));if(index>0)row.append(button('上移',()=>{[order[index-1],order[index]]=[order[index],order[index-1]];redraw()}));b.append(row)});action(b,'保存优先级',()=>perform('lyricPrioritySave',{sources:order}))}redraw()});
   }
   function tagEditor(song){const body=openTool('歌曲标签');const fields={};['title','artist','album','genre'].forEach((key,i)=>fields[key]=input(body,['歌名','歌手','专辑','流派'][i],song[key]||''));info(body,native?'保存将请求系统授予该文件写权限。':'浏览器只保存曲库标签，不改写原音频文件。');action(body,'保存',async()=>{const args={id:song.id};Object.entries(fields).forEach(([k,v])=>args[k]=v.value);const result=await perform('tagSave',args);if(result){toast(result.message||'已保存');sheet.close();renderLibrary()}})}
-  function appSettings(){const body=openTool('音乐设置');action(body,editMode?'完成曲库编辑':'编辑曲库',()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();sheet.close();navigate('library')});action(body,'扫描／刷新音乐库',()=>perform('library'));action(body,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));if(native)action(body,'手动扫描目录',()=>{const b=openTool('扫描目录');const path=input(b,'手机共享存储目录','/storage/emulated/0/Music');action(b,'开始扫描',()=>perform('scanFolder',{path:path.value}))});action(body,'标签与文件夹',()=>{sheet.close();libraryCategory='folder';filter=null;renderLibrary()});action(body,'播放与歌词设置',playerTools);action(body,'导入歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));if(category()==='playlist'&&filter)action(body,'管理当前歌单',()=>playlistActions(filter.id));action(body,'清除播放历史',()=>{const b=openTool('清除历史');info(b,'将清除本应用的播放记录。');action(b,'确认清除',()=>perform('clearHistory'))});action(body,'远程 WebDAV',()=>{sheet.close();libraryCategory='remote';renderLibrary()});action(body,'配置首页分类',()=>{const b=openTool('首页分类');appRoot.querySelectorAll('[data-category]').forEach(tab=>{const box=input(b,tab.textContent,'','checkbox');box.checked=!tab.hidden;box.onchange=()=>{tab.hidden=!box.checked;save()}})});if(native)action(body,'播放行为与音效选项',playbackOptions);if(native)action(body,'安卓高级设置',async()=>{const settings=await perform('playbackSettings');if(!settings)return;const b=openTool('播放设置');info(b,'设置与安卓播放服务同步。');Object.entries(settings).filter(([k,v])=>typeof v==='boolean').forEach(([key,value])=>{const c=input(b,key,'','checkbox');c.checked=value;c.onchange=()=>perform('playbackSettingSave',{name:key,value:c.checked})})});info(body,'音乐播放基于 APlayer GPL-3.0；K歌分离与录音独立，当前尚未接入推理模型。')}
+  const settingsCategories=[
+    ['common','常规','常规功能、扫描与语言','tune'],['play','播放','播放方式与音频焦点','play'],
+    ['color','色彩','主题颜色与界面外观','color'],['library','曲库','曲库展示与排序方式','library'],
+    ['playing','播放界面','播放界面布局与显示行为','screen'],['cover','封面','封面显示与下载选项','cover'],
+    ['lyric','歌词','桌面歌词、状态栏歌词与来源','lyric'],['notification','通知栏','通知样式与控制选项','notification'],
+    ['other','其他','均衡器、更新与应用信息','info']
+  ];
+  const settingIcons={tune:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-8 0v6',play:'m8 4 12 8-12 8z',color:'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h3a5 5 0 0 0 0-10z',library:'M4 3h4v18H4zm6 0h4v18h-4zm6 0h4v18h-4',screen:'M3 4h18v14H3zm5 17h8',cover:'M3 3h18v18H3zm9 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8',lyric:'M4 4h16v13H9l-5 4zm4 4h8m-8 4h6',notification:'M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zm5 3h4',info:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 7v7m0-11v1'};
+  function settingsPage(title,back=()=>sheet.close()){
+    const body=openTool(title);sheet.classList.add('settings-page');$('#toolClose').textContent='‹';$('#toolClose').setAttribute('aria-label',title==='设置'?'返回曲库':'返回设置');$('#toolClose').onclick=back;return body;
+  }
+  function appSettings(){
+    const body=settingsPage('设置');
+    settingsCategories.forEach(([id,title,description,icon])=>{
+      const row=action(body,'',()=>settingCategory(id));row.classList.add('setting-category');
+      const art=document.createElementNS('http://www.w3.org/2000/svg','svg');art.setAttribute('viewBox','0 0 24 24');art.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(art.namespaceURI,'path');path.setAttribute('d',settingIcons[icon]);art.append(path);
+      const copy=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=title;desc.textContent=description;copy.append(name,desc);row.append(art,copy);
+    });
+  }
+  function unavailable(body,title,reason='尚未接入网页设置'){
+    const row=action(body,title,()=>{});row.disabled=true;const note=document.createElement('small');note.textContent=reason;row.append(note);
+  }
+  async function settingCategory(id){
+    const category=settingsCategories.find(c=>c[0]===id),body=settingsPage(category[1],appSettings);
+    const stillHere=()=>sheet.open&&sheet.classList.contains('settings-page')&&$('#toolTitle').textContent===category[1];
+    async function nativeFields(names,options=false){
+      if(!native){names.forEach(name=>unavailable(body,name,'安卓功能 · 网页不提供系统设置'));return}
+      const values=await perform(options?'playbackOptions':'playbackSettings');if(!values||!stillHere())return;
+      const choices={'自动播放':['插入耳机时','打开应用时','不自动播放'],'封面下载':['允许下载','仅Wi-Fi','不下载'],'解码器':['系统优先','FFmpeg优先'],'锁屏控制':['应用锁屏','系统媒体控制','关闭'],'回放增益模式':['曲目增益','专辑增益']};
+      names.forEach(name=>{if(!(name in values))return;const value=values[name];
+        if(typeof value==='boolean'){const field=input(body,name,'','checkbox');field.checked=value;field.onchange=()=>perform('playbackSettingSave',{name,value:field.checked})}
+        else if(choices[name]){const label=document.createElement('label');label.className='tool-field';label.textContent=name;const select=document.createElement('select');choices[name].forEach((text,index)=>{const option=document.createElement('option');option.value=index;option.textContent=text;select.append(option)});select.value=value;select.onchange=()=>perform('playbackOptionSave',{name,value:Number(select.value)});label.append(select);body.append(label)}
+        else{const field=input(body,name,value,'number');field.onchange=()=>perform('playbackOptionSave',{name,value:Number(field.value)})}
+      });
+    }
+    if(id==='common'){
+      await nativeFields(['扫描最小大小KB','锁屏控制'],true);if(!stillHere())return;
+      unavailable(body,'黑名单');action(body,'手动扫描',()=>{if(!native)return pickFiles('audio/*',importFiles,true);const b=openTool('手动扫描');const path=input(b,'手机共享存储目录','/storage/emulated/0/Music');action(b,'开始扫描',()=>perform('scanFolder',{path:path.value}))});
+      action(body,'导入歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));action(body,'导出歌单',()=>{const b=openTool('导出歌单');listRows.forEach(list=>action(b,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))))});
+      action(body,'恢复已移除歌曲',()=>{deletedSongs.clear();renderLibrary();toast('已恢复当前曲库隐藏歌曲')});unavailable(body,'语言','当前使用简体中文');unavailable(body,'界面字体大小');await nativeFields(['摇动切歌','显示文件名']);
+      action(body,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
+    }else if(id==='play'){
+      unavailable(body,'忽略音频焦点');await nativeFields(['断点续播','淡入淡出','回放增益','增益峰值保护','循环播放列表']);if(!stillHere())return;
+      unavailable(body,'从外部打开音频时的操作');await nativeFields(['回放增益模式','前置增益dB','自动播放','解码器'],true);
+    }else if(id==='color'){
+      info(body,'按你的要求保留黑绿扁平美术。');[['深色主题','始终开启'],['纯黑主题','已开启'],['主题色','绿色 #00E887'],['强调色','绿色 #00E887'],['彩色导航栏','系统手势区颜色可在预览说明区调整']].forEach(([name,note])=>unavailable(body,name,note));
+    }else if(id==='library'){
+      info(body,'选择要在曲库显示的分类。');appRoot.querySelectorAll('[data-category]').forEach(tab=>{const box=input(body,tab.textContent,'','checkbox');box.checked=!tab.hidden;box.onchange=()=>{tab.hidden=!box.checked;save()}});
+    }else if(id==='playing'){
+      unavailable(body,'播放界面背景','沿用当前黑绿播放界面');unavailable(body,'底部功能栏','保留独立听歌页与K歌页');await nativeFields(['屏幕常亮']);
+    }else if(id==='cover'){
+      unavailable(body,'封面动画','当前采用静态扁平封面');unavailable(body,'忽略系统媒体库封面');await nativeFields(['封面下载'],true);if(stillHere())unavailable(body,'封面下载来源');
+    }else if(id==='lyric'){
+      const lyricsToggle=(title,command)=>action(body,title,()=>{const b=openTool(title);if(!native){info(b,'安卓系统功能，需要在手机端设置。');return}action(b,'开启',()=>perform(command,{enabled:true}));action(b,'关闭',()=>perform(command,{enabled:false}))});
+      lyricsToggle('桌面歌词','desktopLyrics');await nativeFields(['显示歌词翻译']);if(!stillHere())return;lyricsToggle('状态栏歌词','statusLyrics');action(body,'歌词来源与优先级',lyricSources);
+    }else if(id==='notification'){
+      await nativeFields(['经典通知样式']);if(stillHere())unavailable(body,'通知栏背景');
+    }else if(id==='other'){
+      action(body,'均衡器',equalizerSheet);action(body,'关于',()=>{const b=settingsPage('关于',()=>settingCategory('other'));info(b,'人声分离 · 听歌与独立K歌 0.1.0');info(b,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');info(b,'网页主界面保留本项目黑绿美术；K歌录音与分离尚未接入。')});unavailable(body,'清除缓存','尚未接入，避免误删曲库及本地音频');
+    }
+  }
+
 
 
   async function playbackOptions(){

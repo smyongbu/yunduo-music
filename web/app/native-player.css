@@ -49,3 +49,17 @@
  #musicTools{max-height:100%}
  .phone-dialog-layer dialog>.row:first-child{position:sticky;top:-24px;background:#202022;z-index:1;padding-bottom:12px}
 }
+
+#phoneApp {
+ .phone-dialog-layer:has(.settings-page){padding:0;background:#0c0c0c}
+ .phone-dialog-layer dialog.settings-page{width:100%;max-width:none;height:100%;max-height:100%;border-radius:0;background:#0c0c0c;padding:18px 20px}
+ .settings-page>.row:first-child{top:-18px;flex-direction:row-reverse;justify-content:flex-end;gap:14px;background:#0c0c0c;padding-bottom:12px}
+ .settings-page #toolClose{font-size:32px;width:30px;min-height:44px;padding:0}
+ .settings-page #toolTitle{font-size:21px}
+ .settings-page .setting-category{display:flex;align-items:center;gap:22px;padding:19px 0;min-height:76px;border:0;text-align:left}
+ .setting-category svg{width:24px;height:24px;flex-shrink:0;fill:none;stroke:#00e887;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+ .setting-category strong{display:block;font-size:16px;font-weight:400;color:#f5f5f5}
+ .setting-category small{display:block;font-size:12px;font-weight:400;color:#979b99;margin-top:5px}
+ .settings-page .tool-action small{display:block;font-size:12px;font-weight:400;margin-top:5px;color:#9a9e9c;line-height:1.5}
+ .settings-page .tool-action:disabled{opacity:.65;text-align:left}
+}
