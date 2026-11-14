@@ -1,6 +1,7 @@
 """开发入口的真实HTTP边界与中文资源验证，不启动图形界面。"""
 import http.client
 import json
+import hashlib
 import importlib.util
 from pathlib import Path
 import threading
@@ -55,6 +56,27 @@ class DevEntryTests(unittest.TestCase):
         self.assertEqual({m['kind'] for m in catalog['models']}, {'spleeter', 'uvr'})
         self.assertEqual(len(catalog['models']), 2)
         self.assertEqual(self.request('/app/private.json')[0], 404)
+
+    def test_completed_sample_requires_all_verified_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            media = root / 'media'
+            media.mkdir()
+            entries = []
+            for name in ('source.wav', 'accompaniment.wav', 'vocals.wav'):
+                data = ('test-' + name).encode()
+                (media / name).write_bytes(data)
+                entries.append({'name': name, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()})
+            config = root / 'tools/fixtures/completed-song.json'
+            config.parent.mkdir(parents=True)
+            config.write_text(json.dumps(dict(id='sample',title='示例',artist='示例',album='示例',genre='示例',duration=1,modelId='spleeter',files=entries)),encoding='utf-8')
+            with patch.object(server_module, 'ROOT', root), patch.object(server_module, 'DEV_MEDIA', media):
+                status, body = self.request('/dev-fixtures/completed-song.json')
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)['accompaniment']['status'], 'ready')
+                (media / 'vocals.wav').write_bytes(b'x' * len(b'test-vocals.wav'))
+                self.assertEqual(self.request('/dev-fixtures/completed-song.json')[0], 404)
+                self.assertEqual(self.request('/dev-fixtures/completed/accompaniment.wav')[0], 404)
 
     def test_mount_is_generated_without_scripts(self):
         status, body = self.request('/app/mount.js')

@@ -48,3 +48,7 @@ K歌页面保持独立；手机本地分离源码已接入，麦克风录音仍�
 运行库准备：`python tools/prepare_separation_sdk.py --cache <项目外缓存目录>`。三种架构的动态库写入忽略目录app/src/main/jniLibs。模型复现检查可使用tools/verify_separation_model.py的--model-kind spleeter或uvr，指定规范模型目录、测试音频和项目外输出目录。
 验证：安卓Kotlin、Manifest和资源合并检查通过；两套模型完整进入合并资产目录并校验。JNI模块用NDK编译器对arm64-v8a、armeabi-v7a、x86_64直接编译链接通过。官方真实音频的两套模型CPU输出均验证为两轨、有限采样和正确长度，UVR检查了10秒、短尾和单采样边界；网页验证单选互斥、刷新保留和无下载/删除入口。电脑CPU上UVR较慢，不代表手机性能或主观分离质量。
 限制：本机CMake4.1.2在编译器检测阶段以3221226505崩溃，完整externalNativeBuild仍未通过。未生成安装交付包，按用户要求未签名或安装；安卓解码、后台任务、实际播放、内存和耗电仍待真机验收。
+
+## 已生成示例歌曲
+正式开发页自动增加“已生成伴奏示例”，使用此前Spleeter真实分离的官方测试音频。显示“伴奏已就绪”，K歌模式点击可进入演唱页试听伴奏，听歌模式播放原曲；不会修改用户导入的歌曲，也不会把预览进度100%当作分离完成。
+仅开发服务器提供该示例，安卓安装包不包含示例歌曲。音轨在忽略目录tools/dev-media/completed，服务校验三轨大小及SHA-256后才提供就绪记录；缺失或损坏时不插入示例。首次准备可运行 `python tools/prepare_completed_sample.py --source <原始测试WAV> --stems <真实生成音轨目录>`，精确输入及来源见tools/fixtures/completed-song.json。

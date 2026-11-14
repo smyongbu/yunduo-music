@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+import hashlib
 import argparse
 import json
 import logging
@@ -11,6 +12,28 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 PREVIEW = ROOT.parent / "UI预览"
+
+DEV_MEDIA = ROOT / "tools/dev-media/completed"
+_sample_checks = {}
+
+def completed_sample():
+    manifest = json.loads((ROOT / 'tools/fixtures/completed-song.json').read_text(encoding='utf-8'))
+    for entry in manifest['files']:
+        file = DEV_MEDIA / entry['name']
+        stat = file.stat()
+        signature = (stat.st_size, stat.st_mtime_ns)
+        if stat.st_size != entry['bytes']:
+            raise FileNotFoundError('示例音轨不完整')
+        key = (str(file), entry['sha256'])
+        if _sample_checks.get(key) != signature:
+            digest = hashlib.sha256()
+            with file.open('rb') as stream:
+                for chunk in iter(lambda: stream.read(131072), b''):
+                    digest.update(chunk)
+            if digest.hexdigest() != entry['sha256']:
+                raise FileNotFoundError('示例音轨校验失败')
+            _sample_checks[key] = signature
+    return manifest
 
 
 def shell():
@@ -29,6 +52,15 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route in ("/", "/打开预览.html"):
                 data, mime = shell(), "text/html"
+            elif route == '/dev-fixtures/completed-song.json':
+                manifest = completed_sample()
+                song = {k:manifest[k] for k in ('id','title','artist','album','genre','duration')}
+                song.update(url='/dev-fixtures/completed/source.wav', path='开发示例/source.wav', folder='开发示例', modified=0,
+                            accompaniment={'status':'ready','modelId':manifest['modelId'],'url':'/dev-fixtures/completed/accompaniment.wav'})
+                data, mime = json.dumps(song,ensure_ascii=False).encode('utf-8'), 'application/json'
+            elif route in ('/dev-fixtures/completed/source.wav','/dev-fixtures/completed/accompaniment.wav','/dev-fixtures/completed/vocals.wav'):
+                completed_sample()
+                data, mime = (DEV_MEDIA / route.rsplit('/',1)[1]).read_bytes(), 'audio/wav'
             elif route == "/app/mount.js":
                 html = (WEB / "app/index.html").read_text(encoding="utf-8")
                 content = html.split('<div id="phoneApp">', 1)[1].split('</div><script src="app.js">', 1)[0]

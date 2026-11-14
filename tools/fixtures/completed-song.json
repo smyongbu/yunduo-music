@@ -1,0 +1,27 @@
+{
+  "id": "dev-completed-song",
+  "title": "已生成伴奏示例",
+  "artist": "试听示例",
+  "album": "人声分离",
+  "genre": "示例",
+  "duration": 10.919183673469387,
+  "modelId": "spleeter-2stems-fp16",
+  "source": "https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/audio_example.wav",
+  "files": [
+    {
+      "name": "source.wav",
+      "bytes": 1926188,
+      "sha256": "5e66999e4f136b376227d790e12e2ede769844c656a286e841a0e9816a19f61a"
+    },
+    {
+      "name": "accompaniment.wav",
+      "bytes": 1926188,
+      "sha256": "5a085295f87f5276c2bcb5987d9e2b8e373260d61e12c77b2461a068f0d18d3b"
+    },
+    {
+      "name": "vocals.wav",
+      "bytes": 1926188,
+      "sha256": "1e8612369974163982853cfce26aa2394564ed55605b4c0474c469bba8f45239"
+    }
+  ]
+}

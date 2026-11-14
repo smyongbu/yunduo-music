@@ -30,5 +30,8 @@ fastlane/
 **/__pycache__/
 *.pyc
 
-# 原生SDK由校验脚本准备，权重始终按需下载
+# 原生SDK由校验脚本准备，权重由构建任务校验后内置
 app/src/main/jniLibs/
+
+# 仅供开发页试听，不打入安装包
+tools/dev-media/
