@@ -92,6 +92,16 @@
     const redraw=()=>{body.querySelectorAll('.library-config-row').forEach(row=>row.remove());const tabs=[...appRoot.querySelectorAll('[data-category]')];tabs.forEach((tab,index)=>{const row=document.createElement('div');row.className='tool-row library-config-row';const box=input(row,tab.textContent,'','checkbox');box.checked=!tab.hidden;box.onchange=()=>{if(!box.checked&&tabs.filter(t=>!t.hidden).length===1){box.checked=true;return toast('至少保留一个分类')}tab.hidden=!box.checked;if(tab.hidden&&libraryCategory===tab.dataset.category){libraryCategory=tabs.find(t=>!t.hidden).dataset.category;filter=null;renderLibrary()}save()};if(index>0)row.append(button('上移',()=>{tab.parentElement.insertBefore(tab,tabs[index-1]);save();redraw()}));if(index<tabs.length-1)row.append(button('下移',()=>{tab.parentElement.insertBefore(tabs[index+1],tab);save();redraw()}));body.append(row)})};redraw();
   }
   function category(){return libraryCategory;}
+  function songSubtitle(song){
+    const unknown=/^(?:<unknown>|unknown|未知(?:歌手|专辑)?|本地导入)$/i;
+    const artist=String(song.artist||'').trim(),album=String(song.album||'').trim();
+    const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
+    if(album&&!unknown.test(album))parts.push(album);
+    if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
+    // 分离引擎尚未接入，目前没有经过实际文件校验的可用伴奏。
+    if(!listenOnly)parts.unshift('未生成伴奏');
+    return parts.join(' · ');
+  }
   function visibleTracks(){
     let songs=tracks.filter(t=>!deletedSongs.has(t.id)&&!webSettings.hiddenIds.includes(t.id)&&!webSettings.blacklist.some(path=>t.folder===path||t.path===path||t.path?.startsWith(path.replace(/\/$/,'')+'/')));const query=$('#songSearch').value.trim().toLocaleLowerCase();
     songs=songs.filter(t=>[t.title,t.artist,t.album,t.path].join(' ').toLocaleLowerCase().includes(query));
@@ -119,7 +129,7 @@
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
-      const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=playbackPrefs['显示文件名']?(song.path?.split(/[\\/]/).pop()||song.title):song.title;const p=document.createElement('p');p.textContent=(song.artist||'未知歌手')+' · '+(song.album||'未知专辑')+' · '+time(song.duration);text.append(h,p);head.append(art,text);row.append(head);
+      const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=playbackPrefs['显示文件名']?(song.path?.split(/[\\/]/).pop()||song.title):song.title;const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
       row.append(button('⋮',()=>songActions(song)));row.lastChild.className='song-more';row.lastChild.setAttribute('aria-label','歌曲操作 '+song.title);$('#libraryList').append(row);
     });updateBatchToolbar();
   };
