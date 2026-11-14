@@ -184,6 +184,8 @@
   }
   function quickSettings(){
     const body=openTool('简单设置');
+    const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
+    karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const compact=input(body,'紧凑列表','','checkbox');compact.checked=appRoot.classList.contains('compact-song-list');
