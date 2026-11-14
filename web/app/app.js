@@ -99,20 +99,34 @@ $('#saveDisplaySettings').onclick=()=>{checkedSongs.clear();editMode=$('#editMod
 $('#songSearch').oninput=renderLibrary;
 $('#libraryImport').onclick=()=>navigate('songs');
 
-function positionPhoneDialogs(){
- const rect=appRoot.getBoundingClientRect();
- appRoot.querySelectorAll('dialog').forEach(dialog=>{
-  const width=Math.min(440,rect.width-32);
-  dialog.style.setProperty('--dialog-left',(rect.left+(rect.width-width)/2)+'px');
-  dialog.style.setProperty('--dialog-top',(rect.top+rect.height/2)+'px');
-  dialog.style.setProperty('--dialog-width',width+'px');
-  dialog.style.setProperty('--dialog-height',Math.max(100,rect.height-32)+'px');
- });
+// 在手机内部建立模态层，避免浏览器顶层 dialog 脱离缩放容器。
+function openPhoneDialog(dialog){
+ if(dialog.open)return;
+ let layer=dialog.parentElement;
+ if(!layer.classList.contains('phone-dialog-layer')){
+  layer=document.createElement('div');layer.className='phone-dialog-layer';layer.hidden=true;
+  appRoot.append(layer);layer.append(dialog);
+  layer.addEventListener('click',e=>{if(e.target===layer)dialog.close()});
+  dialog.addEventListener('close',()=>{
+   layer.hidden=true;
+   appRoot.querySelectorAll(':scope > [data-dialog-inert]').forEach(el=>{el.inert=false;el.removeAttribute('data-dialog-inert')});
+   dialog._returnFocus?.focus();
+  });
+  dialog.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){e.preventDefault();dialog.close();return}
+   if(e.key!=='Tab')return;
+   const items=[...dialog.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);
+   const first=items[0],last=items.at(-1);
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+  });
+ }
+ dialog._returnFocus=document.activeElement;
+ appRoot.querySelectorAll(':scope > *').forEach(el=>{if(el!==layer&&!el.inert){el.inert=true;el.dataset.dialogInert=''}});
+ layer.hidden=false;dialog.setAttribute('aria-modal','true');dialog.show();
+ dialog.querySelector('button,input,select,textarea')?.focus();
 }
-function openPhoneDialog(dialog){positionPhoneDialogs();dialog.showModal()}
-new ResizeObserver(positionPhoneDialogs).observe(appRoot);
-window.addEventListener('scroll',positionPhoneDialogs,true);
-window.addEventListener('resize',positionPhoneDialogs);
+
 
 
 
