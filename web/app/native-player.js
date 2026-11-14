@@ -216,7 +216,8 @@
     const modelText=info(body,'当前模型：正在读取…');
     const activity=document.createElement('div');activity.className='separation-activity';activity.hidden=true;activity.setAttribute('aria-hidden','true');for(let i=0;i<7;i++)activity.append(document.createElement('span'));body.append(activity);
     const status=info(body,'');status.className='separation-status';status.setAttribute('role','status');
-    const progress=document.createElement('progress');progress.max=1;progress.value=0;progress.hidden=true;body.append(progress);
+    const progress=document.createElement('div');progress.className='separation-progress';progress.hidden=true;
+    const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'动画预览进度');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
     const begin=action(body,'开始生成',async()=>{
       if(!native){const pane=generationPane;pane.previewing=!pane.previewing;pane.previewStopped=!pane.previewing;renderGeneration();return}
@@ -227,12 +228,12 @@
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
     action(body,'稍后处理',()=>sheet.close());
-    generationPane={song,modelText,activity,status,progress,error,begin,pause,previewing:false,previewStopped:false,submitting:false};
+    generationPane={song,modelText,activity,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,submitting:false};
     modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
   function renderGeneration(){
-    const pane=generationPane;if(!pane)return;const {song,modelText,activity,status,progress,error,begin,pause}=pane;
+    const pane=generationPane;if(!pane)return;const {song,modelText,activity,status,progress,track,fill,percent,error,begin,pause}=pane;
     const task=separationState?.task||{};const busy=['queued','installing','decoding','generating','verifying'].includes(task.status);
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
@@ -241,7 +242,11 @@
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     const active=busy||pane.submitting||pane.previewing;activity.hidden=!active;sheet.setAttribute('aria-busy',String(active));
     status.textContent=!native?(pane.previewing?'动画预览中':pane.previewStopped?'预览已停止':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
-    progress.hidden=!busy;progress.value=Math.max(0,Math.min(1,Number(task.progress)||0));pause.hidden=!busy;
+    progress.hidden=!(active||(same&&['paused','complete'].includes(task.status)));
+    const measured=native&&same&&!pane.submitting&&['decoding','generating','verifying','paused','complete'].includes(task.status)&&Number.isFinite(Number(task.progress));
+    progress.classList.toggle('indeterminate',!measured);percent.hidden=!measured;
+    if(measured){const value=task.status==='complete'?100:Math.floor(Math.max(0,Math.min(1,Number(task.progress)))*100);track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%'}else{track.removeAttribute('aria-valuenow');fill.style.removeProperty('transform');percent.textContent=''}
+    pause.hidden=!busy;
     if(begin){begin.disabled=native&&(busy||pane.submitting)||!models.length;begin.textContent=!native&&pane.previewing?'停止预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
     if(!models.length){status.textContent='模型清单读取失败，请重新打开页面。';status.hidden=false}
   }
