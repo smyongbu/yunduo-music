@@ -1,5 +1,6 @@
 """开发入口的真实HTTP边界与中文资源验证，不启动图形界面。"""
 import http.client
+import json
 import importlib.util
 from pathlib import Path
 import threading
@@ -45,6 +46,14 @@ class DevEntryTests(unittest.TestCase):
         status, body = self.request('/app/native-player.js')
         self.assertEqual(status, 200)
         self.assertIn('播放队列', body.decode('utf-8'))
+
+    def test_only_public_model_catalog_json_is_served(self):
+        status, body = self.request('/app/separation-model.json')
+        self.assertEqual(status, 200)
+        catalog = json.loads(body)
+        self.assertEqual({m['kind'] for m in catalog['models']}, {'spleeter', 'uvr'})
+        self.assertEqual(len(catalog['models']), 2)
+        self.assertEqual(self.request('/app/private.json')[0], 404)
 
     def test_mount_is_generated_without_scripts(self):
         status, body = self.request('/app/mount.js')

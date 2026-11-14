@@ -18,7 +18,7 @@ def shell():
     text = text.replace('</head>', '<link rel="stylesheet" href="app/native-player.css"><link rel="stylesheet" href="app/preview-shell.css"><script src="app/preview-shell.js"></script></head>')
     text = text.replace('</body>', '<script src="app/translations.js"></script><script src="app/native-player.js"></script></body>')
     text = text.replace('安卓 K 歌界面预览，可体验选歌与人声分离流程，所有音频操作均为演示。',
-                        '听歌功能开发页，可导入真实音频播放；K歌分离与录音尚未接入。')
+                        '听歌功能开发页，可导入真实音频播放；K歌使用两套内置分离模型，手机效果待验证。')
     text = text.replace('</h1>', '</h1><div class="preview-theme-controls"><label><input id="previewDarkMode" type="checkbox" role="switch">暗黑模式</label></div>', 1)
     text = re.sub(r'<button data-state="(?:selected|processing|complete|error)">.*?</button>', '', text)
     return text.encode("utf-8")
@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
                 target = (base / route.lstrip('/')).resolve()
                 if not target.is_relative_to(base.resolve()):
                     self.send_error(403); return
-                if target.suffix not in ('.html', '.css', '.js', '.otf', '.woff2', '.svg', '.png', '.jpg'):
+                if route != '/app/separation-model.json' and target.suffix not in ('.html', '.css', '.js', '.otf', '.woff2', '.svg', '.png', '.jpg'):
                     self.send_error(404); return
                 data = target.read_bytes()
                 mime = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'

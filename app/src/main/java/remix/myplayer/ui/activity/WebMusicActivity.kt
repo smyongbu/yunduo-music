@@ -284,8 +284,7 @@ class ComposeActivity : BaseMusicActivity() {
                         "separationStatus" -> separation.snapshot()
                         "separationStart" -> { val song=resolve(args.getString("id")); separation.enqueue(song); true }
                         "separationPause" -> { separation.pause(); true }
-                        "separationModelDownload" -> { separation.startDownload(); true }
-                        "separationModelDelete" -> { separation.deleteModel(); true }
+                        "separationModelSelect" -> separation.selectModel(args.getString("modelId"))
                         "separationPlay" -> {
                             val original=resolve(args.getString("id"));val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
                             val song=Song.Remote(original.title,original.album,original.artist,original.duration,Uri.fromFile(file).toString(),file.length(),original.year,original.genre,original.track,original.dateModified,"","")

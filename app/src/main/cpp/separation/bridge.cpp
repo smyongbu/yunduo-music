@@ -6,7 +6,7 @@
 static void fail(JNIEnv* env,const char* text){env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),text);}
 extern "C" JNIEXPORT jlong JNICALL Java_remix_myplayer_karaoke_NativeSeparator_create(JNIEnv* env,jobject,jstring vocal,jstring accompaniment){
  const char* v=env->GetStringUTFChars(vocal,nullptr);const char* a=env->GetStringUTFChars(accompaniment,nullptr);
- SherpaOnnxOfflineSourceSeparationConfig config{};config.model.spleeter.vocals=v;config.model.spleeter.accompaniment=a;config.model.num_threads=2;config.model.provider="cpu";
+ SherpaOnnxOfflineSourceSeparationConfig config{};if(a[0]==0){config.model.uvr.model=v;}else{config.model.spleeter.vocals=v;config.model.spleeter.accompaniment=a;}config.model.num_threads=2;config.model.provider="cpu";
  auto handle=SherpaOnnxCreateOfflineSourceSeparation(&config);env->ReleaseStringUTFChars(vocal,v);env->ReleaseStringUTFChars(accompaniment,a);
  if(!handle){fail(env,"无法加载分离模型");return 0;}if(SherpaOnnxOfflineSourceSeparationGetOutputSampleRate(handle)!=44100){SherpaOnnxDestroyOfflineSourceSeparation(handle);fail(env,"模型采样率不匹配");return 0;}return reinterpret_cast<jlong>(handle);
 }

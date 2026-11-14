@@ -9,6 +9,7 @@
 ## 手机离线分离
 - sherpa-onnx v2.0.1：Apache-2.0，https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.1 。C API头文件及许可证保留在app/src/main/cpp/separation；Android预编译SDK归档SHA-256为39003753ec293425ed56723ea9b972b98841a490af3311670c3060548d654330，由准备脚本下载校验，不提交二进制。
 - ONNX Runtime：MIT，随上述官方SDK提供，https://github.com/microsoft/onnxruntime 。
-- Spleeter：MIT，https://github.com/deezer/spleeter 。ONNX FP16模型由sherpa-onnx官方source-separation-models release提供，精确大小、SHA-256和来源写入web/app/separation-model.json，模型按需下载。
-- Apache Commons Compress 1.27.1：Apache-2.0，用于安全白名单解包，https://commons.apache.org/proper/commons-compress/ 。
+- Spleeter：MIT，https://github.com/deezer/spleeter 。ONNX FP16模型由sherpa-onnx官方source-separation-models release提供，精确大小、SHA-256和来源写入web/app/separation-model.json，模型随包提供，规范权重不提交Git。
 未复用无明确许可证的Demucs-Studio源码。
+
+- UVR-MDX-NET-Voc_FT：来自sherpa-onnx官方source-separation-models发行资源（已补充运行时元数据），SHA-256 e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4。模型来自Ultimate Vocal Remover，署名UVR及开发者Anjok07、TRvlvr及其团队；上游明确要求第三方使用模型遵循MIT并保留署名，见 https://github.com/Anjok07/ultimatevocalremovergui/blob/master/README.md 。运行接口参见 https://k2-fsa.github.io/sherpa/onnx/source-separation/models.html 。

@@ -115,3 +115,10 @@
  .separation-error{color:#ff8e8e;line-height:1.7}
  #toolBody .tool-action.primary{margin-top:12px;background:var(--player-accent,#00e887);color:#071b12;text-align:center;border-radius:12px}
 }
+
+#phoneApp .separation-model-choices{border:0;padding:0;margin:18px 0;min-width:0}
+#phoneApp .separation-model-choices legend{font-size:14px;color:var(--muted,#b6b8be);margin-bottom:4px}
+#phoneApp .separation-model-choices label{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #34373d;cursor:pointer}
+#phoneApp .separation-model-choices input{width:18px;height:18px;flex-shrink:0;accent-color:#00d989}
+#phoneApp .separation-model-choices strong{display:block;font-size:15px;font-weight:500;color:#f2f3f5}
+#phoneApp .separation-model-choices small{display:block;font-size:12px;line-height:1.6;color:#b6b8be;margin-top:4px}
