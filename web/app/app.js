@@ -113,7 +113,7 @@ function openPhoneDialog(dialog){
    dialog._returnFocus?.focus();
   });
   dialog.addEventListener('keydown',e=>{
-   if(e.key==='Escape'){e.preventDefault();dialog.close();return}
+   if(e.key==='Escape'){e.preventDefault();if(dialog.id==='musicTools'&&dialog.classList.contains('settings-page')&&dialog.dataset.title!=='设置')dialog.querySelector('#toolClose').click();else dialog.close();return}
    if(e.key!=='Tab')return;
    const items=[...dialog.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(el=>!el.disabled&&el.getClientRects().length);
    const first=items[0],last=items.at(-1);

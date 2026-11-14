@@ -71,6 +71,7 @@ class ComposeActivity : BaseMusicActivity() {
     @Inject lateinit var history: HistoryRepository
     @Inject lateinit var dav: WebDavRepository
     @Inject lateinit var prefs: SettingPrefs
+    @Inject lateinit var themePrefs: remix.myplayer.data.prefs.ThemePrefs
     @Inject lateinit var lyrics: LyricManager
     @Inject lateinit var lyricProviders: Set<@JvmSuppressWildcards ILyricsProvider>
     @Inject lateinit var smbRepo: SmbRepository
@@ -100,9 +101,16 @@ class ComposeActivity : BaseMusicActivity() {
             emit("reply", JSONObject().put("id", requestId).put("ok", data != null).put("data", data).put("error", "已取消或文件无法读取"))
         }
     }
+    private var exporting = false
     private val saveText = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
-        if (uri != null) lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { contentResolver.openOutputStream(uri)?.use { it.write(exportContent.toByteArray(Charsets.UTF_8)) } }
+        val content = exportContent
+        exportContent = ""
+        exporting = false
+        if (uri != null) lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching {
+                checkNotNull(contentResolver.openOutputStream(uri)).use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            } }
+            emit("notice", if (result.isSuccess) "歌单导出成功" else "歌单写入失败，请检查目标文件权限和剩余空间")
         }
     }
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -128,7 +136,7 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(13, 13, 13)
-        window.navigationBarColor = Color.rgb(21, 21, 21)
+        window.navigationBarColor = if (themePrefs.coloredNaviBar) themePrefs.primaryColor else Color.rgb(21, 21, 21)
         web = WebView(this)
         setContentView(web)
         web.setBackgroundColor(Color.rgb(13, 13, 13))
@@ -217,7 +225,7 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
     private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
     private fun emit(event: String, data: Any) {
-        if (ready) web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
+        if (ready || event == "reply") web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
     }
     private fun command(code: Int, extra: (Intent) -> Unit = {}) {
         check(MusicServiceRemote.service != null) { "播放服务尚未就绪，请稍后重试" }
@@ -251,7 +259,7 @@ class ComposeActivity : BaseMusicActivity() {
     private suspend fun refresh(): JSONObject {
         check(hasPermission) { "请先允许读取手机音乐" }
         val data = withContext(Dispatchers.IO) {
-            knownSongs = songs.allSongs()
+            knownSongs = songs.allSongs().filter { it.id.toString() !in prefs.deleteIds && prefs.blacklist.none { path -> it.data == path || it.data.startsWith(path.trimEnd('/') + "/") } }
             JSONObject().put("songs", JSONArray(knownSongs.map(::songJson)))
                 .put("playlists", JSONArray(lists.allPlayLists().first().map { JSONObject().put("id", it.id.toString()).put("name", it.name).put("songs", JSONArray(it.audioIds.map(Long::toString))) }))
                 .put("history", JSONArray(history.allHistories().first().map { JSONObject().put("id", it.audio_id.toString()).put("count", it.play_count).put("at", it.last_play) }))
@@ -272,7 +280,7 @@ class ComposeActivity : BaseMusicActivity() {
                         "library" -> refresh()
                         "importAudio" -> { pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
-                        "exportText" -> { exportContent = args.getString("text"); saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
+                        "exportText" -> { check(!exporting) { "已有导出窗口" }; val text=args.getString("text"); require(text.toByteArray(Charsets.UTF_8).size <= 2_000_000); exportContent = text; exporting=true; saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
                         "state" -> state()
                         "play" -> {
                             val selected = args.getString("id")
@@ -437,6 +445,46 @@ class ComposeActivity : BaseMusicActivity() {
                             withContext(Dispatchers.IO) { lyrics.lyricSearcher.saveOffset(song, (seconds * 1000).toLong()) }
                             lyrics.updateLyrics(song); true
                         }
+                        "webSettings" -> JSONObject().put("blacklist", JSONArray(prefs.blacklist.toList())).put("hiddenIds", JSONArray(prefs.deleteIds.toList()))
+                            .put("language", prefs.language).put("fontScale", prefs.uiFontScale).put("ignoreFocus", prefs.ignoreAudioFocus)
+                            .put("sourceAction", prefs.sourceOpenAction).put("background", prefs.playingScreenBackground).put("bottom", prefs.playingScreenBottom)
+                            .put("animation", prefs.playingCoverAnimationStyle).put("animationSpeed", prefs.playingCoverAnimationSpeed)
+                            .put("ignoreMediaStore", prefs.ignoreMediaStore).put("coverSource", prefs.downloadSource).put("notifyBackground", prefs.notifyUseSystemBackground)
+                            .put("darkTheme", themePrefs.darkTheme).put("blackTheme", themePrefs.blackTheme).put("primaryColor", String.format("#%06X", themePrefs.primaryColor and 0xffffff)).put("secondaryColor", String.format("#%06X", themePrefs.secondaryColor and 0xffffff)).put("coloredNaviBar", themePrefs.coloredNaviBar)
+                        "webSettingSave" -> {
+                            when (args.getString("name")) {
+                                "darkTheme" -> { val v=args.getString("value"); require(v in setOf("always_off","always_on","follow_system")); themePrefs.darkTheme=v }
+                                "blackTheme" -> themePrefs.blackTheme=args.getBoolean("value")
+                                "primaryColor", "secondaryColor" -> { val v=args.getString("value"); require(v.matches(Regex("#[0-9a-fA-F]{6}"))); if(args.getString("name")=="primaryColor")themePrefs.primaryColor=Color.parseColor(v) else themePrefs.secondaryColor=Color.parseColor(v); if(themePrefs.coloredNaviBar)window.navigationBarColor=themePrefs.primaryColor }
+                                "coloredNaviBar" -> { themePrefs.coloredNaviBar=args.getBoolean("value"); window.navigationBarColor=if(themePrefs.coloredNaviBar)themePrefs.primaryColor else Color.rgb(21,21,21) }
+                                "blacklist" -> { val a=args.getJSONArray("value"); require(a.length() <= 500); prefs.blacklist=(0 until a.length()).map { a.getString(it).trim().also { path -> require(path.length in 1..4096) } }.toSet(); if(hasPermission)refresh() }
+                                "hiddenIds" -> { val a=args.getJSONArray("value"); prefs.deleteIds=(0 until a.length()).map { a.getString(it).also { id -> require(id.toLongOrNull()!=null) } }.toSet(); if(hasPermission)refresh() }
+                                "language" -> { val v=args.getInt("value"); require(v in 0..4); remix.myplayer.helper.LanguageHelper.saveSelectLanguage(this@ComposeActivity,v) }
+                                "fontScale" -> { val v=args.getDouble("value").toFloat(); require(v in .85f..1.5f); prefs.uiFontScale=v }
+                                "ignoreFocus" -> prefs.ignoreAudioFocus=args.getBoolean("value")
+                                "sourceAction" -> { val v=args.getInt("value"); require(v in 0..2); prefs.sourceOpenAction=v }
+                                "background" -> { val v=args.getInt("value"); require(v in 0..1); prefs.playingScreenBackground=v }
+                                "bottom" -> { val v=args.getInt("value"); require(v in 0..3); prefs.playingScreenBottom=v }
+                                "animation" -> { val v=args.getString("value"); require(v in setOf("classic","parallax_push","card_squeeze","page_turn","slice_stagger","dissolve_zoom")); prefs.playingCoverAnimationStyle=v }
+                                "animationSpeed" -> { val v=args.getDouble("value").toFloat(); require(v in .5f..2f); prefs.playingCoverAnimationSpeed=v }
+                                "ignoreMediaStore" -> prefs.ignoreMediaStore=args.getBoolean("value")
+                                "coverSource" -> { val v=args.getInt("value"); require(v in 0..1); prefs.downloadSource=v }
+                                "notifyBackground" -> { require(prefs.classicNotify) { "请先打开经典通知栏样式" }; prefs.notifyUseSystemBackground=args.getBoolean("value") }
+                                else -> error("未知设置")
+                            }; true
+                        }
+                        "coverRefresh" -> { Glide.get(this@ComposeActivity).clearMemory(); withContext(Dispatchers.IO) { Glide.get(this@ComposeActivity).clearDiskCache() }; true }
+                        "cacheInfo" -> withContext(Dispatchers.IO) { cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } + (externalCacheDir?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) }
+                        "cacheClear" -> {
+                            Glide.get(this@ComposeActivity).clearMemory()
+                            withContext(Dispatchers.IO) {
+                                // 仅消费缓存，保留数据库、音频和用户选择的歌词。
+                                cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                externalCacheDir?.listFiles()?.forEach { it.deleteRecursively() }
+                                Glide.get(this@ComposeActivity).clearDiskCache()
+                                lyrics.clearAllCache(includePersistent = false)
+                            }; web.clearCache(true); if(hasPermission)refresh(); true
+                        }
                         "playbackSettings" -> JSONObject().put("断点续播", prefs.playAtBreakPoint).put("淡入淡出", prefs.crossFade)
                             .put("回放增益", prefs.replayGainEnabled).put("增益峰值保护", prefs.replayGainPeakProtection)
                             .put("摇动切歌", prefs.shake).put("屏幕常亮", prefs.keepScreenOn).put("显示文件名", prefs.showDisplayName)
@@ -461,7 +509,7 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "playbackOptions" -> JSONObject().put("自动播放", prefs.autoPlay).put("封面下载", prefs.autoDownloadCover)
                             .put("解码器", prefs.decoderMode).put("锁屏控制", prefs.lockScreen).put("扫描最小大小KB", prefs.scanSize / 1024)
-                            .put("回放增益模式", prefs.replayGainMode).put("前置增益dB", prefs.replayGainPreampDb).put("低音增强", EQHelper.bassBoostStrength)
+                            .put("回放增益模式", prefs.replayGainMode).put("前置增益dB", prefs.replayGainPreampDb).put("无标签默认增益dB", prefs.replayGainMissingGainDb).put("低音增强", EQHelper.bassBoostStrength)
                         "playbackOptionSave" -> {
                             when (args.getString("name")) {
                                 "自动播放" -> { val v = args.getInt("value"); require(v in 0..2); prefs.autoPlay = v }
@@ -470,6 +518,7 @@ class ComposeActivity : BaseMusicActivity() {
                                 "锁屏控制" -> { val v = args.getInt("value"); require(v in 0..2); prefs.lockScreen = v }
                                 "扫描最小大小KB" -> { val v = args.getInt("value"); require(v in 0..102400); prefs.scanSize = v * 1024 }
                                 "回放增益模式" -> { val v = args.getInt("value"); require(v in 0..1); prefs.replayGainMode = v }
+                                "无标签默认增益dB" -> { val v=args.getDouble("value").toFloat(); require(v in -15f..15f); prefs.replayGainMissingGainDb=v }
                                 "前置增益dB" -> { val v = args.getDouble("value"); require(v.isFinite() && v in -15.0..15.0); prefs.replayGainPreampDb = v.toFloat() }
                                 "低音增强" -> { val v = args.getInt("value"); require(v in 0..1000); EQHelper.bassBoostStrength = v }
                                 else -> error("未知设置")
