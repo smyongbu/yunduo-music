@@ -103,3 +103,5 @@
 
 #phoneApp[data-ui-theme="black"],#phoneApp[data-ui-theme="dark"]{color-scheme:dark}
 #phoneApp[data-ui-theme="light"]{color-scheme:light}
+
+#phoneApp #shuffleSongs .play-all-icon svg{fill:none}

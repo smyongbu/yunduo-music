@@ -51,6 +51,18 @@
   function track(id){return tracks.find(t=>t.id===id)||player.song;}
   function time(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
   function cover(element,item){element.replaceChildren();if(item?.cover){const img=document.createElement('img');img.src=item.cover;img.alt='';img.onerror=()=>{img.remove();element.textContent='♫'};element.append(img)}else element.textContent='♫';}
+  function syncPlaybackMode(){
+    const index=Math.max(0,Math.min(2,Number(native?player.mode-1:browserMode)||0));
+    const names=['列表循环','随机播放','单曲循环'];
+    const button=$('#shuffleSongs'),label=names[index]+'('+visibleIds.length+')';
+    if($('#songCount').textContent!==label)$('#songCount').textContent=label;
+    button.setAttribute('aria-label','播放模式：'+names[index]+'，点击切换为'+names[(index+1)%3]);button.title='点击切换播放模式：'+names[(index+1)%3];
+    if(button.dataset.mode!==String(index)){
+      const paths=['<path d="M18 5H8a5 5 0 0 0-5 5m3-8L3 5l3 3M6 19h10a5 5 0 0 0 5-5m-3 8 3-3-3-3"/>','<path d="M3 5h2c5 0 9 14 14 14h2m-3-3 3 3-3 3M3 19h2c2 0 4-2 6-5m3-4c2-3 3-5 5-5h2m-3-3 3 3-3 3"/>','<path d="M18 5H8a5 5 0 0 0-5 5m3-8L3 5l3 3M6 19h10a5 5 0 0 0 5-5m-3 8 3-3-3-3"/><path d="m10 10 2-1v6m-2 0h4"/>'];
+      button.querySelector('.play-all-icon').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+paths[index]+'</svg>';
+      button.dataset.mode=String(index);
+    }
+  }
   function applyState(data){
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
@@ -63,6 +75,7 @@
     $('#musicElapsed').textContent=time(position);$('.music-times span:last-child').textContent=time(duration);
     $('.song-seek-card').style.setProperty('--song-progress',(duration?position/duration*100:0)+'%');
     ['#musicPlay','#miniPlay','#singPlay'].forEach(s=>{$(s).textContent=playing?'Ⅱ':'▶';$(s).setAttribute('aria-label',playing?'暂停':'播放')});
+    syncPlaybackMode();
     $('#musicRepeat').textContent=['↻','⤨','↻¹'][native?data.mode-1:data.mode]||'↻';$('#musicRepeat').setAttribute('aria-label',['列表循环','随机播放','单曲循环'][native?data.mode-1:data.mode]||'列表循环');
     $('#musicFavorite').textContent=data.favorite?'♥':'♡';$('#musicFavorite').setAttribute('aria-pressed',String(!!data.favorite));
     $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
@@ -121,7 +134,7 @@
     if(category()==='remote'){showRemote();return}
     if(collection){renderGroups();return}
     const songs=visibleTracks();visibleIds=songs.map(s=>s.id);visibleSongNames=visibleIds;
-    $('#songCount').textContent='全部播放('+songs.length+')';$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('管理',()=>playlistActions(filter.id)))}
+    syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('管理',()=>playlistActions(filter.id)))}
     $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='可在设置 → 常规中扫描或导入音乐。';$('#libraryImport').hidden=true;
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';
@@ -150,7 +163,7 @@
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));
     $('#musicVolume').oninput=e=>{$('#musicVolumeValue').textContent=e.target.value+'%';perform('volume',{value:Number(e.target.value)/100})};
     $('#musicRepeat').onclick=()=>perform('mode');$('#musicQueue').onclick=queueSheet;$('#musicMore').onclick=playerTools;
-    $('#shuffleSongs').onclick=async()=>{if(!visibleIds.length)return;await perform('play',{id:visibleIds[0],queue:visibleIds});};
+    $('#shuffleSongs').onclick=()=>perform('mode');
     $('#librarySort').onclick=()=>{const body=openTool('歌曲排序');['title','artist','album','duration','modified'].forEach((key,i)=>action(body,['歌名','歌手','专辑','时长','修改时间'][i],()=>{sortKey=key;if(filter?.type==='playlist')playlistSort[filter.id]={key,direction:sortDirection};save();sheet.close();renderLibrary()}));action(body,sortDirection===1?'改为降序':'改为升序',()=>{sortDirection*=-1;if(filter?.type==='playlist')playlistSort[filter.id]={key:sortKey,direction:sortDirection};save();sheet.close();renderLibrary()})};
     appRoot.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{libraryCategory=b.dataset.category;libraryScope='all';filter=null;collectionDetail=null;appRoot.querySelectorAll('[data-category]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));renderLibrary()});
     $('#collectionBack').onclick=()=>{filter=null;$('#songSearch').value='';renderLibrary()};$('#gridView').onclick=()=>{collectionView='grid';renderLibrary()};$('#listView').onclick=()=>{collectionView='list';renderLibrary()};
