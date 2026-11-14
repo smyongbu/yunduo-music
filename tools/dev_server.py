@@ -20,7 +20,7 @@ def shell():
     text = text.replace('安卓 K 歌界面预览，可体验选歌与人声分离流程，所有音频操作均为演示。',
                         '听歌功能开发页，可导入真实音频播放；K歌使用两套内置分离模型，手机效果待验证。')
     text = text.replace('</h1>', '</h1><div class="preview-theme-controls"><label><input id="previewDarkMode" type="checkbox" role="switch">暗黑模式</label></div>', 1)
-    text = re.sub(r'<button data-state="(?:selected|processing|complete|error)">.*?</button>', '', text)
+    text = re.sub(r'<button data-state="(?:settings|selected|processing|complete|error)">.*?</button>', '', text)
     return text.encode("utf-8")
 
 
