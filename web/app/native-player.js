@@ -9,7 +9,6 @@
   const fileAudio = new Audio();
   const browserFiles = new Map();
   const saved = readSaved();
-  appRoot.classList.toggle('compact-song-list',!!saved.compact);
   let browserPlaying = false, browserSpeed = 1, browserMode = 0, sleepTimer, browserEq, audioContext;
   let browserHistories = saved.history || [];
   let visibleIds = [], persistedMode = saved.karaoke !== false;
@@ -33,7 +32,7 @@
   const heart=button('♡',()=>perform('favorite',{id:activeId})); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
 
   function readSaved(){try{return JSON.parse(localStorage.getItem('karaoke-player-v1')||'{}')}catch{return {}}}
-  function save(){try{localStorage.setItem('karaoke-player-v1',JSON.stringify({compact:appRoot.classList.contains('compact-song-list'),playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:activeId,position:fileAudio.currentTime,queue:queue.map(t=>t.id),playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}catch{toast('浏览器未允许保存设置')}}
+  function save(){try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:activeId,position:fileAudio.currentTime,queue:queue.map(t=>t.id),playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}catch{toast('浏览器未允许保存设置')}}
   function request(action,args={}){
     if(!native)return browserRequest(action,args);
     return new Promise((resolve,reject)=>{const id=String(++serial); const timer=setTimeout(()=>{pending.delete(id);reject(new Error('操作超时，请检查手机服务'))},30000);pending.set(id,{resolve,reject,timer});host.request(JSON.stringify({id,action,args}));});
@@ -157,9 +156,7 @@
     $('#collectionBack').onclick=()=>{filter=null;$('#songSearch').value='';renderLibrary()};$('#gridView').onclick=()=>{collectionView='grid';renderLibrary()};$('#listView').onclick=()=>{collectionView='list';renderLibrary()};
     $('#newPlaylist').onclick=()=>{const body=openTool('新建歌单');const name=input(body,'歌单名称');action(body,'创建',async()=>{if(!name.value.trim())return toast('请输入名称');if(await perform('playlistCreate',{name:name.value.trim()})!==null)sheet.close()})};
     $('#libraryFilter').onclick=()=>{const b=openTool('筛选歌曲');[['all','全部歌曲'],['history','播放历史'],['recent','最近新增']].forEach(([scope,label])=>action(b,label,()=>{libraryScope=scope;filter=null;sheet.close();renderLibrary()}))};
-    $('#libraryDensity').onclick=()=>{const compact=appRoot.classList.toggle('compact-song-list');$('#libraryDensity').setAttribute('aria-pressed',String(compact));save()};
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
-    $('#libraryDensity').setAttribute('aria-pressed',String(appRoot.classList.contains('compact-song-list')));
     $('#librarySettingsButton').onclick=quickSettings;
     const modeChange=$('#drawerKaraokeToggle').onclick;$('#drawerKaraokeToggle').onclick=()=>{modeChange();save()};
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
@@ -197,8 +194,6 @@
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
-    const compact=input(body,'紧凑列表','','checkbox');compact.checked=appRoot.classList.contains('compact-song-list');
-    compact.onchange=()=>{$('#libraryDensity').click();compact.checked=appRoot.classList.contains('compact-song-list')};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
     filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
     action(body,'扫描／刷新音乐库',()=>perform('library'));
@@ -391,7 +386,7 @@
   async function browserRequest(action,args){
     const current=track(activeId);
     switch(action){
-      case 'library':applyLibrary({songs:tracks,compact:appRoot.classList.contains('compact-song-list'),playlists:listRows,history:browserHistories});return true;
+      case 'library':applyLibrary({songs:tracks,playlists:listRows,history:browserHistories});return true;
       case 'play':{const song=track(args.id);if(!song?.url)throw Error('请先导入本机音频');activeId=song.id;queue=(args.queue||tracks.map(s=>s.id)).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio.src=song.url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
       case 'toggle':if(!fileAudio.src)throw Error('请先选择一首导入歌曲');if(fileAudio.paused)await fileAudio.play();else fileAudio.pause();return true;
       case 'pause':fileAudio.pause();return true;
