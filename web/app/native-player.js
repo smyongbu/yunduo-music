@@ -189,17 +189,30 @@
     separationState=data;
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
+    if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
     if(player.song?.sourceSongId)$('.now-song-info p').textContent='伴奏 · 手机本地生成';
   }
-  let modelCatalog=null;
+  let modelCatalog=null,quickModelPane=null;
   let selectedModel=localStorage.getItem('karaoke-separation-model')||'spleeter-2stems-fp16';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;return data}).catch(()=>null);
+  function renderModelChoices(choices,error){
+    if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
+    const models=separationState?.models||modelCatalog?.models||[];
+    const busy=['queued','installing','decoding','generating','verifying'].includes(separationState?.task?.status);
+    const signature=models.map(model=>model.id).join(',');
+    if(choices.dataset.models!==signature){choices.dataset.models=signature;choices.querySelectorAll('label').forEach(label=>label.remove());
+    models.forEach(model=>{const label=document.createElement('label');const radio=document.createElement('input');radio.type='radio';radio.name='separation-model';radio.value=model.id;radio.checked=model.id===selectedModel;radio.disabled=busy;
+      const text=document.createElement('span');const name=document.createElement('strong');name.textContent=model.name;const detail=document.createElement('small');detail.textContent=model.description||'人声与伴奏分离';text.append(name,detail);label.append(radio,text);choices.append(label);
+      radio.onchange=async()=>{if(!radio.checked)return;error.textContent='';choices.disabled=true;if(native){const data=await perform('separationModelSelect',{modelId:model.id});if(data){updateSeparation(data);await perform('library')}}else{selectedModel=model.id;localStorage.setItem('karaoke-separation-model',selectedModel)}choices.disabled=false;renderModelChoices(choices,error)};
+    });}
+    choices.querySelectorAll('input').forEach(radio=>{radio.checked=radio.value===selectedModel;radio.disabled=busy});
+    error.textContent=!models.length?'模型清单暂未就绪，请重新打开设置。':busy?'生成期间暂不能切换模型。':'';
+  }
   function openGeneration(song){
     if(!song?.id)return toast('请先选择歌曲');
     const body=openTool('生成伴奏');
     {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title);info(body,'在手机上分离为伴奏和人声，原文件保持不变。')}
-    info(body,'两套模型均随安装包提供，无需下载。选择一套用于生成。');
-    const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);body.append(choices);
+    const modelText=info(body,'当前模型：正在读取…');
     const status=info(body,native?'正在读取模型状态…':'网页开发模式仅预览选择与生成窗口，实际分离在手机上运行。');status.className='separation-status';status.setAttribute('role','status');
     const progress=document.createElement('progress');progress.max=1;progress.value=0;progress.hidden=true;body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
@@ -212,22 +225,16 @@
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
     action(body,'稍后处理',()=>sheet.close());
-    generationPane={song,choices,status,progress,error,begin,pause};
-    modelCatalogReady.then(()=>{if(generationPane?.choices===choices)renderGeneration()});renderGeneration();
+    generationPane={song,modelText,status,progress,error,begin,pause};
+    modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
   function renderGeneration(){
-    const pane=generationPane;if(!pane)return;const {song,choices,status,progress,error,begin,pause}=pane;
+    const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,error,begin,pause}=pane;
     const task=separationState?.task||{};const busy=['queued','installing','decoding','generating','verifying'].includes(task.status);
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
-    const signature=models.map(model=>model.id).join(',');
-    if(choices.dataset.models!==signature){choices.dataset.models=signature;choices.querySelectorAll('label').forEach(label=>label.remove());
-    models.forEach(model=>{const label=document.createElement('label');const radio=document.createElement('input');radio.type='radio';radio.name='separation-model';radio.value=model.id;radio.checked=model.id===selectedModel;radio.disabled=busy;
-      const text=document.createElement('span');const name=document.createElement('strong');name.textContent=model.name;const detail=document.createElement('small');detail.textContent=model.description||'人声与伴奏分离';text.append(name,detail);label.append(radio,text);choices.append(label);
-      radio.onchange=async()=>{if(!radio.checked)return;error.textContent='';choices.disabled=true;if(native){const data=await perform('separationModelSelect',{modelId:model.id});if(data){updateSeparation(data);await perform('library')}}else{selectedModel=model.id;localStorage.setItem('karaoke-separation-model',selectedModel)}choices.disabled=false;renderGeneration()};
-    });}
-    choices.querySelectorAll('input').forEach(radio=>{radio.checked=radio.value===selectedModel;radio.disabled=busy});
+    modelText.textContent='当前模型：'+(models.find(model=>model.id===selectedModel)?.name||'正在读取…');
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     if(native)status.textContent=ready?'伴奏已就绪，可直接开始K歌。':busy||same?task.message||'准备生成':'已选择内置模型，生成过程无需联网。';
@@ -259,6 +266,10 @@
     const body=openTool('简单设置');
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
+    const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);body.append(choices);
+    const modelError=info(body,'');modelError.setAttribute('role','status');quickModelPane={choices,error:modelError};
+    renderModelChoices(choices,modelError);modelCatalogReady.then(()=>{if(quickModelPane?.choices===choices)renderModelChoices(choices,modelError)});
+    if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
