@@ -123,23 +123,7 @@
 #phoneApp .separation-model-choices strong{display:block;font-size:15px;font-weight:500;color:#f2f3f5}
 #phoneApp .separation-model-choices small{display:block;font-size:12px;line-height:1.6;color:#b6b8be;margin-top:4px}
 
-#phoneApp #musicTools[data-title="生成伴奏"][open]{animation:separation-enter 220ms cubic-bezier(.23,1,.32,1) both}
-@keyframes separation-enter{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-#phoneApp .separation-activity{display:flex;justify-content:center;align-items:center;gap:7px;height:64px;margin:16px 0;color:var(--player-accent,#00e887)}
-#phoneApp .separation-activity[hidden],#phoneApp .separation-status[hidden]{display:none}
-#phoneApp .separation-activity span{display:block;width:5px;height:40px;border-radius:3px;background:currentColor;animation:separation-pulse 1200ms cubic-bezier(.77,0,.175,1) infinite;transform-origin:center}
-#phoneApp .separation-activity span:nth-child(2n){animation-delay:-300ms}
-#phoneApp .separation-activity span:nth-child(3n){animation-delay:-600ms}
-#phoneApp .separation-activity span:nth-child(4n){animation-delay:-900ms}
-@keyframes separation-pulse{0%,100%{transform:scaleY(.3);opacity:.45}50%{transform:scaleY(1);opacity:1}}
-#phoneApp #musicTools[data-title="生成伴奏"] .primary{transition:transform 120ms cubic-bezier(.23,1,.32,1),opacity 120ms ease}
-#phoneApp #musicTools[data-title="生成伴奏"] .primary:active:not(:disabled){transform:scale(.97)}
-@media(prefers-reduced-motion:reduce){
- #phoneApp #musicTools[data-title="生成伴奏"][open]{animation:separation-fade 150ms ease both}
- #phoneApp .separation-activity span{animation-name:separation-fade;transform:none;animation-direction:alternate}
- #phoneApp #musicTools[data-title="生成伴奏"] .primary:active:not(:disabled){transform:none}
-}
-@keyframes separation-fade{from{opacity:.45}to{opacity:1}}
+#phoneApp .separation-status[hidden]{display:none}
 
 #phoneApp .separation-progress{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
 #phoneApp .separation-progress[hidden]{display:none}
@@ -148,4 +132,4 @@
 #phoneApp .separation-percent{font-size:12px;font-variant-numeric:tabular-nums;color:#c6ccc9;min-width:34px;text-align:right}
 #phoneApp .separation-progress.indeterminate .separation-progress-track>span{width:28%;animation:separation-progress-sweep 1400ms linear infinite}
 @keyframes separation-progress-sweep{from{transform:translateX(-120%)}to{transform:translateX(360%)}}
-@media(prefers-reduced-motion:reduce){#phoneApp .separation-progress.indeterminate .separation-progress-track>span{animation:separation-fade 1200ms ease infinite alternate;transform:translateX(125%)}}
+@media(prefers-reduced-motion:reduce){#phoneApp .separation-progress.indeterminate .separation-progress-track>span{animation:none;transform:translateX(125%)}}
