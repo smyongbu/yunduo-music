@@ -97,7 +97,7 @@
     const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
-  function openTool(title){sheet.removeAttribute('aria-busy');delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
+  function openTool(title){if(generationPane?.previewTimer)clearInterval(generationPane.previewTimer);sheet.removeAttribute('aria-busy');delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
   function input(body,label,value='',type='text'){const l=document.createElement('label');l.className='tool-field';l.textContent=label;const el=document.createElement('input');el.type=type;el.value=value;l.append(el);body.append(l);return el}
   function action(body,text,fn){const b=button(text,fn);b.className='tool-action';body.append(b);return b}
   function info(body,text){const p=document.createElement('p');p.textContent=text;body.append(p);return p}
@@ -192,7 +192,7 @@
     if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
     if(player.song?.sourceSongId)$('.now-song-info p').textContent='伴奏 · 手机本地生成';
   }
-  sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;generationPane.progress.hidden=true}});
+  sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
   let modelCatalog=null,quickModelPane=null;
   let selectedModel=localStorage.getItem('karaoke-separation-model')||'spleeter-2stems-fp16';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;return data}).catch(()=>null);
@@ -219,7 +219,7 @@
     const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'进度条预览');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
     const begin=action(body,'开始生成',async()=>{
-      if(!native){const pane=generationPane;pane.previewing=!pane.previewing;pane.previewStopped=!pane.previewing;renderGeneration();return}
+      if(!native){toggleProgressPreview();return}
       error.textContent='';const current=tracks.find(t=>t.id===song.id);const task=separationState?.task;
       const ready=(current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(task?.songId===song.id&&task?.status==='complete'&&task?.modelId===selectedModel);
       if(ready){if(await perform('separationPlay',{id:song.id})!==null){sheet.close();navigate('home')}return}
@@ -227,9 +227,21 @@
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
     action(body,'稍后处理',()=>sheet.close());
-    generationPane={song,modelText,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,submitting:false};
+    generationPane={song,modelText,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,previewProgress:0,previewTimer:null,submitting:false};
     modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
+  }
+  function toggleProgressPreview(){
+    const pane=generationPane;clearInterval(pane.previewTimer);
+    if(pane.previewing){pane.previewing=false;pane.previewStopped=true;renderGeneration();return}
+    if(pane.previewProgress>=100)pane.previewProgress=0;
+    pane.previewing=true;pane.previewStopped=false;const base=pane.previewProgress,started=performance.now();
+    pane.previewTimer=setInterval(()=>{
+      if(generationPane!==pane||!sheet.open||sheet.dataset.title!=='生成伴奏'){clearInterval(pane.previewTimer);return}
+      pane.previewProgress=Math.min(100,base+(performance.now()-started)/90);
+      if(pane.previewProgress>=100){pane.previewing=false;clearInterval(pane.previewTimer)}
+      renderGeneration();
+    },100);renderGeneration();
   }
   function renderGeneration(){
     const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,track,fill,percent,error,begin,pause}=pane;
@@ -240,13 +252,13 @@
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     const active=busy||pane.submitting||pane.previewing;sheet.setAttribute('aria-busy',String(active));
-    status.textContent=!native?(pane.previewing?'进度预览中':pane.previewStopped?'预览已停止':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
-    progress.hidden=!(active||(same&&['paused','complete'].includes(task.status)));
-    const measured=native&&same&&!pane.submitting&&['decoding','generating','verifying','paused','complete'].includes(task.status)&&Number.isFinite(Number(task.progress));
-    progress.classList.toggle('indeterminate',!measured);percent.hidden=!measured;
-    if(measured){const value=task.status==='complete'?100:Math.floor(Math.max(0,Math.min(1,Number(task.progress)))*100);track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%'}else{track.removeAttribute('aria-valuenow');fill.style.removeProperty('transform');percent.textContent=''}
+    status.textContent=!native?(pane.previewProgress>=100?'进度预览完成':pane.previewing?'进度预览中':pane.previewStopped?'预览已暂停':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
+    progress.hidden=false;
+    const actual=same&&Number.isFinite(Number(task.progress))?Math.max(0,Math.min(1,Number(task.progress)))*100:0;
+    const value=native?(ready?100:Math.floor(actual)):Math.floor(pane.previewProgress);
+    percent.hidden=false;track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
     pause.hidden=!busy;
-    if(begin){begin.disabled=native&&(busy||pane.submitting)||!models.length;begin.textContent=!native&&pane.previewing?'停止预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
+    if(begin){begin.disabled=native&&(busy||pane.submitting)||!models.length;begin.textContent=!native&&pane.previewing?'暂停预览':!native&&pane.previewProgress>=100?'重新预览':!native&&pane.previewStopped?'继续预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
     if(!models.length){status.textContent='模型清单读取失败，请重新打开页面。';status.hidden=false}
   }
   function playerTools(){const body=openTool('播放设置');action(body,'播放队列',queueSheet);action(body,'播放速度',()=>{const b=openTool('播放速度');[.5,.75,1,1.25,1.5,2].forEach(value=>action(b,value+'×',()=>perform('speed',{value})))});action(body,'睡眠定时',()=>{const b=openTool('定时停止');[0,15,30,45,60,90].forEach(minutes=>action(b,minutes?minutes+' 分钟':'取消定时',()=>perform('sleep',{minutes})))});action(body,'均衡器',equalizerSheet);action(body,'重新搜索歌词',()=>perform('lyricsReload'));action(body,'歌词来源与优先级',lyricSources);action(body,'导入歌词',()=>pickFiles('.lrc,.txt',importLyrics));action(body,'歌词时间偏移',()=>{const b=openTool('歌词偏移');const offset=input(b,'偏移秒数',String(lyricOffset),'number');action(b,'应用',()=>{const n=Number(offset.value);if(Number.isFinite(n)&&Math.abs(n)<=600){if(native){perform('lyricsOffset',{seconds:n});lyricOffset=0}else{lyricOffset=n;const current=tracks.find(t=>t.id===activeId);if(current){current.lyricOffset=n;persistFile(current,browserFiles.get(activeId))}}sheet.close()}else toast('请输入 -600 到 600 秒')})});action(body,'状态栏歌词',()=>{const b=openTool('状态栏歌词');action(b,'开启',()=>perform('statusLyrics',{enabled:true}));action(b,'关闭',()=>perform('statusLyrics',{enabled:false}))});action(body,'悬浮歌词',()=>{const b=openTool('悬浮歌词');info(b,'安卓需要系统悬浮窗授权。');action(b,'开启',()=>perform('desktopLyrics',{enabled:true}));action(b,'关闭',()=>perform('desktopLyrics',{enabled:false}))});const volume=input(body,'音量（0–100）',String(Math.round(fileAudio.volume*100)),'range');volume.min=0;volume.max=100;volume.oninput=()=>perform('volume',{value:Number(volume.value)/100});}

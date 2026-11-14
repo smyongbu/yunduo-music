@@ -130,6 +130,3 @@
 #phoneApp .separation-progress-track{height:6px;flex:1;min-width:0;background:#35383b;border-radius:3px;overflow:hidden}
 #phoneApp .separation-progress-track>span{display:block;width:100%;height:100%;background:var(--player-accent,#00e887);border-radius:inherit;transform-origin:left center}
 #phoneApp .separation-percent{font-size:12px;font-variant-numeric:tabular-nums;color:#c6ccc9;min-width:34px;text-align:right}
-#phoneApp .separation-progress.indeterminate .separation-progress-track>span{width:28%;animation:separation-progress-sweep 1400ms linear infinite}
-@keyframes separation-progress-sweep{from{transform:translateX(-120%)}to{transform:translateX(360%)}}
-@media(prefers-reduced-motion:reduce){#phoneApp .separation-progress.indeterminate .separation-progress-track>span{animation:none;transform:translateX(125%)}}
