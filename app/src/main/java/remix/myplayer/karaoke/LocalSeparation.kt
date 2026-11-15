@@ -56,6 +56,8 @@ class LocalSeparation private constructor(private val context:Context) {
   return JSONObject().put("status","missing")
  }
  fun accompaniment(song:Song):File {check(result(song).optString("status")=="ready"){"伴奏尚未生成完成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"accompaniment.wav");check(sha(file)==meta.getString("accompanimentSha256")){"伴奏校验失败，请重新生成"};return file}
+ fun vocals(song:Song):File {check(result(song).optString("status")=="ready"){"人声音轨尚未生成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"vocals.wav");check(sha(file)==meta.getString("vocalsSha256")){"人声音轨校验失败"};return file}
+ fun originalId(song:Song):Long?=runCatching{val path=Uri.parse(song.data).takeIf{it.scheme=="file"}?.path?:return null;val file=File(path).canonicalFile;check(file.toPath().startsWith(File(root,"results").canonicalFile.toPath()));JSONObject(File(file.parentFile,"ready.json").readText()).getJSONObject("source").getString("id").toLong()}.getOrNull()
  @Synchronized fun enqueue(song:Song){check(worker?.isActive!=true&&task.optString("status")!="queued"){"已有任务正在处理，请先暂停"};require(song.duration<=3600000L){"单次暂时支持一小时以内的歌曲"};queued=descriptor(song);atomic(queueFile,queued!!);update("queued","准备手机本地生成");ContextCompat.startForegroundService(context,Intent(context,SeparationService::class.java).setAction("generate"))}
  fun pause(){stop.set(true)}
  @Synchronized fun run(action:String){if(worker?.isActive==true)return;stop.set(false);worker=scope.launch {

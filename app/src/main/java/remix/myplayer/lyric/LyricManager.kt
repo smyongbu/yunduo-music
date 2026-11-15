@@ -66,7 +66,8 @@ class LyricManager @Inject constructor(
   private val themeController: ThemeController,
   val desktopLyricPrefs: DesktopLyricPrefs,
   val lyricPrefs: LyricPrefs,
-  val lyricSearcher: LyricSearcher
+  val lyricSearcher: LyricSearcher,
+  private val songRepository: remix.myplayer.repo.SongRepository
 ) : CoroutineScope by CoroutineScope(Dispatchers.IO + SupervisorJob()) {
 
   private val CHECK_FOREGROUND_INTERVAL = 500.milliseconds
@@ -473,7 +474,10 @@ class LyricManager @Inject constructor(
       updateMutex.withLock {
         lyrics = null
         _currentNextLyricsLine.value = CurrentNextLyricsLine.SEARCHING
-        val s = lyricSearcher.getLyricsAndOffset(song, provider)
+        // 分离文件仍沿用原曲的内嵌歌词、本地LRC、偏移和在线检索标识。
+        val sourceId = remix.myplayer.karaoke.LocalSeparation.get(context).originalId(song)
+        val lyricSong = sourceId?.let { songRepository.song(it) } ?: song
+        val s = lyricSearcher.getLyricsAndOffset(lyricSong, provider)
         ensureActive()
         lyrics = LrcParser.mergeTranslations(s.first, lyricPrefs.translationEnabled)
         offset = s.second

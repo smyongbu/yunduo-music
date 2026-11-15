@@ -139,3 +139,6 @@
 #phoneApp #homePage>.flat-back{align-self:flex-start}
 #phoneApp #homePage>.sing-controls{margin-top:0}
 #phoneApp #homePage .playback-bar{margin-bottom:0}
+#phoneApp #homePage>.lyrics:has(p){justify-content:flex-start;position:relative;padding-block:80px}
+#phoneApp .mode button[aria-pressed="true"]{color:var(--player-accent,#00e887);background:#214235}
+#phoneApp #recordButton[aria-pressed="true"]{color:#ffb8b8;background:#552c32}

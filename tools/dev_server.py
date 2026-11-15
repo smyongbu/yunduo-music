@@ -77,7 +77,23 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(404); return
                 data = target.read_bytes()
                 mime = mimetypes.guess_type(target.name)[0] or 'application/octet-stream'
-            self.send_response(200)
+            byte_range = self.headers.get('Range') if mime.startswith('audio/') else None
+            total = len(data)
+            if byte_range:
+                match = re.fullmatch(r'bytes=(\d*)-(\d*)', byte_range)
+                if not match or not any(match.groups()):
+                    self.send_error(416); return
+                start = int(match[1]) if match[1] else max(0, total-int(match[2]))
+                end = min(total-1, int(match[2])) if match[1] and match[2] else total-1
+                if start >= total or end < start:
+                    self.send_response(416); self.send_header('Content-Range', f'bytes */{total}'); self.end_headers(); return
+                data = data[start:end+1]
+                self.send_response(206)
+                self.send_header('Content-Range', f'bytes {start}-{end}/{total}')
+            else:
+                self.send_response(200)
+            if mime.startswith('audio/'):
+                self.send_header('Accept-Ranges', 'bytes')
             self.send_header('Content-Type', mime + ('; charset=utf-8' if mime.startswith('text/') or 'javascript' in mime else ''))
             self.send_header('Content-Length', str(len(data)))
             self.send_header('Cache-Control', 'no-store')

@@ -80,6 +80,20 @@ class ComposeActivity : BaseMusicActivity() {
     @Inject lateinit var artists: ArtistRepository
     private val separation by lazy { remix.myplayer.karaoke.LocalSeparation.get(this) }
     private val generatedSources=mutableMapOf<Long,Long>()
+    private val karaokeTracks=mutableMapOf<Long,String>()
+    private val recordingSources=mutableMapOf<Long,String>()
+    private val karaoke by lazy { remix.myplayer.karaoke.KaraokeSession.get(this) }
+    private var recordingPermissionSong:String?=null
+    private val microphonePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        val id=recordingPermissionSong;recordingPermissionSong=null
+        if(granted&&id!=null)lifecycleScope.launch{runCatching{startRecording(resolve(id))}.onFailure{karaoke.failStart(it.message?:"录音启动失败");emit("notice",it.message?:"录音启动失败")}}
+        else {karaoke.failStart("请允许麦克风权限后重试");emit("notice","请允许麦克风权限后重试")}
+    }
+    private var exportingAudio:File?=null
+    private val saveAudio=registerForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
+        val file=exportingAudio;exportingAudio=null
+        if(uri!=null&&file!=null)lifecycleScope.launch{val success=withContext(Dispatchers.IO){runCatching{contentResolver.openOutputStream(uri)?.use{output->file.inputStream().use{it.copyTo(output)}}?:error("无法写入目标文件")}.isSuccess};emit("notice",if(success)"音轨已保存" else "音轨保存失败")}
+    }
     private val mediaScanner by lazy { MediaScanner(this) }
     private lateinit var web: WebView
     private var ready = false
@@ -182,10 +196,10 @@ class ComposeActivity : BaseMusicActivity() {
                     } else {
                         val mime = when (path.substringAfterLast('.')) {
                             "html" -> "text/html"; "js" -> "application/javascript"; "css" -> "text/css"
-                            "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
+                            "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
                         }
                         WebResourceResponse(mime, "UTF-8", assets.open(path)).apply {
-                            responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")
+                            responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")
                         }
                     }
                 } catch (_: Exception) { emptyResponse() }
@@ -239,7 +253,7 @@ class ComposeActivity : BaseMusicActivity() {
         put("album", song.album); put("genre", song.genre); put("duration", song.duration / 1000.0)
         val safePath = if (song.isRemote()) Uri.parse(song.data).buildUpon().encodedAuthority(Uri.parse(song.data).host.orEmpty()).build().toString() else song.data
         put("folder", if (song.isLocal()) File(song.data).parent.orEmpty() else "远程音乐"); put("path", safePath)
-        put("accompaniment", separation.result(song));generatedSources[song.id]?.let{put("sourceSongId",it)}
+        put("accompaniment", separation.result(song));(generatedSources[song.id]?:separation.originalId(song))?.let{put("sourceSongId",it)};karaokeTracks[song.id]?.let{put("karaokeTrack",it)};recordingSources[song.id]?.let{put("recordingId",it)}
         put("modified", song.dateModified); put("cover", if (song.isLocal()) "$origin/cover/${song.id}" else "")
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }
@@ -250,7 +264,7 @@ class ComposeActivity : BaseMusicActivity() {
             put("song", songJson(state.song)); put("playing", state.isPlaying)
             put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
             put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
-            put("separation",separation.snapshot())
+            put("separation",separation.snapshot());put("karaoke",karaoke.snapshot(progress.position/1000.0))
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
             put("lyricOffset", lyrics.offset / 1000.0)
             put("lyric", JSONArray(lyrics.lyrics.orEmpty().map {
@@ -270,6 +284,33 @@ class ComposeActivity : BaseMusicActivity() {
         }
         emit("library", data); return data
     }
+    private suspend fun playKaraoke(original:Song,kind:String,position:Long){
+        require(kind in setOf("original","accompaniment")){"音轨类型无效"}
+        val service=MusicServiceRemote.service?:error("播放服务尚未就绪")
+        val song=if(kind=="original")original else {
+            val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
+            Song.Remote(original.title,original.album,original.artist,original.duration,Uri.fromFile(file).toString(),file.length(),original.year,original.genre,original.track,original.dateModified,"","")
+        }
+        generatedSources[song.id]=original.id;karaokeTracks[song.id]=kind
+        if(song.isRemote())remoteSongs[song.id.toString()]=song
+        service.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))
+        if(position>0)service.playback.seek(position)
+        if(separation.result(original).optString("status")=="ready")withContext(Dispatchers.IO){karaoke.prepareReference(separation.vocals(original))}
+    }
+    private suspend fun startRecording(original:Song){
+        check(!karaoke.isRecording()){"已有录音任务"}
+        val position=MusicStateSource.currentProgressState.position
+        val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
+        playKaraoke(original,"accompaniment",position)
+        MusicServiceRemote.service?.playback?.pause()
+        val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0)
+        try{androidx.core.content.ContextCompat.startForegroundService(this,Intent(this,remix.myplayer.karaoke.RecordingService::class.java).putExtra("id",id).putExtra("position",position))}catch(e:Throwable){karaoke.failStart(e.message?:"录音服务启动失败");throw e}
+    }
+    private suspend fun lyricOriginal():Song {
+        val song=MusicStateSource.currentPlaybackUiState.song
+        val source=generatedSources[song.id]?:separation.originalId(song)
+        return if(source!=null)resolve(source.toString())else song
+    }
     private suspend fun resolve(id: String): Song = remoteSongs[id] ?: withContext(Dispatchers.IO) { songs.song(id.toLong()) } ?: error("歌曲已不存在")
 
     inner class Bridge {
@@ -280,23 +321,31 @@ class ComposeActivity : BaseMusicActivity() {
                 try {
                     val request = JSONObject(raw); id = request.getString("id")
                     val args = request.optJSONObject("args") ?: JSONObject()
+                    if(karaoke.isRecording()&&request.getString("action") in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay"))error("请先停止并保存录音")
                     val result: Any = when (request.getString("action")) {
                         "separationStatus" -> separation.snapshot()
                         "separationStart" -> { val song=resolve(args.getString("id")); separation.enqueue(song); true }
                         "separationPause" -> { separation.pause(); true }
                         "separationModelSelect" -> separation.selectModel(args.getString("modelId"))
                         "separationPlay" -> {
-                            val original=resolve(args.getString("id"));val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
-                            val song=Song.Remote(original.title,original.album,original.artist,original.duration,Uri.fromFile(file).toString(),file.length(),original.year,original.genre,original.track,original.dateModified,"","")
-                            generatedSources[song.id]=original.id;remoteSongs[song.id.toString()]=song
-                            MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true
+                            playKaraoke(resolve(args.getString("id")),"accompaniment",0);true
                         }
+                        "karaokeTrack" -> {val current=MusicStateSource.currentPlaybackUiState.song;val wasPlaying=MusicStateSource.currentPlaybackUiState.isPlaying;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;playKaraoke(resolve(id.toString()),args.getString("track"),MusicStateSource.currentProgressState.position);if(!wasPlaying)MusicServiceRemote.service?.playback?.pause();true}
+                        "recordStart" -> {val current=MusicStateSource.currentPlaybackUiState.song;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;val original=resolve(id.toString());if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){recordingPermissionSong=original.id.toString();microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);JSONObject().put("pending",true)}else{startRecording(original);true}}
+                        "recordStop" -> {karaoke.stop();true}
+                        "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
+                        "recordDelete" -> {withContext(Dispatchers.IO){karaoke.remove(args.getString("id"))};true}
+                        "recordMix" -> {karaoke.mix(args.getString("id"),args.optDouble("voiceGain",.7),args.optDouble("musicGain",.7),args.optLong("offsetMs",0));true}
+                        "recordPlay" -> {val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};val song=Song.Remote("K歌录音", "录音作品", "我的录音",0,Uri.fromFile(file).toString(),file.length(),"","",null,0,"","");recordingSources[song.id]=args.getString("id");remoteSongs[song.id.toString()]=song;MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true}
+                        "recordExport" -> {check(exportingAudio==null){"请先完成上一次保存"};exportingAudio=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};saveAudio.launch("K歌录音-${args.getString("id").take(8)}-${args.getString("kind")}.wav");true}
+                        "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));exportingAudio=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudio.launch(song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
                         "library" -> refresh()
                         "importAudio" -> { pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
                         "exportText" -> { check(!exporting) { "已有导出窗口" }; val text=args.getString("text"); require(text.toByteArray(Charsets.UTF_8).size <= 2_000_000); exportContent = text; exporting=true; saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
                         "state" -> state()
                         "play" -> {
+                            karaokeTracks.clear()
                             val selected = args.getString("id")
                             val ids = args.optJSONArray("queue") ?: JSONArray().put(selected)
                             val queue = (0 until ids.length()).map { resolve(ids.getString(it)) }
@@ -449,13 +498,13 @@ class ComposeActivity : BaseMusicActivity() {
                             } else error("此版本请在系统文件管理器删除原文件后刷新曲库")
                         }
                         "lyricsImport" -> {
-                            val song = MusicStateSource.currentPlaybackUiState.song
+                            val song = lyricOriginal()
                             withContext(Dispatchers.IO) { lyrics.lyricSearcher.importText(song, args.getString("text")) }
                             lyrics.updateLyrics(song); true
                         }
                         "lyricsOffset" -> {
                             val seconds = args.getDouble("seconds"); require(seconds.isFinite() && seconds in -600.0..600.0)
-                            val song = MusicStateSource.currentPlaybackUiState.song
+                            val song = lyricOriginal()
                             withContext(Dispatchers.IO) { lyrics.lyricSearcher.saveOffset(song, (seconds * 1000).toLong()) }
                             lyrics.updateLyrics(song); true
                         }

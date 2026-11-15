@@ -39,17 +39,19 @@ kotlin {
 android {
     namespace = "remix.myplayer"
     sourceSets["main"].assets.srcDir(rootProject.file("web"))
+    sourceSets["main"].kotlin.srcDir(rootProject.file("third-party/taglib/src/main/java"))
 
     compileSdk = 36
     ndkVersion = "28.2.13676358"
+    packaging { jniLibs { pickFirsts += "**/libsherpa-onnx-c-api.so" } }
 
     defaultConfig {
         applicationId = "xyz.karaoke.music"
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -115,12 +117,7 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path("CMakeLists.txt")
-            version = "4.1.2"
-        }
-    }
+    sourceSets["main"].jniLibs.setSrcDirs(listOf(layout.buildDirectory.dir("generated/packaged-native-libs").get().asFile))
 
     flavorDimensions += "distribution"
     productFlavors {
@@ -199,6 +196,7 @@ androidComponents {
 
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(libs.kotlinx.coroutines)
 //    implementation(libs.kotlinx.serialization)
 
@@ -264,7 +262,6 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
 
 
-    implementation(project(":taglib"))
 }
 
 // 上传mapping文件
@@ -347,3 +344,39 @@ val prepareBundledSeparationModels by tasks.registering {
 }
 android.sourceSets["main"].assets.srcDir(bundledSeparationAssets.get().asFile)
 tasks.named("preBuild").configure { dependsOn(prepareBundledSeparationModels) }
+
+// ndk-build直接产生打包目录，避免Windows中文路径在AGP原生输出解析中损坏。
+val buildNativeAudio by tasks.registering(Exec::class) {
+    dependsOn("prepareBundledSeparationModels")
+    inputs.dir("src/main/cpp")
+    inputs.dir(rootProject.file("third-party/taglib/src/main/cpp"))
+    inputs.dir("src/main/jniLibs")
+    outputs.dir(layout.buildDirectory.dir("generated/native-libs"))
+    val sdkRoot = properties.getProperty("sdk.dir") ?: System.getenv("ANDROID_HOME") ?: error("请配置Android SDK")
+    val ndkRoot = File(sdkRoot,"ndk/28.2.13676358")
+    val executable = File(ndkRoot, if(System.getProperty("os.name").startsWith("Windows")) "ndk-build.cmd" else "ndk-build")
+    environment("PYTHONUTF8","1")
+    commandLine(executable.absolutePath, "NDK_PROJECT_PATH=null",
+        "APP_BUILD_SCRIPT=${file("src/main/cpp/Android.mk").absolutePath}",
+        "NDK_APPLICATION_MK=${file("src/main/cpp/Application.mk").absolutePath}",
+        "NDK_OUT=${layout.buildDirectory.dir("native-obj").get().asFile.absolutePath}",
+        "NDK_LIBS_OUT=${layout.buildDirectory.dir("generated/native-libs").get().asFile.absolutePath}",
+        "APP_ABI=armeabi-v7a arm64-v8a x86_64", "APP_PLATFORM=android-21", "NDK_DEBUG=1", "-j4")
+}
+val collectNativeAudio by tasks.registering(Sync::class) {
+    dependsOn(buildNativeAudio)
+    from(layout.buildDirectory.dir("generated/native-libs"))
+    from("src/main/jniLibs") { include("**/libonnxruntime.so") }
+    into(layout.buildDirectory.dir("generated/packaged-native-libs"))
+}
+tasks.named("preBuild").configure { dependsOn(collectNativeAudio) }
+// 本机Gradle测试worker在中文路径下无法加载测试类，使用短类路径直接运行同一组JUnit。
+tasks.register<JavaExec>("verifyAudioMath") {
+    dependsOn("compileFossDebugUnitTestKotlin")
+    mainClass.set("org.junit.runner.JUnitCore")
+    args("remix.myplayer.karaoke.AudioMathTest")
+    classpath = configurations.getByName("fossDebugUnitTestRuntimeClasspath").filter {
+        it.name.startsWith("junit-") || it.name.startsWith("hamcrest-core-") || it.name.startsWith("kotlin-stdlib-")
+    } + files(layout.buildDirectory.dir("intermediates/built_in_kotlinc/fossDebug/compileFossDebugKotlin/classes"),
+        layout.buildDirectory.dir("intermediates/built_in_kotlinc/fossDebugUnitTest/compileFossDebugUnitTestKotlin/classes"))
+}

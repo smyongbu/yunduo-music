@@ -1,0 +1,89 @@
+"""用已有固定开发签名制作含SMB的单文件APK；不创建或更换密钥。"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import struct
+import tempfile
+import zipfile
+
+
+def run(arguments):
+    result = subprocess.run([str(x) for x in arguments], capture_output=True)
+    if result.returncode:
+        # 签名过程不把命令、凭据或子进程正文写入日志。
+        raise RuntimeError(f'{Path(arguments[0]).name} 执行失败（{result.returncode}）')
+    return result.stdout.decode('utf-8', errors='replace')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', type=Path, required=True)
+    parser.add_argument('--bundletool', type=Path, required=True)
+    parser.add_argument('--java', type=Path, required=True)
+    parser.add_argument('--build-tools', type=Path, required=True)
+    parser.add_argument('--key-dir', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    config = json.loads((args.key_dir / 'signing.json').read_text(encoding='utf-8'))
+    key = args.key_dir / config['keystore']
+    password = args.key_dir / config['passwordFile']
+    assert key.is_file() and password.is_file(), '固定签名尚未配置'
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='karaoke-package-', dir=args.output.parent) as work:
+        archive = Path(work) / 'universal.apks'
+        run([args.java, '-jar', args.bundletool, 'build-apks', f'--bundle={args.bundle}',
+             f'--output={archive}', '--mode=universal', f'--ks={key}',
+             f'--ks-key-alias={config["alias"]}', f'--ks-pass=file:{password}',
+             f'--key-pass=file:{password}'])
+        with zipfile.ZipFile(archive) as apk_set:
+            part = Path(work) / 'universal.apk'
+            part.write_bytes(apk_set.read('universal.apk'))
+        badging = run([args.build_tools / 'aapt2.exe', 'dump', 'badging', part])
+        assert "name='xyz.karaoke.music.debug'" in badging, '包名不匹配'
+        source = (Path(__file__).resolve().parents[1] / 'app/build.gradle.kts').read_text(encoding='utf-8')
+        code = int(re.search(r'versionCode\s*=\s*(\d+)', source)[1])
+        version = re.search(r'versionName\s*=\s*"([^"]+)"', source)[1]+'-DEBUG'
+        assert f"versionCode='{code}'" in badging and f"versionName='{version}'" in badging, '版本不匹配'
+        certificate = run([args.java, '-jar', args.build_tools / 'lib/apksigner.jar', 'verify', '--print-certs', part])
+        digest = re.search(r'certificate SHA-256 digest: ([0-9a-f]+)', certificate)
+        assert digest, '签名校验失败'
+        expected = config.get('certificateSha256')
+        if expected:
+            assert digest[1] == expected, '开发签名身份发生变化，拒绝覆盖产物'
+        run([args.build_tools / 'zipalign.exe', '-c', '-P', '16', '4', part])
+        with zipfile.ZipFile(part) as apk:
+            assert apk.testzip() is None, 'APK损坏'
+            catalog = json.loads(apk.read('assets/app/separation-model.json'))
+            for model in catalog['models']:
+                for item in model['files']:
+                    name = f'assets/separation-models/{model["id"]}/{model["version"]}/{item["path"]}'
+                    data = apk.read(name)
+                    assert len(data) == item['bytes'] and hashlib.sha256(data).hexdigest() == item['sha256'], '内置模型校验失败'
+            # 通用包必须合入可选SMB实现，不能只交付有入口的基础包。
+            assert any(b'SmbClientDelegateImpl' in apk.read(n) for n in apk.namelist() if n.endswith('.dex')), '缺少SMB模块'
+            for name in apk.namelist():
+                if not name.startswith(('lib/arm64-v8a/', 'lib/x86_64/')) or not name.endswith('.so'):
+                    continue
+                data = apk.read(name)
+                assert data[:5] == b'\x7fELF\x02', '64位原生库格式错误'
+                offset = struct.unpack_from('<Q', data, 32)[0]
+                size, count = struct.unpack_from('<HH', data, 54)
+                for index in range(count):
+                    entry = offset+index*size
+                    if struct.unpack_from('<I', data, entry)[0] == 1:
+                        assert struct.unpack_from('<Q', data, entry+48)[0] >= 16384, '64位原生库不支持16KB内存页'
+        part.replace(args.output)
+    checksum = hashlib.sha256(args.output.read_bytes()).hexdigest()
+    args.output.with_suffix('.apk.sha256').write_text(checksum+'  '+args.output.name+'\n', encoding='utf-8')
+    info = {'package':'xyz.karaoke.music.debug', 'versionName':version, 'versionCode':code,
+            'bytes':args.output.stat().st_size, 'sha256':checksum, 'certificateSha256':digest[1],
+            'models':len(catalog['models']), 'smbIncluded':True, 'pageAlignment':16384}
+    args.output.with_suffix('.json').write_text(json.dumps(info, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    print(json.dumps(info, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

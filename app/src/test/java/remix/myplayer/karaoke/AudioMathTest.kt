@@ -1,0 +1,14 @@
+package remix.myplayer.karaoke
+
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.*
+import kotlin.random.Random
+
+class AudioMathTest {
+ private fun tone(hz:Double)=ShortArray(2048){(12000*sin(2*PI*hz*it/44100)).toInt().toShort()}
+ @Test fun knownNotes(){for(hz in listOf(110.0,220.0,440.0,880.0)){val p=AudioMath.pitch(tone(hz),2048);assertEquals(hz,p.hz,hz*.01);assertTrue(p.confidence>.95)}}
+ @Test fun silenceAndNoiseAreNotNotes(){assertEquals(0.0,AudioMath.pitch(ShortArray(2048),2048).hz,0.0);val random=Random(42);assertEquals(0.0,AudioMath.pitch(ShortArray(2048){random.nextInt(-12000,12000).toShort()},2048).hz,0.0)}
+ @Test fun dcDoesNotChangePitch(){val samples=tone(220.0).map{(it+4000).toShort()}.toShortArray();assertEquals(220.0,AudioMath.pitch(samples,2048).hz,2.2)}
+ @Test fun mixSaturatesAndHonorsGains(){assertEquals(32767,AudioMath.mix(30000,30000,1.0,1.0).toInt());assertEquals(-32768,AudioMath.mix(-30000,-30000,1.0,1.0).toInt());assertEquals(500,AudioMath.mix(1000,-500,.75,.5).toInt());assertEquals(0,AudioMath.mix(30000,10000,0.0,0.0).toInt())}
+}

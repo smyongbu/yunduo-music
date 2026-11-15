@@ -1,0 +1,123 @@
+package remix.myplayer.karaoke
+
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.SystemClock
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.*
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.*
+
+/** 录音只写应用私有目录，原曲与模型规范源不会被改写。 */
+class KaraokeSession private constructor(private val context:Context){
+ private val root=File(context.noBackupFilesDir,"karaoke/recordings").apply{mkdirs()}
+ private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
+ private val mixLock=kotlinx.coroutines.sync.Mutex()
+ private val stopping=AtomicBoolean(false)
+ @Volatile private var job:Job?=null
+ @Volatile private var reserved=false
+ @Volatile private var capture:AudioRecord?=null
+ @Volatile private var state=JSONObject().put("status","idle")
+ @Volatile private var reference=emptyList<Pair<Double,Double>>()
+ @Volatile private var referenceKey=""
+ private val pitches=ArrayDeque<Pair<Double,Double>>()
+ var onDone:(()->Unit)?=null
+ var onCaptureStarted:(()->Unit)?=null
+ init {
+  // 进程被系统终止后，恢复已经写入磁盘的完整PCM帧。
+  root.listFiles().orEmpty().filter{it.isDirectory}.forEach{dir->runCatching{
+   val meta=JSONObject(File(dir,"record.json").readText())
+   if(meta.optString("status")=="recording"){
+    val voice=File(dir,"voice.wav");val part=File(dir,"voice.wav.part");val source=if(voice.isFile)voice else part
+    val frames=(source.length()-44)/4
+    if(frames>0){RandomAccessFile(source,"rw").use{f->f.setLength(44+frames*4);AudioFiles.wavHeader(f,frames);f.fd.sync()};if(source==part)check(part.renameTo(voice));meta.put("status","complete").put("duration",frames/44100.0).put("recovered",true);atomicMeta(dir,meta)}
+   }
+  }}
+ }
+ fun isRecording()=reserved||job?.isActive==true
+ fun snapshot(position:Double):JSONObject {
+  val data=JSONObject(state.toString())
+  data.put("reference",JSONArray(reference.filter{it.first>=position-8&&it.first<=position+8}.map{JSONArray(listOf(it.first,it.second))}))
+  synchronized(pitches){data.put("pitches",JSONArray(pitches.map{JSONArray(listOf(it.first,it.second))}))}
+  return data
+ }
+ @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double):String {
+  check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
+  val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
+  File(dir,"record.json").writeText(JSONObject().put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("created",System.currentTimeMillis()).put("status","recording").toString())
+  reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
+ }
+ fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
+ fun start(id:String){
+  if(job?.isActive==true)return
+  stopping.set(false);synchronized(pitches){pitches.clear()}
+  job=scope.launch {
+   val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());var frames=0L
+   try {
+    val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);check(minimum>0){"设备不支持录音采样率"}
+    val recorder=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,max(minimum*2,8192));capture=recorder
+    check(recorder.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"};recorder.startRecording();check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"};onCaptureStarted?.invoke()
+    val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2048);var serial=0
+     while(!stopping.get()){
+      val n=recorder.read(input,0,input.size);if(n<=0){if(stopping.get())break;error("录音读取失败")}
+      val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
+      for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
+      val pitch=if(++serial%2==0)AudioMath.pitch(input,n)else AudioMath.Pitch(0.0,0.0)
+      if(pitch.hz>0)synchronized(pitches){pitches.addLast(meta.getDouble("offset")+frames/44100.0 to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
+      state=JSONObject().put("status","recording").put("id",id).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence)
+      check(frames<44100L*3600){"已达到一小时录音上限"}
+     }
+     check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
+    }
+    check(part.renameTo(File(dir,"voice.wav"))){"无法保存录音"};meta.put("status","complete").put("duration",frames/44100.0);atomicMeta(dir,meta)
+    state=JSONObject().put("status","complete").put("id",id).put("title",meta.getString("title")).put("seconds",frames/44100.0)
+    android.util.Log.i("K歌录音正常","录音已保存")
+   }catch(e:Throwable){state=JSONObject().put("status","failed").put("id",id).put("error",e.message?:"录音失败");android.util.Log.e("K歌录音错误",e.javaClass.simpleName)}
+   finally{runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
+  }
+ }
+ fun stop(){stopping.set(true)}
+ private fun directory(id:String):File {require(id.matches(Regex("[a-f0-9-]{36}"))){"录音编号无效"};return File(root,id)}
+ private fun atomicMeta(dir:File,meta:JSONObject){val part=File(dir,"record.json.part");part.writeText(meta.toString());check(part.renameTo(File(dir,"record.json")))}
+ fun list():JSONArray=JSONArray(root.listFiles().orEmpty().filter{it.isDirectory}.mapNotNull{dir->runCatching{JSONObject(File(dir,"record.json").readText()).takeIf{it.optString("status")=="complete"&&File(dir,"voice.wav").isFile}?.apply{remove("accompaniment");put("mixed",File(dir,"mix.wav").isFile)}}.getOrNull()}.sortedByDescending{it.optLong("created")})
+ fun file(id:String,kind:String):File {require(kind in setOf("voice","mix"));val file=File(directory(id),"$kind.wav");check(file.isFile&&file.length()>44){"音轨尚未保存"};return file}
+ fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
+ suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO){mixLock.lock();try{
+  require(voiceGain in 0.0..2.0&&musicGain in 0.0..2.0&&offsetMs in -1000..1000)
+  val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());val voice=file(id,"voice");val music=File(meta.getString("accompaniment"));check(music.isFile){"伴奏文件已不可用"}
+  val part=File(dir,"mix.wav.part");val frames=(voice.length()-44)/4;val offset=(meta.getDouble("offset")*44100+offsetMs*44.1).roundToLong()
+  RandomAccessFile(voice,"r").use{v->RandomAccessFile(music,"r").use{m->RandomAccessFile(part,"rw").use{out->
+   out.setLength(44);out.seek(44);v.seek(44)
+   val voiceBytes=ByteArray(16384);val musicBytes=ByteArray(16384);val mixed=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN);var frame=0L
+   while(frame<frames){
+    val count=min(4096L,frames-frame).toInt();v.readFully(voiceBytes,0,count*4);musicBytes.fill(0)
+    val start=frame+offset;val availableFrames=(m.length()-44)/4
+    val from=max(0L,start);val to=min(availableFrames,start+count)
+    if(to>from){m.seek(44+from*4);m.readFully(musicBytes,((from-start)*4).toInt(),((to-from)*4).toInt())}
+    val a=ByteBuffer.wrap(voiceBytes).order(ByteOrder.LITTLE_ENDIAN);val b=ByteBuffer.wrap(musicBytes).order(ByteOrder.LITTLE_ENDIAN);mixed.clear()
+    repeat(count*2){mixed.putShort(AudioMath.mix(a.short,b.short,voiceGain,musicGain))};out.write(mixed.array(),0,count*4);frame+=count
+   }
+   AudioFiles.wavHeader(out,frames);out.fd.sync()
+  }}}
+  check(part.renameTo(File(dir,"mix.wav")));File(dir,"mix.wav")
+ }finally{mixLock.unlock()}}
+ fun prepareReference(vocals:File){
+  if(referenceKey==vocals.path)return;referenceKey=vocals.path;reference=emptyList()
+  scope.launch {runCatching{
+   val cached=File(vocals.parentFile,"pitch-reference.json")
+   val data=if(cached.isFile)JSONArray(cached.readText())else{
+    val rows=JSONArray();RandomAccessFile(vocals,"r").use{file->file.seek(44);val samples=ShortArray(2048);var frame=0L;while(file.filePointer+samples.size*4<=file.length()){for(i in samples.indices){val a=java.lang.Short.reverseBytes(file.readShort()).toInt();val b=java.lang.Short.reverseBytes(file.readShort()).toInt();samples[i]=((a+b)/2).toShort()};val pitch=AudioMath.pitch(samples,samples.size);if(pitch.hz>0)rows.put(JSONArray(listOf(frame/44100.0,pitch.hz)));frame+=samples.size}}
+    val part=File(cached.parentFile,cached.name+".part");part.writeText(rows.toString());check(part.renameTo(cached));rows
+   }
+   if(referenceKey==vocals.path)reference=(0 until data.length()).map{val row=data.getJSONArray(it);row.getDouble(0) to row.getDouble(1)}
+  }.onFailure{android.util.Log.e("K歌音高错误",it.javaClass.simpleName)}}
+ }
+ companion object{@Volatile private var instance:KaraokeSession?=null;fun get(context:Context):KaraokeSession=instance?:synchronized(this){instance?:KaraokeSession(context.applicationContext).also{instance=it}}}
+}

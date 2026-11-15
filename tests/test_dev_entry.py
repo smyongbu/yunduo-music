@@ -16,6 +16,16 @@ spec.loader.exec_module(server_module)
 
 
 class DevEntryTests(unittest.TestCase):
+    def test_audio_ranges_preserve_seek(self):
+        payload = b'0123456789'
+        with patch.object(server_module, 'completed_sample', return_value={}), patch.object(Path, 'read_bytes', return_value=payload):
+            client = http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=3)
+            client.request('GET', '/dev-fixtures/completed/source.wav', headers={'Range':'bytes=3-6'})
+            response = client.getresponse()
+            self.assertEqual(206, response.status)
+            self.assertEqual('bytes 3-6/10', response.getheader('Content-Range'))
+            self.assertEqual(b'3456', response.read())
+            client.close()
     @classmethod
     def setUpClass(cls):
         cls.server = server_module.ThreadingHTTPServer(('127.0.0.1', 0), server_module.Handler)
