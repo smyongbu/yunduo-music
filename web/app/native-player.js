@@ -564,17 +564,37 @@
   }
   async function scanMusicFolder(path){
     if(!native){
-      const body=openTool('扫描手机音乐');
-      info(body,'手机授权读取音乐后会显示系统音乐库。请选择文件夹补充扫描。');
-      const scan=action(body,'选择手机文件夹',()=>{});
-      scan.disabled=true;
-      info(body,'请在安卓应用中选择手机文件夹并扫描。');
+      const body=settingsPage('扫描音乐文件夹',addSongs);
+      $('#toolClose').setAttribute('aria-label','返回导入音乐');
+      info(body,'选择电脑上的音乐文件夹，读取其中的音频加入当前开发页曲库。');
+      action(body,'选择文件夹',()=>{
+        const picker=document.createElement('input');
+        picker.type='file';
+        picker.webkitdirectory=true;
+        picker.multiple=true;
+        picker.hidden=true;
+        appRoot.append(picker);
+        picker.onchange=async()=>{
+          const files=Array.from(picker.files||[]).filter(file=>file.type.startsWith('audio/')||/\.(mp3|flac|wav|m4a|aac|ogg|opus|wma|aiff|ape)$/i.test(file.name));
+          picker.remove();
+          if(!files.length)return toast('此文件夹没有找到音频文件');
+          await importFiles(files);
+          sheet.close();
+          libraryCategory='songs';
+          libraryScope='all';
+          filter=null;
+          navigate('library');
+        };
+        picker.addEventListener('cancel',()=>picker.remove(),{once:true});
+        picker.click();
+      });
       return;
     }
     const args=path?{path}:{};
     const data=await perform('scanDirectories',args);
     if(!data)return;
-    const body=openTool('扫描手机音乐');
+    const body=settingsPage('扫描手机音乐',addSongs);
+    $('#toolClose').setAttribute('aria-label','返回导入音乐');
     info(body,data.path);
     if(data.parent)action(body,'返回上一级',()=>scanMusicFolder(data.parent));
     data.folders.forEach(folder=>action(body,folder.name+' ›',()=>scanMusicFolder(folder.path)));
