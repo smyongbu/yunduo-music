@@ -308,3 +308,20 @@
 @media (hover:none) {
   #phoneApp .tool-action:hover {color:inherit}
 }
+
+#phoneApp .phone-dialog-layer:has(#musicTools.import-page) {padding:0;align-items:stretch}
+#phoneApp #musicTools.import-page {
+  height:100%;
+  max-height:100%;
+  border-radius:0;
+  padding:18px 20px;
+  background:var(--player-page);
+}
+#phoneApp #musicTools.import-page #toolBody {display:grid;gap:12px;margin-top:16px}
+#phoneApp #musicTools.import-page #toolBody h3 {
+  margin:16px 0 0;
+  font-size:14px;
+  font-weight:400;
+  color:var(--player-muted);
+}
+#phoneApp #musicTools.import-page .tool-action {min-height:72px;border-radius:12px}

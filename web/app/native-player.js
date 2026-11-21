@@ -127,7 +127,7 @@
     action(body,'导出人声',()=>perform('recordExport',{id:row.id,kind:'voice'}));if(row.mixed)action(body,'导出混音',()=>perform('recordExport',{id:row.id,kind:'mix'}));
     action(body,'删除录音',()=>{const b=openTool('删除录音');action(b,'确认删除',async()=>{if(await perform('recordDelete',{id:row.id})!==null)recordingsSheet()})});
   }
-  function openTool(title){if(generationPane?.previewTimer)clearInterval(generationPane.previewTimer);sheet.removeAttribute('aria-busy');delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
+  function openTool(title){if(generationPane?.previewTimer)clearInterval(generationPane.previewTimer);sheet.removeAttribute('aria-busy');delete $('#toolTitle').dataset.userText;sheet.dataset.title=title;sheet.classList.remove('settings-page','import-page');$('#toolClose').textContent='×';$('#toolClose').setAttribute('aria-label','关闭');$('#toolClose').onclick=()=>sheet.close();$('#toolTitle').textContent=title;$('#toolBody').replaceChildren();openPhoneDialog(sheet);return $('#toolBody')}
   function input(body,label,value='',type='text'){const l=document.createElement('label');l.className='tool-field';l.textContent=label;const el=document.createElement('input');el.type=type;el.value=value;l.append(el);body.append(l);return el}
   function action(body,text,fn){const b=button(text,fn);b.className='tool-action';body.append(b);return b}
   function info(body,text){const p=document.createElement('p');p.textContent=text;body.append(p);return p}
@@ -336,15 +336,23 @@
     action(shortcuts,'播放远程音乐',showRemote);
   }
   function addSongs(){
-    const body=openTool('手机音乐');
+    const body=settingsPage('导入音乐');
+    sheet.classList.add('import-page');
+    $('#toolClose').setAttribute('aria-label','返回曲库');
     const scan=action(body,'扫描手机音乐',()=>scanMusicFolder());
     const scanHint=document.createElement('small');
     scanHint.textContent='选择文件夹，扫描其中的歌曲';
     scan.append(scanHint);
-    action(body,'导入其他歌曲',importOtherSongs);
+    const heading=document.createElement('h3');
+    heading.textContent='导入其他歌曲';
+    body.append(heading);
+    renderImportChoices(body);
   }
   function importOtherSongs(){
     const body=openTool('导入音乐');
+    renderImportChoices(body);
+  }
+  function renderImportChoices(body){
     const choices=[
       ['copy','复制到音乐库','保留原文件，另存一份到音乐库'],
       ['move','移动到音乐库','校验复制成功后删除原文件'],
