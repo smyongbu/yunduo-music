@@ -10,12 +10,17 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -150,11 +155,28 @@ class ComposeActivity : BaseMusicActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(13, 13, 13)
         window.navigationBarColor = if (themePrefs.coloredNaviBar) themePrefs.primaryColor else Color.rgb(21, 21, 21)
         web = WebView(this)
-        setContentView(web)
+        val content = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(13, 13, 13))
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+        }
+        setContentView(content)
+        // targetSdk 36 强制边到边；宿主统一避让系统栏、刘海和键盘。
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
+        WindowCompat.getInsetsController(window, web).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         web.setBackgroundColor(Color.rgb(13, 13, 13))
         web.settings.apply {
             javaScriptEnabled = true
