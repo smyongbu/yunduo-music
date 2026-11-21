@@ -469,7 +469,19 @@ class ComposeActivity : BaseMusicActivity() {
                             require(ids.toSet().size == ids.size && ids.all { it in valid })
                             lyrics.lyricPrefs.generalLyricOrder = order.toString(); true
                         }
-                        "scanFolder" -> { val folder = File(args.getString("path")); require(folder.isDirectory && folder.canonicalPath.startsWith(android.os.Environment.getExternalStorageDirectory().canonicalPath + File.separator)); withContext(Dispatchers.IO) { mediaScanner.scan(folder) }; refresh() }
+                        "scanDirectories" -> {
+                            val root = android.os.Environment.getExternalStorageDirectory().canonicalFile
+                            val folder = File(args.optString("path", prefs.sp.getString("web_scan_folder", root.path) ?: root.path)).canonicalFile
+                            require(folder == root || folder.path.startsWith(root.path + File.separator)) { "请选择手机共享存储目录" }
+                            require(folder.isDirectory && folder.canRead()) { "无法读取此文件夹，请检查音乐权限" }
+                            JSONObject().put("path", folder.path)
+                                .put("parent", if (folder == root) JSONObject.NULL else folder.parent)
+                                .put("folders", JSONArray(folder.listFiles().orEmpty()
+                                    .filter { it.isDirectory && it.canRead() && !it.name.startsWith(".") }
+                                    .sortedBy { it.name.lowercase() }
+                                    .map { JSONObject().put("name", it.name).put("path", it.path) }))
+                        }
+                        "scanFolder" -> { val folder = File(args.getString("path")); require(folder.isDirectory && folder.canonicalPath.startsWith(android.os.Environment.getExternalStorageDirectory().canonicalPath + File.separator)); prefs.sp.edit().putString("web_scan_folder", folder.path).apply(); withContext(Dispatchers.IO) { mediaScanner.scan(folder) }; refresh() }
                         "smbList" -> {
                             val server = args.getString("server"); require(!server.contains('@') && !server.contains(".."))
                             val smb = Smb("网络共享", args.optString("domain"), args.optString("user"), args.optString("password"), server, args.getString("share"), "")

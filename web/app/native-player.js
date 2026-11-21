@@ -336,16 +336,7 @@
     action(shortcuts,'播放远程音乐',showRemote);
   }
   function addSongs(){
-    const body=openTool('导入音乐');
-    function option(title, detail, onTap){
-      const row=action(body,title,onTap);
-      const hint=document.createElement('small');
-      hint.textContent=detail;
-      row.append(hint);
-    }
-    option('选择歌曲','可一次选择多首音频文件',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
-    if(native) option('扫描音乐文件夹','把文件夹里的歌曲加入曲库',scanMusicFolder);
-    option('导入已有歌单','选择歌单文件，用曲库里已有的歌曲组成歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
+    scanMusicFolder();
   }
   function appSettings(){
     const body=settingsPage('设置');
@@ -496,11 +487,39 @@
       else {const field=input(body,name,value,'number');field.onchange=()=>savePlayback(name,Number(field.value),true)}
     });
   }
-  function scanMusicFolder(){
-    if(!native)return pickFiles('audio/*',importFiles,true);
-    const body=openTool('扫描文件夹');
-    const path=input(body,'手机共享存储目录','/storage/emulated/0/Music');
-    action(body,'开始扫描',()=>perform('scanFolder',{path:path.value}));
+  async function scanMusicFolder(path){
+    if(!native){
+      const body=openTool('扫描手机音乐');
+      info(body,'手机授权读取音乐后会显示系统音乐库。请选择文件夹补充扫描。');
+      const scan=action(body,'选择手机文件夹',()=>{});
+      scan.disabled=true;
+      info(body,'请在安卓应用中选择手机文件夹并扫描。');
+      return;
+    }
+    const args=path?{path}:{};
+    const data=await perform('scanDirectories',args);
+    if(!data)return;
+    const body=openTool('扫描手机音乐');
+    info(body,data.path);
+    if(data.parent)action(body,'返回上一级',()=>scanMusicFolder(data.parent));
+    data.folders.forEach(folder=>action(body,folder.name+' ›',()=>scanMusicFolder(folder.path)));
+    const start=action(body,'扫描此文件夹',async()=>{
+      start.disabled=true;
+      start.textContent='正在扫描…';
+      const result=await perform('scanFolder',{path:data.path});
+      if(result!==null){
+        sheet.close();
+        libraryCategory='songs';
+        libraryScope='all';
+        filter=null;
+        navigate('library');
+        toast('扫描完成');
+      }else{
+        start.disabled=false;
+        start.textContent='重新扫描';
+      }
+    });
+    start.classList.add('primary');
   }
   function showRemote(){
     const body=openTool('远程音乐');
