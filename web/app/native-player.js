@@ -313,11 +313,6 @@
   }
   function quickSettings(){
     const body=openTool('简单设置');
-    const shortcuts=document.createElement('div');
-    shortcuts.className='quick-shortcuts';
-    body.append(shortcuts);
-    action(shortcuts,'添加歌曲',addSongs);
-    action(shortcuts,'播放远程音乐',showRemote);
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const models=document.createElement('details');
@@ -334,7 +329,11 @@
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
     filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
-    action(body,'刷新音乐库',()=>perform('library'));
+    const shortcuts=document.createElement('div');
+    shortcuts.className='quick-shortcuts';
+    body.append(shortcuts);
+    action(shortcuts,'添加歌曲',addSongs);
+    action(shortcuts,'播放远程音乐',showRemote);
   }
   function addSongs(){
     const body=openTool('添加歌曲');

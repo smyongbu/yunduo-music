@@ -148,7 +148,7 @@
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:10px;
-  margin-bottom:20px;
+  margin-top:20px;
 }
 #phoneApp #musicTools .quick-shortcuts .tool-action {
   margin:0;
@@ -179,3 +179,28 @@
 #phoneApp .quick-models .separation-model-choices {margin:0 0 0 12px}
 #phoneApp .quick-models legend {position:absolute;clip-path:inset(50%)}
 #phoneApp #musicTools[data-title="简单设置"] p:empty {display:none}
+
+#phoneApp #musicTools .tool-field input[role="switch"] {
+  appearance:none;
+  box-sizing:border-box;
+  width:44px;
+  height:26px;
+  padding:3px;
+  border:1px solid #76777b;
+  border-radius:20px;
+  background:#47484c;
+  cursor:pointer;
+}
+#phoneApp #musicTools input[role="switch"]::before {
+  content:"";
+  display:block;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:white;
+}
+#phoneApp #musicTools .tool-field input[role="switch"]:checked {
+  background:var(--player-accent,#00e887);
+  border-color:transparent;
+}
+#phoneApp #musicTools input[role="switch"]:checked::before {transform:translateX(18px);background:#10251c}
