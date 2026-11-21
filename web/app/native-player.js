@@ -336,6 +336,14 @@
     action(shortcuts,'播放远程音乐',showRemote);
   }
   function addSongs(){
+    const body=openTool('手机音乐');
+    const scan=action(body,'扫描手机音乐',()=>scanMusicFolder());
+    const scanHint=document.createElement('small');
+    scanHint.textContent='选择文件夹，扫描其中的歌曲';
+    scan.append(scanHint);
+    action(body,'导入其他歌曲',importOtherSongs);
+  }
+  function importOtherSongs(){
     const body=openTool('导入音乐');
     const choices=[
       ['copy','复制到音乐库','保留原文件，另存一份到音乐库'],

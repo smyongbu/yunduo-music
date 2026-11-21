@@ -200,20 +200,20 @@
 }
 #phoneApp #musicTools input[role="switch"]:checked::before {transform:translateX(18px);background:#10251c}
 
-#phoneApp .phone-dialog-layer:has(#musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"])) {
+#phoneApp .phone-dialog-layer:has(#musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"])) {
   align-items:flex-end;
   padding:0;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) {
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) {
   border-radius:24px 24px 0 0;
   padding:16px 20px 24px;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) #toolBody {
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) #toolBody {
   display:grid;
   gap:12px;
   margin-top:4px;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) .tool-action {
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action {
   width:100%;
   min-height:72px;
   padding:14px 18px;
@@ -225,14 +225,14 @@
   background:#343438;
   color:white;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) .tool-action:first-child {
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action:first-child {
   background:var(--player-accent,#00e887);
   color:#08261a;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) .tool-action small {
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action small {
   display:block;
   font-size:14px;
   margin-top:4px;
   font-weight:400;
 }
-#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"]) .tool-action:active {filter:brightness(.85)}
+#phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action:active {filter:brightness(.85)}
