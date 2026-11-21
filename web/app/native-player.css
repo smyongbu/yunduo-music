@@ -236,3 +236,75 @@
   font-weight:400;
 }
 #phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action:active {filter:brightness(.85)}
+
+/* 手机共用设置与操作热区 */
+#phoneApp #musicTools .tool-action {
+  min-height:52px;
+  padding:14px 12px;
+  font-size:16px;
+  touch-action:manipulation;
+}
+#phoneApp #musicTools .tool-field {
+  min-height:56px;
+  font-size:16px;
+  line-height:1.5;
+  gap:12px;
+}
+#phoneApp #musicTools .tool-field:has(input[type="checkbox"]) {
+  flex-wrap:nowrap;
+  justify-content:space-between;
+  cursor:pointer;
+}
+#phoneApp #musicTools .tool-field input[type="checkbox"] {
+  appearance:none;
+  flex:0 0 44px;
+  width:44px;
+  height:26px;
+  margin:0;
+  padding:3px;
+  border:1px solid #777;
+  border-radius:20px;
+  background:#47484c;
+}
+#phoneApp #musicTools .tool-field input[type="checkbox"]::before {
+  content:"";
+  display:block;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:white;
+}
+#phoneApp #musicTools .tool-field input[type="checkbox"]:checked {
+  background:var(--player-accent,#00e887);
+  border-color:transparent;
+}
+#phoneApp #musicTools .tool-field input[type="checkbox"]:checked::before {
+  transform:translateX(18px);
+  background:#10251c;
+}
+#phoneApp #musicTools .tool-field input:not([type="checkbox"]),
+#phoneApp #musicTools .tool-field select {min-height:48px;font-size:16px}
+#phoneApp .settings-page #toolClose,
+#phoneApp .library-actions button,
+#phoneApp #musicFavorite,
+#phoneApp #showMusicLyrics {min-width:48px;min-height:48px}
+#phoneApp .settings-page>.row:first-child {
+  top:-18px;
+  min-height:56px;
+  margin-inline:-20px;
+  padding:0 12px;
+  gap:8px;
+  background:var(--player-page);
+}
+#phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
+#phoneApp .settings-page .setting-category {
+  min-height:72px;
+  padding:14px 8px;
+  gap:16px;
+}
+#phoneApp #musicTools .tool-action:active {background-color:#34373b}
+#phoneApp #musicTools .tool-field input:focus-visible,
+#phoneApp #musicTools button:focus-visible {outline:2px solid var(--player-accent,#00e887);outline-offset:2px}
+@media (hover:none) {
+  #phoneApp .tool-action:hover {color:inherit}
+}
