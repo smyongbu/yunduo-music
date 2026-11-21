@@ -313,11 +313,20 @@
   }
   function quickSettings(){
     const body=openTool('简单设置');
-    action(body,'添加歌曲',addSongs);
-    action(body,'播放远程音乐',showRemote);
+    const shortcuts=document.createElement('div');
+    shortcuts.className='quick-shortcuts';
+    body.append(shortcuts);
+    action(shortcuts,'添加歌曲',addSongs);
+    action(shortcuts,'播放远程音乐',showRemote);
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
-    const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);body.append(choices);
+    const models=document.createElement('details');
+    models.className='quick-models';
+    const summary=document.createElement('summary');
+    summary.textContent='分离模型';
+    models.append(summary);
+    body.append(models);
+    const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);models.append(choices);
     const modelError=info(body,'');modelError.setAttribute('role','status');quickModelPane={choices,error:modelError};
     renderModelChoices(choices,modelError);modelCatalogReady.then(()=>{if(quickModelPane?.choices===choices)renderModelChoices(choices,modelError)});
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
