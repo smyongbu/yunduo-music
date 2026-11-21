@@ -146,8 +146,7 @@
 
 #phoneApp #musicTools[data-title="简单设置"] .quick-shortcuts {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
+  grid-template-columns:1fr;
   margin-top:20px;
 }
 #phoneApp #musicTools .quick-shortcuts .tool-action {
@@ -158,11 +157,7 @@
   background:#292a2d;
   text-align:center;
 }
-#phoneApp #musicTools .quick-shortcuts .tool-action:first-child {
-  background:var(--player-accent,#00e887);
-  color:#101713;
-  border-color:transparent;
-}
+
 #phoneApp #musicTools[data-title="简单设置"] .tool-field {
   display:flex;
   align-items:center;
