@@ -313,6 +313,8 @@
   }
   function quickSettings(){
     const body=openTool('简单设置');
+    action(body,'添加歌曲',addSongs);
+    action(body,'播放远程音乐',showRemote);
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);body.append(choices);
@@ -323,13 +325,14 @@
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
     filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
-    const imports=document.createElement('fieldset');imports.className='separation-model-choices';
-    const importTitle=document.createElement('legend');importTitle.textContent='添加歌曲';imports.append(importTitle);body.append(imports);
-    action(imports,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
-    action(imports,'扫描文件夹',scanMusicFolder);
-    action(imports,'导入歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
-    action(imports,'远程音乐（WebDAV／SMB）',showRemote);
-    action(imports,'刷新音乐库',()=>perform('library'));
+    action(body,'刷新音乐库',()=>perform('library'));
+  }
+  function addSongs(){
+    const body=openTool('添加歌曲');
+    action(body,'选择音频文件',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
+    if(native) action(body,'扫描手机文件夹',scanMusicFolder);
+    action(body,'从歌单文件恢复歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
+    info(body,'歌单只匹配曲库里已有的歌曲。');
   }
   function appSettings(){
     const body=settingsPage('设置');
@@ -577,7 +580,7 @@
   const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent=player.song?.sourceSongId?(player.song?.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲'};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
-  $('#pick').onclick=quickSettings;
+  $('#pick').onclick=addSongs;
   $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
   appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=async()=>{if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');closeVolumePopover();const kind=b.dataset.mode==='原唱'?'original':'accompaniment';await perform('karaokeTrack',{track:kind})});
   $('#quickVolume').oninput=e=>{const value=Number(e.target.value);trackVolumes[activeMode]=value;syncVolume();perform('volume',{value:value/100})};
