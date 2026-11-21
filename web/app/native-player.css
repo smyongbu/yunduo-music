@@ -199,3 +199,40 @@
   border-color:transparent;
 }
 #phoneApp #musicTools input[role="switch"]:checked::before {transform:translateX(18px);background:#10251c}
+
+#phoneApp .phone-dialog-layer:has(#musicTools[data-title="导入音乐"]) {
+  align-items:flex-end;
+  padding:0;
+}
+#phoneApp #musicTools[data-title="导入音乐"] {
+  border-radius:24px 24px 0 0;
+  padding:16px 20px 24px;
+}
+#phoneApp #musicTools[data-title="导入音乐"] #toolBody {
+  display:grid;
+  gap:12px;
+  margin-top:4px;
+}
+#phoneApp #musicTools[data-title="导入音乐"] .tool-action {
+  width:100%;
+  min-height:72px;
+  padding:14px 18px;
+  text-align:left;
+  font-size:17px;
+  line-height:1.4;
+  border:0;
+  border-radius:14px;
+  background:#343438;
+  color:white;
+}
+#phoneApp #musicTools[data-title="导入音乐"] .tool-action:first-child {
+  background:var(--player-accent,#00e887);
+  color:#08261a;
+}
+#phoneApp #musicTools[data-title="导入音乐"] .tool-action small {
+  display:block;
+  font-size:14px;
+  margin-top:4px;
+  font-weight:400;
+}
+#phoneApp #musicTools[data-title="导入音乐"] .tool-action:active {filter:brightness(.85)}

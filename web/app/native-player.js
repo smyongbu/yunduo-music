@@ -337,10 +337,15 @@
   }
   function addSongs(){
     const body=openTool('导入音乐');
-    action(body,'选择音频文件',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
-    if(native) action(body,'扫描手机文件夹',scanMusicFolder);
-    action(body,'从歌单文件恢复歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
-    info(body,'歌单只匹配曲库里已有的歌曲。');
+    function option(title, detail, onTap){
+      const row=action(body,title,onTap);
+      const hint=document.createElement('small');
+      hint.textContent=detail;
+      row.append(hint);
+    }
+    option('选择歌曲','可一次选择多首音频文件',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
+    if(native) option('扫描音乐文件夹','把文件夹里的歌曲加入曲库',scanMusicFolder);
+    option('导入已有歌单','选择歌单文件，用曲库里已有的歌曲组成歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
   }
   function appSettings(){
     const body=settingsPage('设置');
