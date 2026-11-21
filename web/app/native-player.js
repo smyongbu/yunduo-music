@@ -347,6 +347,25 @@
     heading.textContent='导入其他歌曲';
     body.append(heading);
     renderImportChoices(body);
+    const options=document.createElement('details');
+    options.className='import-scan-options';
+    const title=document.createElement('summary');
+    title.textContent='扫描设置';
+    options.append(title);
+    body.append(options);
+    action(options,'黑名单',()=>settingEntry(body,'黑名单'));
+    action(options,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});
+    const size=input(options,'忽略小于以下大小的音频（KB）','0','number');
+    size.min='0';
+    size.max='102400';
+    size.onchange=async()=>{
+      const value=Number(size.value);
+      if(!Number.isInteger(value)||value<0||value>102400)return toast('请输入0到102400之间的整数');
+      await savePlayback('扫描最小大小KB',value,true);
+    };
+    if(native)perform('playbackOptions').then(data=>{
+      if(data&&options.isConnected)size.value=String(data['扫描最小大小KB']??0);
+    });
   }
   function importOtherSongs(){
     const body=openTool('导入音乐');
@@ -480,10 +499,9 @@
       });
     }
     if(id==='common'){
-      await nativeFields(['扫描最小大小KB','锁屏控制'],true);if(!stillHere())return;
-      settingEntry(body,'黑名单');
+      await nativeFields(['锁屏控制'],true);if(!stillHere())return;
       action(body,'导出歌单',()=>{const b=openTool('导出歌单');listRows.forEach(list=>action(b,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))))});
-      action(body,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});settingEntry(body,'语言');settingEntry(body,'界面字体大小');await nativeFields(['摇动切歌','显示文件名']);
+      settingEntry(body,'语言');settingEntry(body,'界面字体大小');await nativeFields(['摇动切歌','显示文件名']);
     }else if(id==='play'){
       settingEntry(body,'忽略音频焦点');await nativeFields(['断点续播','淡入淡出','回放增益','增益峰值保护','循环播放列表']);if(!stillHere())return;
       settingEntry(body,'打开文件夹或播放列表时');await nativeFields(['回放增益模式','前置增益dB','无标签默认增益dB','自动播放','解码器'],true);
