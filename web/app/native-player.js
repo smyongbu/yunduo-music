@@ -26,7 +26,6 @@
   const folderTab = document.createElement('button');
   folderTab.dataset.category = 'folder'; folderTab.role = 'tab'; folderTab.textContent = '文件夹';
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
-  const remoteTab = document.createElement('button'); remoteTab.role = 'tab'; remoteTab.textContent = '远程'; remoteTab.dataset.category = 'remote'; remoteTab.setAttribute('aria-selected','false'); $('.library-tabs').append(remoteTab);
   const lyricsButton = button('歌词', () => { lyricVisible = !lyricVisible; $('#musicLyricPanel').hidden = !lyricVisible; $('.music-cover').hidden = lyricVisible; lyricsButton.setAttribute('aria-pressed', String(lyricVisible)); });
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
@@ -164,11 +163,10 @@
     $('#collectionList').hidden=!collection;$('#libraryList').hidden=collection;$('.library-heading').hidden=collection;
     $('#newPlaylist').hidden=category()!=='playlist'||!!filter;$('#batchToolbar').hidden=!editMode||collection;
     $('#libraryList').replaceChildren();$('#collectionList').replaceChildren();$('#libraryEmpty').hidden=true;
-    if(category()==='remote'){showRemote();return}
     if(collection){renderGroups();return}
     const songs=visibleTracks();visibleIds=songs.map(s=>s.id);visibleSongNames=visibleIds;
     syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('管理',()=>playlistActions(filter.id)))}
-    $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='可在设置 → 常规中扫描或导入音乐。';$('#libraryImport').hidden=true;
+    $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='点击右上角齿轮，导入音乐或扫描文件夹。';$('#libraryImport').hidden=true;
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
@@ -303,7 +301,7 @@
   }
   function tagEditor(song){const body=openTool('歌曲标签');const fields={};['title','artist','album','genre'].forEach((key,i)=>fields[key]=input(body,['歌名','歌手','专辑','流派'][i],song[key]||''));info(body,native?'保存将请求系统授予该文件写权限。':'浏览器只保存曲库标签，不改写原音频文件。');action(body,'保存',async()=>{const args={id:song.id};Object.entries(fields).forEach(([k,v])=>args[k]=v.value);const result=await perform('tagSave',args);if(result){toast(result.message||'已保存');sheet.close();renderLibrary()}})}
   const settingsCategories=[
-    ['common','常规','常规功能、扫描与语言','tune'],['play','播放','播放方式与音频焦点','play'],
+    ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
     ['color','色彩','主题颜色与界面外观','color'],['library','曲库','曲库展示与排序方式','library'],
     ['playing','播放界面','播放界面布局与显示行为','screen'],['cover','封面','封面显示与下载选项','cover'],
     ['lyric','歌词','桌面歌词、状态栏歌词与来源','lyric'],['notification','通知栏','通知样式与控制选项','notification'],
@@ -325,8 +323,13 @@
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
     filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
-    action(body,'扫描／刷新音乐库',()=>perform('library'));
-    action(body,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
+    const imports=document.createElement('fieldset');imports.className='separation-model-choices';
+    const importTitle=document.createElement('legend');importTitle.textContent='添加歌曲';imports.append(importTitle);body.append(imports);
+    action(imports,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
+    action(imports,'扫描文件夹',scanMusicFolder);
+    action(imports,'导入歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
+    action(imports,'远程音乐（WebDAV／SMB）',showRemote);
+    action(imports,'刷新音乐库',()=>perform('library'));
   }
   function appSettings(){
     const body=settingsPage('设置');
@@ -440,10 +443,9 @@
     }
     if(id==='common'){
       await nativeFields(['扫描最小大小KB','锁屏控制'],true);if(!stillHere())return;
-      settingEntry(body,'黑名单');action(body,'手动扫描',()=>{if(!native)return pickFiles('audio/*',importFiles,true);const b=openTool('手动扫描');const path=input(b,'手机共享存储目录','/storage/emulated/0/Music');action(b,'开始扫描',()=>perform('scanFolder',{path:path.value}))});
-      action(body,'导入歌单',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));action(body,'导出歌单',()=>{const b=openTool('导出歌单');listRows.forEach(list=>action(b,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))))});
+      settingEntry(body,'黑名单');
+      action(body,'导出歌单',()=>{const b=openTool('导出歌单');listRows.forEach(list=>action(b,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))))});
       action(body,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});settingEntry(body,'语言');settingEntry(body,'界面字体大小');await nativeFields(['摇动切歌','显示文件名']);
-      action(body,'导入音乐',()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true));
     }else if(id==='play'){
       settingEntry(body,'忽略音频焦点');await nativeFields(['断点续播','淡入淡出','回放增益','增益峰值保护','循环播放列表']);if(!stillHere())return;
       settingEntry(body,'打开文件夹或播放列表时');await nativeFields(['回放增益模式','前置增益dB','无标签默认增益dB','自动播放','解码器'],true);
@@ -478,13 +480,19 @@
       else {const field=input(body,name,value,'number');field.onchange=()=>savePlayback(name,Number(field.value),true)}
     });
   }
+  function scanMusicFolder(){
+    if(!native)return pickFiles('audio/*',importFiles,true);
+    const body=openTool('扫描文件夹');
+    const path=input(body,'手机共享存储目录','/storage/emulated/0/Music');
+    action(body,'开始扫描',()=>perform('scanFolder',{path:path.value}));
+  }
   function showRemote(){
-    const body=$('#collectionList');body.hidden=false;$('#libraryList').hidden=true;$('.library-heading').hidden=true;$('#collectionToolbar').hidden=true;body.className='remote-form';body.replaceChildren();
+    const body=openTool('远程音乐');
     const url=input(body,'WebDAV HTTPS 地址','','url'),user=input(body,'账号'),password=input(body,'密码','','password');
     async function browse(target,accountId){
       const args={url:target,user:user.value,password:password.value};
       const rows=await perform(accountId?'remoteBrowseSaved':'remoteList',accountId?{id:accountId,url:target}:args);if(!rows)return;
-      const b=openTool('远程目录');action(b,'返回连接页',()=>sheet.close());
+      const b=openTool('远程目录');action(b,'返回连接页',showRemote);
       rows.forEach(row=>action(b,(row.directory?'文件夹：':'音频：')+row.name,()=>{
         const path=new URL(row.path,target).href;
         if(row.directory)browse(path,accountId);
@@ -569,7 +577,7 @@
   const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent=player.song?.sourceSongId?(player.song?.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲'};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
-  $('#pick').onclick=()=>native?perform('importAudio'):pickFiles('audio/*',importFiles,true);
+  $('#pick').onclick=quickSettings;
   $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
   appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=async()=>{if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');closeVolumePopover();const kind=b.dataset.mode==='原唱'?'original':'accompaniment';await perform('karaokeTrack',{track:kind})});
   $('#quickVolume').oninput=e=>{const value=Number(e.target.value);trackVolumes[activeMode]=value;syncVolume();perform('volume',{value:value/100})};
