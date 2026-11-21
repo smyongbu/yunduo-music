@@ -336,7 +336,22 @@
     action(shortcuts,'播放远程音乐',showRemote);
   }
   function addSongs(){
-    scanMusicFolder();
+    const body=openTool('导入音乐');
+    const choices=[
+      ['copy','复制到音乐库','保留原文件，另存一份到音乐库'],
+      ['move','移动到音乐库','校验复制成功后删除原文件'],
+      ['link','链接原文件','使用原位置的歌曲，保留访问权限']
+    ];
+    choices.forEach(([mode,title,description])=>{
+      const row=action(body,title,()=>{
+        if(native)return perform('importAudio',{mode});
+        if(mode!=='copy')return toast('请在安卓应用中使用此导入方式');
+        pickFiles('audio/*',importFiles,true);
+      });
+      const detail=document.createElement('small');
+      detail.textContent=description;
+      row.append(detail);
+    });
   }
   function appSettings(){
     const body=settingsPage('设置');

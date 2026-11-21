@@ -134,6 +134,7 @@ class ComposeActivity : BaseMusicActivity() {
             emit("notice", if (result.isSuccess) "歌单导出成功" else "歌单写入失败，请检查目标文件权限和剩余空间")
         }
     }
+    private var audioImportMode = "copy"
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
         lifecycleScope.launch {
@@ -141,13 +142,39 @@ class ComposeActivity : BaseMusicActivity() {
                 uris.forEach { uri ->
                     try {
                         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "导入音乐"
+                        if (audioImportMode == "link") {
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            val links = JSONObject(prefs.sp.getString("linked_audio", "{}") ?: "{}")
+                            links.put(uri.toString(), name)
+                            prefs.sp.edit().putString("linked_audio", links.toString()).apply()
+                            return@forEach
+                        }
                         val values = ContentValues().apply { put(MediaStore.Audio.Media.DISPLAY_NAME, name); put(MediaStore.Audio.Media.MIME_TYPE, contentResolver.getType(uri) ?: "audio/mpeg"); if (Build.VERSION.SDK_INT >= 29) { put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/听歌与K歌"); put(MediaStore.Audio.Media.IS_PENDING, 1) } }
                         val target = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: error("创建文件失败")
                         try {
                             contentResolver.openInputStream(uri)!!.use { input -> contentResolver.openOutputStream(target)!!.use { input.copyTo(it) } }
+                            fun digest(source: Uri): ByteArray {
+                                val hash = java.security.MessageDigest.getInstance("SHA-256")
+                                contentResolver.openInputStream(source)!!.use { stream ->
+                                    val buffer = ByteArray(65536)
+                                    while (true) {
+                                        val count = stream.read(buffer)
+                                        if (count < 0) break
+                                        hash.update(buffer, 0, count)
+                                    }
+                                }
+                                return hash.digest()
+                            }
+                            check(digest(uri).contentEquals(digest(target))) { "复制校验失败" }
                             if (Build.VERSION.SDK_INT >= 29) contentResolver.update(target, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
                         } catch (e: Exception) { contentResolver.delete(target, null, null); throw e }
-                    } catch (_: Exception) { android.util.Log.e("听歌错误", "导入音乐失败") }
+                        if (audioImportMode == "move") {
+                            val deleted = runCatching {
+                                android.provider.DocumentsContract.deleteDocument(contentResolver, uri)
+                            }.getOrDefault(false)
+                            if (!deleted) emit("notice", "已复制，原文件删除未获允许，请手动删除原文件")
+                        }
+                    } catch (_: Exception) { android.util.Log.e("听歌错误", "导入音乐失败"); emit("notice", "部分歌曲导入失败，请检查文件权限") }
                 }
             }
             runCatching { refresh() }.onFailure { emit("notice", "导入后请允许读取音乐，再刷新曲库") }
@@ -304,6 +331,12 @@ class ComposeActivity : BaseMusicActivity() {
                 .put("playlists", JSONArray(lists.allPlayLists().first().map { JSONObject().put("id", it.id.toString()).put("name", it.name).put("songs", JSONArray(it.audioIds.map(Long::toString))) }))
                 .put("history", JSONArray(history.allHistories().first().map { JSONObject().put("id", it.audio_id.toString()).put("count", it.play_count).put("at", it.last_play) }))
         }
+        val links = JSONObject(prefs.sp.getString("linked_audio", "{}") ?: "{}")
+        links.keys().forEach { uri ->
+            val song = Song.Remote(links.getString(uri), uri, "", "")
+            remoteSongs[song.id.toString()] = song
+            data.getJSONArray("songs").put(songJson(song))
+        }
         emit("library", data); return data
     }
     private suspend fun playKaraoke(original:Song,kind:String,position:Long){
@@ -362,7 +395,7 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordExport" -> {check(exportingAudio==null){"请先完成上一次保存"};exportingAudio=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};saveAudio.launch("K歌录音-${args.getString("id").take(8)}-${args.getString("kind")}.wav");true}
                         "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));exportingAudio=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudio.launch(song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
                         "library" -> refresh()
-                        "importAudio" -> { pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
+                        "importAudio" -> { audioImportMode = args.optString("mode", "copy"); require(audioImportMode in setOf("copy", "move", "link")); pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
                         "exportText" -> { check(!exporting) { "已有导出窗口" }; val text=args.getString("text"); require(text.toByteArray(Charsets.UTF_8).size <= 2_000_000); exportContent = text; exporting=true; saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
                         "state" -> state()
