@@ -347,24 +347,30 @@
     heading.textContent='导入其他歌曲';
     body.append(heading);
     renderImportChoices(body);
-    const options=document.createElement('details');
+    const options=document.createElement('section');
     options.className='import-scan-options';
-    const title=document.createElement('summary');
+    const title=document.createElement('h3');
     title.textContent='扫描设置';
     options.append(title);
     body.append(options);
     action(options,'黑名单',()=>settingEntry(body,'黑名单'));
     action(options,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});
-    const size=input(options,'忽略小于以下大小的音频（KB）','0','number');
+    const size=input(options,'忽略小于以下大小的音频（KB）',String(playbackPrefs['扫描最小大小KB']??0),'range');
     size.min='0';
     size.max='102400';
+    size.step='1';
+    const sizeValue=document.createElement('output');
+    size.after(sizeValue);
+    const updateSize=()=>{sizeValue.textContent=Number(size.value)===0?'不限制':size.value+' KB'};
+    size.oninput=updateSize;
+    updateSize();
     size.onchange=async()=>{
       const value=Number(size.value);
       if(!Number.isInteger(value)||value<0||value>102400)return toast('请输入0到102400之间的整数');
       await savePlayback('扫描最小大小KB',value,true);
     };
     if(native)perform('playbackOptions').then(data=>{
-      if(data&&options.isConnected)size.value=String(data['扫描最小大小KB']??0);
+      if(data&&options.isConnected){size.value=String(data['扫描最小大小KB']??0);updateSize();}
     });
   }
   function importOtherSongs(){
@@ -377,16 +383,36 @@
       ['move','移动到音乐库','校验复制成功后删除原文件'],
       ['link','链接原文件','使用原位置的歌曲，保留访问权限']
     ];
+    const group=document.createElement('fieldset');
+    group.className='import-methods';
+    const legend=document.createElement('legend');
+    legend.textContent='导入方式';
+    group.append(legend);
+    body.append(group);
+    let selectedMode='copy';
     choices.forEach(([mode,title,description])=>{
-      const row=action(body,title,()=>{
-        if(native)return perform('importAudio',{mode});
-        if(mode!=='copy')return toast('请在安卓应用中使用此导入方式');
-        pickFiles('audio/*',importFiles,true);
-      });
+      const row=document.createElement('label');
+      const radio=document.createElement('input');
+      radio.type='radio';
+      radio.name='import-method';
+      radio.value=mode;
+      radio.checked=mode===selectedMode;
+      radio.onchange=()=>{selectedMode=mode};
+      const copy=document.createElement('span');
+      const name=document.createElement('strong');
+      name.textContent=title;
       const detail=document.createElement('small');
       detail.textContent=description;
-      row.append(detail);
+      copy.append(name,detail);
+      row.append(radio,copy);
+      group.append(row);
     });
+    action(body,'选择歌曲',()=>{
+      if(native)return perform('importAudio',{mode:selectedMode});
+      if(selectedMode!=='copy')return toast('请在安卓应用中使用此导入方式');
+      pickFiles('audio/*',importFiles,true);
+    });
+
   }
   function appSettings(){
     const body=settingsPage('设置');
