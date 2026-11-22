@@ -188,6 +188,7 @@
   syncMusicPlayer = ()=>{}; syncMiniPlayer = ()=>{}; // 服务状态是唯一事实来源，不再让演示计时器覆盖它。
   async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(song?.accompaniment?.status!=='ready'){openGeneration(song);return}const result=await perform('separationPlay',{id});if(result!==null)navigate('home');return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
   function installControls(){
+    $('#songSearch').oninput=()=>renderLibrary();
     $('#miniOpen').onclick=()=>{if(player.song?.recordingId){navigate('music');return}if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}navigate(listenOnly?'music':'home')};
     ['#singPlay','#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>{if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}perform('toggle')});
     ['#musicNext','#nextSong','#miniNext'].forEach(id=>$(id).onclick=()=>perform('next'));

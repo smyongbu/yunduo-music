@@ -514,7 +514,7 @@ class ComposeActivity : BaseMusicActivity() {
                                     .sortedBy { it.name.lowercase() }
                                     .map { JSONObject().put("name", it.name).put("path", it.path) }))
                         }
-                        "scanFolder" -> { val folder = File(args.getString("path")); require(folder.isDirectory && folder.canonicalPath.startsWith(android.os.Environment.getExternalStorageDirectory().canonicalPath + File.separator)); prefs.sp.edit().putString("web_scan_folder", folder.path).apply(); withContext(Dispatchers.IO) { mediaScanner.scan(folder) }; refresh() }
+                        "scanFolder" -> { val folder = File(args.getString("path")); require(folder.isDirectory && folder.canonicalPath.startsWith(android.os.Environment.getExternalStorageDirectory().canonicalPath + File.separator)); prefs.sp.edit().putString("web_scan_folder", folder.path).apply(); check(withContext(Dispatchers.IO) { mediaScanner.scan(folder) }) { "扫描失败，请检查文件夹访问权限后重试" }; refresh() }
                         "smbList" -> {
                             val server = args.getString("server"); require(!server.contains('@') && !server.contains(".."))
                             val smb = Smb("网络共享", args.optString("domain"), args.optString("user"), args.optString("password"), server, args.getString("share"), "")

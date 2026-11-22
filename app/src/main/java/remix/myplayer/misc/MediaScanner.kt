@@ -16,6 +16,8 @@ import remix.myplayer.ui.nav.MessageNotifier
 import timber.log.Timber
 import java.io.File
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import java.util.Locale
 
 
 /**
@@ -24,8 +26,8 @@ import kotlin.coroutines.resume
 
 class MediaScanner(private val context: Context) {
 
-  suspend fun scan(folder: File) {
-    try {
+  suspend fun scan(folder: File): Boolean {
+    return try {
       showLoading(false, context.getString(R.string.please_wait))
 
       val toScanFiles = ArrayList<File>()
@@ -38,6 +40,7 @@ class MediaScanner(private val context: Context) {
         val uri = withContext(Dispatchers.IO) {
           scanSingleFile(context, file)
         }
+        check(uri != null) { "扫描失败：${file.name}" }
         Timber.v("MediaScanner scan file: $file uri: $uri")
       }
 
@@ -46,8 +49,12 @@ class MediaScanner(private val context: Context) {
         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
         null
       )
+      true
+    } catch (e: CancellationException) {
+      throw e
     } catch (e: Exception) {
       MessageNotifier.show(R.string.scan_failed, e.toString())
+      false
     } finally {
       dismissLoading()
     }
@@ -83,7 +90,8 @@ class MediaScanner(private val context: Context) {
         toScanFiles.add(file)
       }
     } else if (file.isDirectory) {
-      file.listFiles()?.forEach {
+      val children = checkNotNull(file.listFiles()) { "无法读取文件夹：${file.name}" }
+      children.forEach {
         getScanFiles(it, toScanFiles)
       }
     }
@@ -98,7 +106,7 @@ class MediaScanner(private val context: Context) {
   private fun getFileExtension(fileName: String): String? {
     val i = fileName.lastIndexOf('.')
     return if (i > 0) {
-      fileName.substring(i + 1)
+      fileName.substring(i + 1).lowercase(Locale.ROOT)
     } else
       null
   }
