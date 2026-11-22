@@ -31,6 +31,9 @@ class LocalSeparation private constructor(private val context:Context) {
  @Volatile var onUpdate:((String)->Unit)?=null
  @Volatile var onDone:(()->Unit)?=null
  private val queueFile=File(root,"task.json")
+ private val waitingFile=File(root,"waiting.json")
+ private val waiting=mutableListOf<JSONObject>().apply {runCatching {val rows=JSONObject(waitingFile.readText()).getJSONArray("items");for(i in 0 until rows.length())add(rows.getJSONObject(i))}}
+ private fun saveWaiting(){atomic(waitingFile,JSONObject().put("items",JSONArray(waiting)))}
  private var queued:JSONObject?=runCatching{JSONObject(queueFile.readText())}.getOrNull()
  init { if(queued!=null)task=JSONObject().put("status","paused").put("modelId",queued!!.optString("modelId",selected)).put("songId",queued!!.getString("id")).put("message","上次任务已暂停，可继续生成")
  }
@@ -39,8 +42,8 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun verifyModels():Boolean {val files=manifest.getJSONArray("files");return (0 until files.length()).all{val spec=files.getJSONObject(it);val file=File(pack,spec.getString("path"));file.isFile&&file.length()==spec.getLong("bytes")&&sha(file)==spec.getString("sha256")}}
  private fun checkStop(){if(stop.get())throw InterruptedIOException("任务已暂停")}
  private fun update(status:String,message:String,progress:Double=0.0){task=JSONObject().put("status",status).put("modelId",selected).put("songId",queued?.optString("id","")?:"").put("title",queued?.optString("title","")?:"").put("message",message).put("progress",progress);onUpdate?.invoke(message)}
- fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",true)).put("task",JSONObject(task.toString())).put("revision",revision)
- @Synchronized fun selectModel(id:String):JSONObject {check(worker?.isActive!=true&&task.optString("status")!="queued"){"请先暂停当前生成任务"};require((0 until models.length()).any{models.getJSONObject(it).getString("id")==id}){"未知分离模型"};selected=id;preferences.edit().putString("selected",id).apply();modelReady=false;task=JSONObject().put("status","idle");revision=System.currentTimeMillis();return snapshot()}
+ @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",true)).put("task",JSONObject(task.toString())).put("revision",revision).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
+ @Synchronized fun selectModel(id:String):JSONObject {check(worker?.isActive!=true&&waiting.isEmpty()&&task.optString("status")!="queued"){"请先暂停当前生成任务"};require((0 until models.length()).any{models.getJSONObject(it).getString("id")==id}){"未知分离模型"};selected=id;preferences.edit().putString("selected",id).apply();modelReady=false;task=JSONObject().put("status","idle");revision=System.currentTimeMillis();return snapshot()}
  private fun descriptor(song:Song):JSONObject {
   require(song.isLocal()){ "请先将远程歌曲下载到手机，再生成伴奏" }
 
@@ -48,23 +51,45 @@ class LocalSeparation private constructor(private val context:Context) {
  }
  private fun key(source:JSONObject):String {val raw=source.getString("id")+":"+source.getLong("modified")+":"+source.getLong("size")+":"+manifest.getString("sha256");return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}.take(24)}
  private fun directory(source:JSONObject)=File(root,"results/"+source.getString("id")+"/"+key(source))
- fun result(song:Song):JSONObject {
+ @Synchronized fun result(song:Song):JSONObject {
   if(!song.isLocal())return JSONObject().put("status","unavailable")
   val source=descriptor(song);val dir=directory(source);val meta=runCatching{JSONObject(File(dir,"ready.json").readText())}.getOrNull()
   if(meta!=null&&AudioFiles.validWav(File(dir,"accompaniment.wav"),meta.optLong("frames"))&&AudioFiles.validWav(File(dir,"vocals.wav"),meta.optLong("frames")))return JSONObject().put("status","ready").put("modelId",selected).put("duration",meta.getLong("frames")/44100.0)
   if(task.optString("songId")==song.id.toString()&&task.optString("status")!in setOf("idle","complete"))return JSONObject(task.toString())
+  val position=waiting.indexOfFirst{it.getString("id")==song.id.toString()}
+  if(position>=0)return JSONObject().put("status","queued").put("position",position+1)
   return JSONObject().put("status","missing")
  }
  fun accompaniment(song:Song):File {check(result(song).optString("status")=="ready"){"伴奏尚未生成完成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"accompaniment.wav");check(sha(file)==meta.getString("accompanimentSha256")){"伴奏校验失败，请重新生成"};return file}
  fun vocals(song:Song):File {check(result(song).optString("status")=="ready"){"人声音轨尚未生成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"vocals.wav");check(sha(file)==meta.getString("vocalsSha256")){"人声音轨校验失败"};return file}
  fun originalId(song:Song):Long?=runCatching{val path=Uri.parse(song.data).takeIf{it.scheme=="file"}?.path?:return null;val file=File(path).canonicalFile;check(file.toPath().startsWith(File(root,"results").canonicalFile.toPath()));JSONObject(File(file.parentFile,"ready.json").readText()).getJSONObject("source").getString("id").toLong()}.getOrNull()
- @Synchronized fun enqueue(song:Song){check(worker?.isActive!=true&&task.optString("status")!="queued"){"已有任务正在处理，请先暂停"};require(song.duration<=3600000L){"单次暂时支持一小时以内的歌曲"};queued=descriptor(song);atomic(queueFile,queued!!);update("queued","准备手机本地生成");ContextCompat.startForegroundService(context,Intent(context,SeparationService::class.java).setAction("generate"))}
+ @Synchronized fun enqueue(song:Song){
+  require(song.duration<=3600000L){"单次暂时支持一小时以内的歌曲"}
+  val source=descriptor(song)
+  if(worker?.isActive==true||task.optString("status")=="queued"){
+   if(queued?.optString("id")==source.getString("id")||waiting.any{it.getString("id")==source.getString("id")})return
+   waiting.add(source);saveWaiting();revision=System.currentTimeMillis();return
+  }
+  if(queued!=null&&queued!!.getString("id")!=source.getString("id")&&task.optString("status")=="paused"){
+   if(waiting.none{it.getString("id")==source.getString("id")})waiting.add(source)
+   saveWaiting()
+  }else{queued=source;atomic(queueFile,source)}
+  update("queued","准备手机本地生成")
+  ContextCompat.startForegroundService(context,Intent(context,SeparationService::class.java).setAction("generate"))
+ }
  fun pause(){stop.set(true)}
  @Synchronized fun run(action:String){if(worker?.isActive==true)return;stop.set(false);worker=scope.launch {
   try {android.util.Log.i("K歌生成正常","开始本地任务")
    if(action=="generate"){check(queued!=null){"没有待处理歌曲"};val required=(queued!!.optLong("duration")/1000.0*44100*16).toLong()+180_000_000;check(root.usableSpace>required){"手机剩余空间不足，请至少预留临时音频及模型空间"}}
-   ensureModel()
-   if(action=="generate")generate(queued!!) else update("idle","模型已就绪")
+   do {
+    ensureModel()
+    if(action=="generate")generate(queued!!) else update("idle","模型已就绪")
+    synchronized(this@LocalSeparation){
+     if(waiting.isEmpty())queued=null else {
+      queued=waiting.removeAt(0);atomic(queueFile,queued!!);saveWaiting();update("queued","准备下一首歌曲")
+     }
+    }
+   }while(queued!=null&&action=="generate")
   }catch(e:InterruptedIOException){update("paused","任务已暂停，可继续")}
    catch(e:Throwable){android.util.Log.e("K歌生成错误",e.javaClass.simpleName);update("failed",e.message?:"生成失败，请重试")}
    finally {revision=System.currentTimeMillis();onDone?.invoke()}

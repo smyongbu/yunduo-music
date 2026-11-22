@@ -143,7 +143,7 @@
     if(album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
     // 仅以手机校验过的实际成品判断伴奏状态。
-    if(!listenOnly){const state=song.accompaniment?.status||'missing';parts.unshift(state==='ready'?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏':'未生成伴奏')}
+    if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
     return parts.join(' · ');
   }
   function visibleTracks(){
@@ -218,7 +218,8 @@
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
   function updateSeparation(data){
-    separationState=data;
+    const previous=JSON.stringify(separationState);separationState=data;
+    if(previous!==JSON.stringify(data))renderLibrary();
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
     if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
@@ -283,14 +284,14 @@
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     const active=busy||pane.submitting||pane.previewing;sheet.setAttribute('aria-busy',String(active));
-    status.textContent=!native?(pane.previewProgress>=100?'进度预览完成':pane.previewing?'进度预览中':pane.previewStopped?'预览已暂停':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
+    status.textContent=!native?(pane.previewProgress>=100?'进度预览完成':pane.previewing?'进度预览中':pane.previewStopped?'预览已暂停':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':same?task.message||'正在准备…':'';status.hidden=!status.textContent;
     const started=native?(pane.submitting||(same&&!!task.status&&task.status!=='missing')):(pane.previewing||pane.previewStopped||pane.previewProgress>0);
     progress.hidden=!started;
     const actual=same&&Number.isFinite(Number(task.progress))?Math.max(0,Math.min(1,Number(task.progress)))*100:0;
     const value=native?(ready?100:Math.floor(actual)):Math.floor(pane.previewProgress);
     percent.hidden=false;track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
-    pause.hidden=!busy;
-    if(begin){begin.disabled=native&&(busy||pane.submitting)||!models.length;begin.textContent=!native&&pane.previewing?'暂停预览':!native&&pane.previewProgress>=100?'重新预览':!native&&pane.previewStopped?'继续预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
+    pause.hidden=!(busy&&same);
+    if(begin){begin.disabled=native&&((busy&&same)||pane.submitting||!!separationState?.queue?.some(item=>String(item.songId)===String(song.id)))||!models.length;begin.textContent=!native&&pane.previewing?'暂停预览':!native&&pane.previewProgress>=100?'重新预览':!native&&pane.previewStopped?'继续预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
     if(!models.length){status.textContent='模型清单读取失败，请重新打开页面。';status.hidden=false}
   }
   function playerTools(){const body=openTool('播放设置');action(body,'播放队列',queueSheet);action(body,'播放速度',()=>{const b=openTool('播放速度');[.5,.75,1,1.25,1.5,2].forEach(value=>action(b,value+'×',()=>perform('speed',{value})))});action(body,'睡眠定时',()=>{const b=openTool('定时停止');[0,15,30,45,60,90].forEach(minutes=>action(b,minutes?minutes+' 分钟':'取消定时',()=>perform('sleep',{minutes})))});action(body,'均衡器',equalizerSheet);action(body,'重新搜索歌词',()=>perform('lyricsReload'));action(body,'歌词来源与优先级',lyricSources);action(body,'导入歌词',()=>pickFiles('.lrc,.txt',importLyrics));action(body,'歌词时间偏移',()=>{const b=openTool('歌词偏移');const offset=input(b,'偏移秒数',String(lyricOffset),'number');action(b,'应用',()=>{const n=Number(offset.value);if(Number.isFinite(n)&&Math.abs(n)<=600){if(native){perform('lyricsOffset',{seconds:n});lyricOffset=0}else{lyricOffset=n;const current=tracks.find(t=>t.id===activeId);if(current){current.lyricOffset=n;persistFile(current,browserFiles.get(activeId))}}sheet.close()}else toast('请输入 -600 到 600 秒')})});action(body,'状态栏歌词',()=>{const b=openTool('状态栏歌词');action(b,'开启',()=>perform('statusLyrics',{enabled:true}));action(b,'关闭',()=>perform('statusLyrics',{enabled:false}))});action(body,'悬浮歌词',()=>{const b=openTool('悬浮歌词');info(b,'安卓需要系统悬浮窗授权。');action(b,'开启',()=>perform('desktopLyrics',{enabled:true}));action(b,'关闭',()=>perform('desktopLyrics',{enabled:false}))});const volume=input(body,'音量（0–100）',String(Math.round(fileAudio.volume*100)),'range');volume.min=0;volume.max=100;volume.oninput=()=>perform('volume',{value:Number(volume.value)/100});}
