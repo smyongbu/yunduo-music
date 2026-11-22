@@ -258,7 +258,6 @@
       const pane=generationPane;pane.submitting=true;renderGeneration();try{await perform('separationStart',{id:song.id})}finally{pane.submitting=false;if(generationPane===pane)renderGeneration()}
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
-    action(body,'稍后处理',()=>sheet.close());
     generationPane={song,modelText,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,previewProgress:0,previewTimer:null,submitting:false};
     modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
@@ -285,7 +284,8 @@
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     const active=busy||pane.submitting||pane.previewing;sheet.setAttribute('aria-busy',String(active));
     status.textContent=!native?(pane.previewProgress>=100?'进度预览完成':pane.previewing?'进度预览中':pane.previewStopped?'预览已暂停':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':busy||same?task.message||'正在准备…':'';status.hidden=!status.textContent;
-    progress.hidden=false;
+    const started=native?(pane.submitting||(same&&!!task.status&&task.status!=='missing')):(pane.previewing||pane.previewStopped||pane.previewProgress>0);
+    progress.hidden=!started;
     const actual=same&&Number.isFinite(Number(task.progress))?Math.max(0,Math.min(1,Number(task.progress)))*100:0;
     const value=native?(ready?100:Math.floor(actual)):Math.floor(pane.previewProgress);
     percent.hidden=false;track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
