@@ -140,7 +140,7 @@
     const unknown=/^(?:<unknown>|unknown|未知(?:歌手|专辑)?|本地导入)$/i;
     const artist=String(song.artist||'').trim(),album=String(song.album||'').trim();
     const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
-    if(album&&!unknown.test(album))parts.push(album);
+    if(playbackPrefs['显示专辑名']!==false&&album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
     // 仅以手机校验过的实际成品判断伴奏状态。
     if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
@@ -362,6 +362,9 @@
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
     filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
+    const albumName=input(body,'显示专辑名','','checkbox');albumName.checked=playbackPrefs['显示专辑名']!==false;
+    albumName.onchange=()=>{playbackPrefs['显示专辑名']=albumName.checked;save();renderLibrary()};
+
   }
   function addSongs(){
     const body=settingsPage('导入音乐');
