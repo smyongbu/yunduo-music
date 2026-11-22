@@ -144,20 +144,6 @@
 #phoneApp #recordButton[aria-pressed="true"]{color:#ffb8b8;background:#552c32}
 
 
-#phoneApp #musicTools[data-title="简单设置"] .quick-shortcuts {
-  display:grid;
-  grid-template-columns:1fr;
-  margin-top:20px;
-}
-#phoneApp #musicTools .quick-shortcuts .tool-action {
-  margin:0;
-  padding:12px 6px;
-  border:1px solid #424448;
-  border-radius:10px;
-  background:#292a2d;
-  text-align:center;
-}
-
 #phoneApp #musicTools[data-title="简单设置"] .tool-field {
   display:flex;
   align-items:center;
