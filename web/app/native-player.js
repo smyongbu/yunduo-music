@@ -687,10 +687,31 @@
   async function restoreFiles(){
     try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,url:URL.createObjectURL(row.file)})});browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()}catch{}
     await loadCompletedSample();
+    loadPreviewSamples();
   }
   async function loadCompletedSample(){
     if(native)return;
     try{const response=await fetch('/dev-fixtures/completed-song.json');if(!response.ok)return;const song=await response.json();if(!tracks.some(t=>t.id===song.id))tracks.push(song);renderLibrary()}catch{}
+  }
+  function loadPreviewSamples(){
+    if(native)return;
+    const samples=[
+      ['午后练习','模拟歌手甲','练唱日记','流行',215,{status:'generating',progress:.46}],
+      ['等待下一首','模拟歌手乙','练唱日记','流行',188,{status:'queued',position:1}],
+      ['夜间合唱练习','模拟组合','合唱练习','民谣',246,{status:'queued',position:2}],
+      ['暂停后继续练习','模拟歌手甲','练唱日记','流行',203,{status:'paused'}],
+      ['生成失败重试示例','模拟歌手丙','现场练习','摇滚',278,{status:'failed'}],
+      ['这是一首用于检查手机窄屏省略与长标题布局的模拟歌曲（现场完整版）','名字比较长的模拟歌手与合唱团','现场练习','摇滚',362,{status:'missing'}],
+      ['没有歌手资料的歌曲','未知歌手','','未知流派',0,{status:'missing'}],
+      ['Morning Practice · English Title','Demo Singer','Morning Sessions','爵士',194,{status:'missing'}],
+      ['同名练习','模拟歌手甲','练唱日记','流行',180,{status:'missing'}],
+      ['同名练习','模拟歌手乙','合唱练习','民谣',232,{status:'missing'}]
+    ];
+    samples.forEach(([title,artist,album,genre,duration,accompaniment],index)=>{
+      const id='dev-ui-sample-'+index;
+      if(!tracks.some(song=>song.id===id))tracks.push({id,title,artist,album,genre,duration,accompaniment,path:'模拟数据/'+title+'.wav',folder:'模拟数据',modified:1700000000+index});
+    });
+    renderLibrary();
   }
   function browserState(){const song=tracks.find(t=>t.id===activeId)||{};if(Number.isFinite(fileAudio.duration))song.duration=fileAudio.duration;applyState({song:{...song,sourceSongId:fileAudio._sourceSongId||null},position:fileAudio.currentTime,duration:fileAudio.duration||0,playing:!fileAudio.paused,mode:browserMode,favorite:listRows.find(l=>l.id==='1')?.songs.includes(activeId),lyric:fileAudio._lyric||[]})}
   ['play','pause','timeupdate','loadedmetadata','seeked','ratechange'].forEach(event=>fileAudio.addEventListener(event,browserState));
