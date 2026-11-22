@@ -426,6 +426,8 @@
     playbackPrefs[name]=value;save();applyWebSettings();renderLibrary();
   }
   function applyWebSettings(){
+    // 色彩入口已移除，统一恢复应用黑绿主题，避免旧配置持续覆盖界面。
+    webSettings.darkTheme='always_on';webSettings.blackTheme=true;webSettings.primaryColor='#00e887';webSettings.secondaryColor='#00e887';
     const dark=webSettings.darkTheme==='always_on'||(webSettings.darkTheme==='follow_system'&&matchMedia('(prefers-color-scheme: dark)').matches);appRoot.dataset.uiTheme=dark?(webSettings.blackTheme?'black':'dark'):'light';appRoot.style.setProperty('--player-accent',webSettings.primaryColor);appRoot.style.setProperty('--player-secondary',webSettings.secondaryColor);const gesture=document.querySelector('.android-gesture-bar');if(gesture)gesture.style.backgroundColor=webSettings.coloredNaviBar?webSettings.primaryColor:'';
     appRoot.dataset.playerBackground=String(webSettings.background);appRoot.dataset.playerBottom=String(webSettings.bottom);
     appRoot.style.setProperty('--cover-speed',(300/webSettings.animationSpeed)+'ms');
