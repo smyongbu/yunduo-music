@@ -1,5 +1,21 @@
 const appRoot=document.getElementById("phoneApp");
 const $=s=>appRoot.querySelector(s);
+function uiIcon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.classList.add('ui-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '/app/ui-icons.svg#' + name);
+  svg.append(use);
+  return svg;
+}
+function setUiIcon(element, name) {
+  const use = element.firstElementChild?.querySelector('use');
+  if (use && use.getAttribute('href') === '/app/ui-icons.svg#' + name) return;
+  element.replaceChildren(uiIcon(name));
+}
 let selected='',timer,progress=0,toastTimer,playing=false,playTimer,pickerPurpose='import',model='Kim Mel-Band RoFormer';
 
 let activeMode='伴奏';
@@ -25,9 +41,9 @@ function navigate(page){
  $('main').scrollTo(0,0);
  $(page==='home'?'#singTitle':'#'+page+'Title').focus({preventScroll:true});
 }
-function stopPlayback(){playing=false;clearInterval(playTimer);$('#singPlay').textContent='▶';$('#singPlay').setAttribute('aria-label',listenOnly?'播放':'开始演唱');$('#singStatus').textContent='已暂停 · 播放界面演示'}
+function stopPlayback(){playing=false;clearInterval(playTimer);setUiIcon($('#singPlay'), 'play');$('#singPlay').setAttribute('aria-label',listenOnly?'播放':'开始演唱');$('#singStatus').textContent='已暂停 · 播放界面演示'}
 function updateSeek(){syncMusicPlayer();const v=Number($('#seek').value);updatePitch(v);$('.song-seek-card').style.setProperty('--song-progress',(v/222*100)+'%');$('#seek').setAttribute('aria-valuetext',String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')+' / 03:42');const lines=appRoot.querySelectorAll('.lyrics p');lines.forEach((line,i)=>line.classList.toggle('current',i===(2+Math.floor(v/8))%lines.length))}
-$('#singPlay').onclick=()=>{if(playing)return stopPlayback();if(Number($('#seek').value)>=222){$('#seek').value=0;updateSeek()}playing=true;$('#singPlay').textContent='Ⅱ';$('#singPlay').setAttribute('aria-label',listenOnly?'暂停':'暂停演唱');$('#singStatus').textContent=listenOnly?'播放中 · 音频为界面演示':'演唱中 · 播放与歌词为界面演示';playTimer=setInterval(()=>{$('#seek').value=Number($('#seek').value)+1;updateSeek();if(Number($('#seek').value)>=222){if(listenOnly&&musicRepeat){$('#seek').value=0;updateSeek()}else stopPlayback()}},1000)};
+$('#singPlay').onclick=()=>{if(playing)return stopPlayback();if(Number($('#seek').value)>=222){$('#seek').value=0;updateSeek()}playing=true;setUiIcon($('#singPlay'), 'pause');$('#singPlay').setAttribute('aria-label',listenOnly?'暂停':'暂停演唱');$('#singStatus').textContent=listenOnly?'播放中 · 音频为界面演示':'演唱中 · 播放与歌词为界面演示';playTimer=setInterval(()=>{$('#seek').value=Number($('#seek').value)+1;updateSeek();if(Number($('#seek').value)>=222){if(listenOnly&&musicRepeat){$('#seek').value=0;updateSeek()}else stopPlayback()}},1000)};
 $('#seek').oninput=updateSeek;
 function syncVolume(){
  $('#quickVolume').value=trackVolumes[activeMode];$('#quickVolume').setAttribute('aria-label',activeMode+'音量');$('#quickVolumeValue').textContent=trackVolumes[activeMode]+'%';
@@ -76,7 +92,7 @@ function renderLibrary(){
   const ready=readySongs.has(name),row=document.createElement('article');row.className='library-song';
   if(editMode){const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='song-check';checkbox.checked=checkedSongs.has(name);checkbox.setAttribute('aria-label','选择 '+name);checkbox.onchange=()=>{if(checkbox.checked)checkedSongs.add(name);else checkedSongs.delete(name);updateBatchToolbar()};row.append(checkbox)}
   const head=document.createElement('div');head.className='library-song-head';
-  const cover=document.createElement('span');cover.className='mini-cover';cover.textContent='♫';cover.dataset.art=String(index%5);cover.setAttribute('aria-hidden','true');
+  const cover=document.createElement('span');cover.className='mini-cover';setUiIcon(cover, 'note');cover.dataset.art=String(index%5);cover.setAttribute('aria-hidden','true');
   const info=document.createElement('div');info.className='library-info';const title=document.createElement('h3');title.textContent=name;title.title=name;
   const metadata=Array.from(appRoot.querySelectorAll('[data-song]')).find(item=>item.dataset.song===name)?.dataset||{};
   const meta=document.createElement('p');meta.textContent=[metadata.artist||'未知歌手',metadata.album||'未知专辑',metadata.duration||'--:--'].join(' · ');info.append(title,meta);head.append(cover,info);row.append(head);
@@ -86,7 +102,7 @@ function renderLibrary(){
    chooseSing(name);if(listenOnly)$('#singPlay').click();
   };
   head.tabIndex=0;head.setAttribute('role','button');head.setAttribute('aria-label','播放 '+name);const playRow=()=>{chooseSing(name);$('#singPlay').click();navigate('library');syncMiniPlayer()};head.onclick=playRow;head.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();playRow()}};
- if(!editMode){button.textContent='⋮';button.className='song-more';button.setAttribute('aria-label','歌曲操作 '+name);button.onclick=()=>{actionSong=name;$('#songActionTitle').textContent=name;$('#songActionSing').textContent=readySongs.has(name)?'开始 K 歌':'分离伴奏';$('#songActionSing').hidden=listenOnly;openPhoneDialog($('#songActions'))};row.append(button)}
+ if(!editMode){setUiIcon(button, 'more');button.className='song-more';button.setAttribute('aria-label','歌曲操作 '+name);button.onclick=()=>{actionSong=name;$('#songActionTitle').textContent=name;$('#songActionSing').textContent=readySongs.has(name)?'开始 K 歌':'分离伴奏';$('#songActionSing').hidden=listenOnly;openPhoneDialog($('#songActions'))};row.append(button)}
   $('#libraryList').append(row);
  });
  updateBatchToolbar();
@@ -152,7 +168,7 @@ function updatePitch(seconds){
 
 function applyPlayerMode(){
  closeVolumePopover();
- const nav=appRoot.querySelector('[data-page="home"]');nav.innerHTML='<span aria-hidden="true">♫</span>'+(listenOnly?'播放':'K歌');
+ const nav=appRoot.querySelector('[data-page="home"]');nav.replaceChildren(uiIcon(listenOnly ? 'play' : 'mic'), listenOnly ? '播放' : 'K歌');
  appRoot.querySelector('[data-page="songs"]').hidden=listenOnly;
  $('#homePage').setAttribute('aria-label','K歌');
  $('.now-song-info p').textContent='示例歌曲 · 伴奏已就绪';
@@ -199,7 +215,7 @@ $('#confirmDelete').onclick=()=>{
 
 // 列表与迷你播放器共用现有播放状态。
 function getSongMeta(name){const d=Array.from(appRoot.querySelectorAll('[data-song]')).find(b=>b.dataset.song===name)?.dataset;return {artist:d?.artist||'未知歌手',album:d?.album||'未知专辑',genre:d?.genre||'华语流行'}}
-function syncMiniPlayer(){syncMusicPlayer();const name=$('#singTitle').textContent;$('#miniTitle').textContent=name;const meta=getSongMeta(name);$('#miniMeta').textContent=meta.artist+' · '+meta.album;$('#miniPlay').textContent=playing?'Ⅱ':'▶';$('#miniPlay').setAttribute('aria-label',playing?'暂停':'播放')}
+function syncMiniPlayer(){syncMusicPlayer();const name=$('#singTitle').textContent;$('#miniTitle').textContent=name;const meta=getSongMeta(name);$('#miniMeta').textContent=meta.artist+' · '+meta.album;setUiIcon($('#miniPlay'), playing ? 'pause' : 'play');$('#miniPlay').setAttribute('aria-label',playing?'暂停':'播放')}
 const originalPlay=$('#singPlay').onclick;$('#singPlay').onclick=()=>{originalPlay();syncMiniPlayer()};
 new MutationObserver(syncMiniPlayer).observe($('#singTitle'),{childList:true,subtree:true,characterData:true});
 new MutationObserver(syncMiniPlayer).observe($('#singPlay'),{childList:true});
@@ -210,7 +226,7 @@ $('#libraryMenu').onclick=openLibraryDrawer;
 $('#shuffleSongs').onclick=()=>{if(!visibleSongNames.length)return toast('当前列表没有歌曲');chooseSing(visibleSongNames[Math.floor(Math.random()*visibleSongNames.length)]);$('#singPlay').click();navigate('library');syncMiniPlayer()};
 appRoot.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{libraryScope='all';$('#scopeTitle').hidden=true;libraryCategory=b.dataset.category;collectionDetail=null;$('#songSearch').value='';b.scrollIntoView({block:'nearest',inline:'nearest'});appRoot.querySelectorAll('[data-category]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));renderLibrary()});
 let actionSong='';
-const actions=document.createElement('dialog');actions.id='songActions';actions.setAttribute('aria-labelledby','songActionTitle');actions.innerHTML='<div class="row"><h2 id="songActionTitle"></h2><button id="closeSongActions" class="close" aria-label="关闭歌曲操作">×</button></div><button id="songActionPlay" class="song-option">播放原曲</button><button id="songActionSing" class="song-option">开始 K 歌</button>';
+const actions=document.createElement('dialog');actions.id='songActions';actions.setAttribute('aria-labelledby','songActionTitle');actions.innerHTML='<div class="row"><h2 id="songActionTitle"></h2><button id="closeSongActions" class="close" aria-label="关闭歌曲操作"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/app/ui-icons.svg#close"></use></svg></button></div><button id="songActionPlay" class="song-option">播放原曲</button><button id="songActionSing" class="song-option">开始 K 歌</button>';
 appRoot.append(actions);
 $('#closeSongActions').onclick=()=>actions.close();
 $('#songActionPlay').onclick=()=>{actions.close();chooseSing(actionSong);$('#singPlay').click();navigate('library');syncMiniPlayer()};
@@ -246,7 +262,7 @@ $('#gridView').onclick=()=>{collectionView='grid';$('#gridView').setAttribute('a
 $('#listView').onclick=()=>{collectionView='list';$('#gridView').setAttribute('aria-pressed','false');$('#listView').setAttribute('aria-pressed','true');renderLibrary()};
 $('#backToLibrary').onclick=()=>navigate('library');
 const playlistDialog=document.createElement('dialog');playlistDialog.id='playlistDialog';playlistDialog.setAttribute('aria-labelledby','playlistTitle');
-playlistDialog.innerHTML='<div class="row"><h2 id="playlistTitle">新建歌单</h2><button class="close" id="closePlaylist" aria-label="关闭新建歌单">×</button></div><label class="playlist-name">歌单名称<input id="playlistName" maxlength="30" autocomplete="off"></label><p id="playlistError" role="status"></p><button class="primary" id="createPlaylist">创建</button>';
+playlistDialog.innerHTML='<div class="row"><h2 id="playlistTitle">新建歌单</h2><button class="close" id="closePlaylist" aria-label="关闭新建歌单"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/app/ui-icons.svg#close"></use></svg></button></div><label class="playlist-name">歌单名称<input id="playlistName" maxlength="30" autocomplete="off"></label><p id="playlistError" role="status"></p><button class="primary" id="createPlaylist">创建</button>';
 appRoot.append(playlistDialog);
 $('#newPlaylist').onclick=()=>{$('#playlistName').value='';$('#playlistError').textContent='';openPhoneDialog(playlistDialog);$('#playlistName').focus()};
 $('#closePlaylist').onclick=()=>playlistDialog.close();
@@ -305,7 +321,7 @@ function syncMusicPlayer(){
  $('#musicTitle').textContent=title;$('#musicArtist').textContent=meta.artist;$('#musicAlbum').textContent=meta.album;
  $('#musicSeek').value=seconds;$('#musicSeek').setAttribute('aria-valuetext',String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+' / 03:42');
  $('#musicElapsed').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
- $('#musicPlay').textContent=playing?'Ⅱ':'▶';$('#musicPlay').setAttribute('aria-label',playing?'暂停':'播放');
+ setUiIcon($('#musicPlay'), playing ? 'pause' : 'play');$('#musicPlay').setAttribute('aria-label',playing?'暂停':'播放');
 }
 $('#musicBack').onclick=()=>navigate('library');
 $('#musicPlay').onclick=()=>{$('#singPlay').click();syncMusicPlayer()};

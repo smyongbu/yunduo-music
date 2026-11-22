@@ -339,3 +339,22 @@
 #phoneApp #musicTools .import-scan-options .tool-action {margin:0}
 #phoneApp .import-scan-options input[type=range] {padding:0;background:transparent;border:0;accent-color:var(--player-accent,#00e887)}
 #phoneApp .import-scan-options output {font-size:16px;color:var(--player-text)}
+/* 同一套离线矢量图形用于开发页和安卓 WebView。触摸区域由按钮承担。 */
+#phoneApp svg.ui-icon,
+#phoneApp #shuffleSongs .play-all-icon svg.ui-icon {
+  width:24px;
+  height:24px;
+  fill:currentColor;
+  stroke:none;
+  vertical-align:middle;
+  flex:none;
+  pointer-events:none;
+}
+#phoneApp .library-drawer nav .ui-icon,
+#phoneApp .setting-category .ui-icon {color:var(--player-accent,#00e887)}
+#phoneApp .flat-back .ui-icon {width:20px;height:20px}
+#phoneApp :is(#singPlay,#musicPlay,#miniPlay) .ui-icon {width:30px;height:30px}
+#phoneApp .drawer-cover .ui-icon {width:54px;height:54px}
+#phoneApp .music-cover .ui-icon {width:80px;height:80px}
+#phoneApp .collection-art .ui-icon {width:36px;height:36px}
+#phoneApp :is(.song-more,.icon-button,#miniPlay,#miniNext,#drawerClose,.view-switch button,.music-transport button,.flat-back,#newPlaylist) {min-width:48px;min-height:48px}

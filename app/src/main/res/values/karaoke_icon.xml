@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="karaoke_icon_green">#25D89C</color>
-    <item type="mipmap" name="karaoke_icon">@mipmap/ic_launcher</item>
-</resources>

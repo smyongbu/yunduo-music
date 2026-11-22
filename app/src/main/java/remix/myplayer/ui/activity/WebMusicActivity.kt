@@ -245,7 +245,7 @@ class ComposeActivity : BaseMusicActivity() {
                     } else {
                         val mime = when (path.substringAfterLast('.')) {
                             "html" -> "text/html"; "js" -> "application/javascript"; "css" -> "text/css"
-                            "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
+                            "svg" -> "image/svg+xml"; "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
                         }
                         WebResourceResponse(mime, "UTF-8", assets.open(path)).apply {
                             responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")

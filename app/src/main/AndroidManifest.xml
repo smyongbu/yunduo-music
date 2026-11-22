@@ -41,7 +41,7 @@
   <application
     android:enableOnBackInvokedCallback="true"
     android:allowBackup="false"
-    android:icon="@mipmap/karaoke_icon"
+    android:icon="@mipmap/ic_launcher"
     android:label="人声分离"
     android:name=".App"
     android:supportsRtl="true"
