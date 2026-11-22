@@ -2,6 +2,8 @@ package remix.myplayer.repo.usecase
 
 import android.media.MediaMetadataRetriever
 import android.os.Build
+import android.net.Uri
+import remix.myplayer.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,8 @@ class FetchMetaDataUseCase @Inject constructor(
       if (song.data.startsWith("smb://") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
         val smbDataSource = SmbMediaDataSource(song.data)
         metadataRetriever.setDataSource(smbDataSource)
+      } else if (Uri.parse(song.data).scheme == "content") {
+        metadataRetriever.setDataSource(App.context, Uri.parse(song.data))
       } else {
         metadataRetriever.setDataSource(song.data, song.headers)
       }

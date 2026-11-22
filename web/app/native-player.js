@@ -190,7 +190,7 @@
   function installControls(){
     $('#songSearch').oninput=()=>renderLibrary();
     $('#miniOpen').onclick=()=>{if(player.song?.recordingId){navigate('music');return}if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}navigate(listenOnly?'music':'home')};
-    ['#singPlay','#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>{if(!listenOnly&&!player.song?.sourceSongId){play(player.song?.id);return}perform('toggle')});
+    ['#singPlay','#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>{if(!listenOnly&&!player.song?.sourceSongId&&!player.song?.recordingId){play(player.song?.id);return}perform('toggle')});
     ['#musicNext','#nextSong','#miniNext'].forEach(id=>$(id).onclick=()=>perform('next'));
     ['#musicPrevious','#previousSong'].forEach(id=>$(id).onclick=()=>perform('previous'));
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));

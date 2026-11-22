@@ -290,7 +290,9 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
     private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
     private fun emit(event: String, data: Any) {
-        if (ready || event == "reply") web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
+            if ((ready || event == "reply") && !isDestroyed) web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
+        }
     }
     private fun command(code: Int, extra: (Intent) -> Unit = {}) {
         check(MusicServiceRemote.service != null) { "播放服务尚未就绪，请稍后重试" }
@@ -423,7 +425,7 @@ class ComposeActivity : BaseMusicActivity() {
                             else withContext(Dispatchers.IO) { lists.toggleFavorite(songId) }
                             refresh()
                         }
-                        "queue" -> withContext(Dispatchers.IO) { JSONArray((MusicServiceRemote.service?.playback?.getPlaylist() ?: emptyList()).map(::songJson)) }
+                        "queue" -> JSONArray((MusicServiceRemote.service?.playback?.getPlaylist() ?: emptyList()).map(::songJson))
                         "enqueue" -> { val song = resolve(args.getString("id")); if (args.optBoolean("next")) command(Command.ADD_TO_NEXT_SONG) { it.putExtra(MusicService.EXTRA_SONG, song) } else MusicServiceRemote.insertToQueue(listOf(song)); true }
                         "queueRemove" -> { MusicServiceRemote.removeFromQueue(listOf(args.getString("id").toLong())); true }
                         "playlistCreate" -> { val name = args.getString("name").trim(); require(name.isNotEmpty() && name.length <= 100); check(!lists.checkPlayListExist(name)) { "已存在同名歌单" }; lists.insertPlayList(name); refresh() }

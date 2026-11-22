@@ -21,7 +21,7 @@ object AudioFiles {
    extractor.selectTrack(index);val format=extractor.getTrackFormat(index);val mime=format.getString(MediaFormat.KEY_MIME)?:error("无法读取音频格式")
    var rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE);var channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
    require(channels in 1..2){"暂时只支持单声道和双声道歌曲"}
-   format.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_FLOAT)
+   if(mime!="audio/raw")format.setInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_FLOAT)
    val codec=MediaCodec.createDecoderByType(mime);decoder=codec;codec.configure(format,null,null,0);codec.start()
    var inputEnd=false;var outputEnd=false;val info=MediaCodec.BufferInfo();var inputFrames=0L;var nextOutput=0.0;var prevL=0f;var prevR=0f;var written=0L;var encoding=AudioFormat.ENCODING_PCM_16BIT;var lastOutput=System.nanoTime()
    DataOutputStream(BufferedOutputStream(FileOutputStream(target),262144)).use { output ->

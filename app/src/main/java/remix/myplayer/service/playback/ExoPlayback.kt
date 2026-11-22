@@ -162,7 +162,7 @@ class ExoPlayback(
     val mediaItem =
       MediaItem.Builder().setUri(song.contentUri).setMediaId(song.id.toString()).setTag(song)
         .build()
-    return if (song is Song.Remote) {
+    return if (song is Song.Remote && song.contentUri.scheme !in setOf("content", "file")) {
       if (song.contentUri.scheme == "smb") {
         val smbFactory = SmbDataSourceFactory()
         val cacheFactory = CacheDataSource.Factory()
