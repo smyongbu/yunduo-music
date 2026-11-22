@@ -263,20 +263,51 @@
     modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
+  const previewQueue=[];
+  let previewActive=null;
+  setInterval(()=>{
+    if(native||!previewActive)return;
+    const state=previewActive.accompaniment;
+    state.progress=Math.min(1,(state.progress||0)+.025);
+    if(state.progress>=1){
+      state.status='ready';
+      state.simulated=true;
+      previewActive=null;
+      advancePreviewQueue();
+    }
+    renderLibrary();
+    if(sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
+  },250);
+  function advancePreviewQueue(){
+    if(previewActive||!previewQueue.length)return;
+    previewActive=previewQueue.shift();
+    previewActive.accompaniment={status:'generating',progress:0,simulated:true};
+    previewQueue.forEach((song,index)=>song.accompaniment={status:'queued',position:index+1,simulated:true});
+  }
   function toggleProgressPreview(){
-    const pane=generationPane;clearInterval(pane.previewTimer);
-    if(pane.previewing){pane.previewing=false;pane.previewStopped=true;renderGeneration();return}
-    if(pane.previewProgress>=100)pane.previewProgress=0;
-    pane.previewing=true;pane.previewStopped=false;const base=pane.previewProgress,started=performance.now();
-    pane.previewTimer=setInterval(()=>{
-      if(generationPane!==pane||!sheet.open||sheet.dataset.title!=='生成伴奏'){clearInterval(pane.previewTimer);return}
-      pane.previewProgress=Math.min(100,base+(performance.now()-started)/90);
-      if(pane.previewProgress>=100){pane.previewing=false;clearInterval(pane.previewTimer)}
-      renderGeneration();
-    },100);renderGeneration();
+    const song=tracks.find(item=>item.id===generationPane.song.id);
+    if(!song)return;
+    if(song===previewActive||previewQueue.includes(song))return;
+    if(song.accompaniment?.status==='ready'&&song.accompaniment?.simulated){toast('模拟生成已完成，此条目没有实际音频');return}
+    song.accompaniment={status:'queued',position:previewQueue.length+1,simulated:true};
+    previewQueue.push(song);
+    advancePreviewQueue();
+    renderLibrary();renderGeneration();
   }
   function renderGeneration(){
     const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,track,fill,percent,error,begin,pause}=pane;
+    if(!native){
+      const state=(tracks.find(item=>item.id===song.id)||song).accompaniment||{};
+      const started=['generating','queued','ready','paused','failed'].includes(state.status);
+      modelText.textContent='当前模型：'+(modelCatalog?.models?.find(model=>model.id===selectedModel)?.name||selectedModel);
+      status.textContent=state.status==='queued'?'等待生成 · 第'+state.position+'首':state.status==='generating'?'模拟后台生成中':state.status==='ready'?'模拟生成完成':state.status==='paused'?'模拟任务已暂停':state.status==='failed'?'模拟生成失败':'';
+      status.hidden=!status.textContent;progress.hidden=!started||state.status==='queued';
+      const value=Math.floor((state.status==='ready'?1:Number(state.progress||0))*100);
+      track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
+      begin.disabled=state.status==='generating'||state.status==='queued';
+      begin.textContent=state.status==='ready'?'模拟生成完成':previewActive?'加入生成队列':'开始生成';
+      pause.hidden=true;return;
+    }
     const task=separationState?.task||{};const busy=['queued','installing','decoding','generating','verifying'].includes(task.status);
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
@@ -696,9 +727,9 @@
   function loadPreviewSamples(){
     if(native)return;
     const samples=[
-      ['午后练习','模拟歌手甲','练唱日记','流行',215,{status:'generating',progress:.46}],
-      ['等待下一首','模拟歌手乙','练唱日记','流行',188,{status:'queued',position:1}],
-      ['夜间合唱练习','模拟组合','合唱练习','民谣',246,{status:'queued',position:2}],
+      ['午后练习','模拟歌手甲','练唱日记','流行',215,{status:'missing'}],
+      ['等待下一首','模拟歌手乙','练唱日记','流行',188,{status:'missing'}],
+      ['夜间合唱练习','模拟组合','合唱练习','民谣',246,{status:'missing'}],
       ['暂停后继续练习','模拟歌手甲','练唱日记','流行',203,{status:'paused'}],
       ['生成失败重试示例','模拟歌手丙','现场练习','摇滚',278,{status:'failed'}],
       ['这是一首用于检查手机窄屏省略与长标题布局的模拟歌曲（现场完整版）','名字比较长的模拟歌手与合唱团','现场练习','摇滚',362,{status:'missing'}],
