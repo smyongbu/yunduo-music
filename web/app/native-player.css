@@ -425,6 +425,9 @@
   letter-spacing:-.025em;font-weight:400;padding:14px 0;color:white;
   opacity:.42;transform-origin:left center;transition:opacity .24s ease,transform .24s ease;
 }
-#phoneApp #homePage>.lyrics[data-style=apple] p.pending{opacity:.47;transform:scale(.84)}
+#phoneApp #homePage>.lyrics[data-style=apple] p.pending{opacity:.47;font-size:clamp(18px,5.3cqw,23px)}
 #phoneApp #homePage>.lyrics[data-style=apple] p.upcoming{opacity:.56}
 #phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;transform:scale(1)}
+
+#phoneApp #homePage{scrollbar-width:none}
+#phoneApp #homePage::-webkit-scrollbar,#phoneApp #homePage>.lyrics::-webkit-scrollbar{display:none}
