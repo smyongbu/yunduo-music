@@ -368,3 +368,15 @@
   background:#00e887;
   pointer-events:none;
 }
+
+
+#phoneApp #homePage .song-seek-card{min-height:56px;height:56px;padding:10px 18px;border-radius:14px;margin-block:8px}
+#phoneApp #homePage .now-song-info h2{font-size:17px;line-height:1.3;margin:0}
+#phoneApp #homePage .now-song-info p{font-size:11px;margin-top:3px}
+#phoneApp .lyric-style-control{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#929994;flex-shrink:0}
+#phoneApp .lyric-style-control select{min-height:48px;padding:8px;background:transparent;color:#dfe7e2;border:0;font:inherit}
+#phoneApp .lyrics[data-style=apple]{text-align:left;padding-inline:12px}
+#phoneApp .lyrics[data-style=apple] p{font-size:27px;font-weight:700;line-height:1.4;text-align:left;color:#626965;transition:color .25s,opacity .25s}
+#phoneApp .lyrics[data-style=apple] p.current{color:#f5faf7}
+#phoneApp .lyrics[data-style=ktv] p{font-size:23px;font-weight:700;line-height:1.6}
+#phoneApp .lyrics[data-style=ktv] p.current{background:linear-gradient(to right,#00e887 var(--lyric-fill,0%),#a8afab var(--lyric-fill,0%));background-clip:text;-webkit-background-clip:text;color:transparent}

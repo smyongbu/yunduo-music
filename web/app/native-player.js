@@ -134,6 +134,13 @@
     const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
+  const lyricStyle=$('#lyricStyle');
+  lyricStyle.value=localStorage.getItem('karaoke-lyric-style')||'standard';
+  function applyLyricStyle(){
+    $('.lyrics').dataset.style=lyricStyle.value;
+    localStorage.setItem('karaoke-lyric-style',lyricStyle.value);
+  }
+  lyricStyle.onchange=applyLyricStyle;applyLyricStyle();
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     record.textContent=recording?'停止录音':'录音';record.setAttribute('aria-pressed',String(recording));record.setAttribute('aria-label',recording?'停止并保存录音':'开始录音');
@@ -145,6 +152,12 @@
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
     if(root.dataset.lines!==key){root.dataset.lines=key;root.replaceChildren();if(!lines.length)root.textContent='暂无歌词';else lines.forEach(line=>{const p=document.createElement('p');p.textContent=line.text;p.dataset.time=line.time;root.append(p)})}
     const rows=[...root.querySelectorAll('p')];let index=-1;rows.forEach((p,i)=>{if(Number(p.dataset.time)+lyricOffset<=position)index=i});rows.forEach((p,i)=>p.classList.toggle('current',i===index));
+    rows.forEach((row,i)=>{
+      const start=Number(row.dataset.time)+lyricOffset;
+      const end=Number(rows[i+1]?.dataset.time)||Number(data.duration)||start+5;
+      const progress=i<index?100:i===index?Math.max(0,Math.min(100,(position-start)/Math.max(.1,end-start)*100)):0;
+      row.style.setProperty('--lyric-fill',progress+'%');
+    });
     if(index!==Number(root.dataset.current)){root.dataset.current=index;const line=rows[index];if(line)root.scrollTop=Math.max(0,line.offsetTop-root.offsetTop-root.clientHeight/2+line.clientHeight/2)}
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
