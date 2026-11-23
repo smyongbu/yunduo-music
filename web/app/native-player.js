@@ -137,7 +137,10 @@
   const lyricStyle=$('#lyricStyle');
   lyricStyle.value=localStorage.getItem('karaoke-lyric-style')||'standard';
   function applyLyricStyle(){
-    $('.lyrics').dataset.style=lyricStyle.value;
+    const root=$('.lyrics');
+    root.dataset.style=lyricStyle.value;
+    delete root.dataset.current;
+    if(player.song)renderKaraoke(player,Number(player.position)||0);
     localStorage.setItem('karaoke-lyric-style',lyricStyle.value);
   }
   lyricStyle.onchange=applyLyricStyle;applyLyricStyle();
@@ -150,15 +153,52 @@
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=(kind==='original'?'原唱':'伴奏')+(recording?' · 录音中 '+time(session.seconds):'');
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
-    if(root.dataset.lines!==key){root.dataset.lines=key;root.replaceChildren();if(!lines.length)root.textContent='暂无歌词';else lines.forEach(line=>{const p=document.createElement('p');p.textContent=line.text;p.dataset.time=line.time;root.append(p)})}
-    const rows=[...root.querySelectorAll('p')];let index=-1;rows.forEach((p,i)=>{if(Number(p.dataset.time)+lyricOffset<=position)index=i});rows.forEach((p,i)=>p.classList.toggle('current',i===index));
-    rows.forEach((row,i)=>{
-      const start=Number(row.dataset.time)+lyricOffset;
-      const end=Number(rows[i+1]?.dataset.time)||Number(data.duration)||start+5;
-      const progress=i<index?100:i===index?Math.max(0,Math.min(100,(position-start)/Math.max(.1,end-start)*100)):0;
-      row.style.setProperty('--lyric-fill',progress+'%');
-    });
-    if(index!==Number(root.dataset.current)){root.dataset.current=index;const line=rows[index];if(line)root.scrollTop=Math.max(0,line.offsetTop-root.offsetTop-root.clientHeight/2+line.clientHeight/2)}
+    const ktv=root.dataset.style==='ktv';
+    if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
+      root.dataset.lines=key;
+      root.dataset.layout=root.dataset.style;
+      delete root.dataset.current;
+      root.replaceChildren();
+      if(!lines.length)root.textContent='暂无歌词';
+      for(const line of lines){
+        const row=document.createElement('p');
+        row.dataset.time=line.time;
+        if(ktv){
+          const tokens=line.words?.length?line.words.map(word=>word.text):Array.from(line.text);
+          for(const token of tokens){
+            const span=document.createElement('span');
+            span.textContent=token;
+            row.append(span);
+          }
+        }else row.textContent=line.text;
+        root.append(row);
+      }
+    }
+    const rows=root.children;
+    let index=lines.length-1;
+    while(index>=0 && Number(lines[index].time)+lyricOffset>position)index--;
+    if(root.dataset.current!==String(index)){
+      root.dataset.current=index;
+      for(let i=0;i<rows.length;i++){
+        rows[i].classList.toggle('current',i===index);
+        rows[i].classList.toggle('upcoming',i===index+1);
+      }
+      if(!ktv && rows[index]){
+        const top=rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
+        root.scrollTo({top,behavior:data.playing&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+      }
+    }
+    if(ktv && index>=0){
+      const line=lines[index],tokens=rows[index].children;
+      const start=Number(line.time),end=Number(lines[index+1]?.time??data.duration);
+      const interval=Math.max(.01,end-start)/Math.max(1,tokens.length);
+      for(let i=0;i<tokens.length;i++){
+        const from=Number(line.words?.[i]?.time??(start+i*interval));
+        const until=Number(line.words?.[i+1]?.time??(line.words?.length?end:from+interval));
+        const fill=Math.max(0,Math.min(1,(position-lyricOffset-from)/Math.max(.01,until-from)));
+        tokens[i].style.setProperty('--fill',fill*100+'%');
+      }
+    }
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
     $('.pitch-notes path').setAttribute('d',path(reference));$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';

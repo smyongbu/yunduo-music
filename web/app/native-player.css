@@ -375,8 +375,19 @@
 #phoneApp #homePage .now-song-info p{font-size:11px;margin-top:3px}
 #phoneApp .lyric-style-control{display:flex;align-items:center;justify-content:flex-end;gap:10px;font-size:12px;color:#929994;flex-shrink:0}
 #phoneApp .lyric-style-control select{min-height:48px;padding:8px;background:transparent;color:#dfe7e2;border:0;font:inherit}
-#phoneApp .lyrics[data-style=apple]{text-align:left;padding-inline:12px}
-#phoneApp .lyrics[data-style=apple] p{font-size:27px;font-weight:700;line-height:1.4;text-align:left;color:#626965;transition:color .25s,opacity .25s}
-#phoneApp .lyrics[data-style=apple] p.current{color:#f5faf7}
-#phoneApp .lyrics[data-style=ktv] p{font-size:23px;font-weight:700;line-height:1.6}
-#phoneApp .lyrics[data-style=ktv] p.current{background:linear-gradient(to right,#00e887 var(--lyric-fill,0%),#a8afab var(--lyric-fill,0%));background-clip:text;-webkit-background-clip:text;color:transparent}
+
+#phoneApp .sing-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+#phoneApp .sing-heading .flat-back{margin:0}
+#phoneApp #homePage>.lyrics[data-style]{position:relative;justify-content:flex-start;align-items:stretch;gap:0;padding:32px 15px;scrollbar-width:none}
+#phoneApp #homePage>.lyrics p{flex:none;margin:0;overflow-wrap:anywhere}
+#phoneApp #homePage>.lyrics[data-style=standard] p{padding:8px 2px;font-size:17px;line-height:1.6;color:#999e9c}
+#phoneApp #homePage>.lyrics[data-style=standard] p.current{font-weight:650;color:#65e7af}
+#phoneApp #homePage>.lyrics[data-style=apple]{padding-inline:20px;border-radius:18px;background:radial-gradient(ellipse at 0% 10%,#34423e,transparent 78%),linear-gradient(145deg,#222b2c,#15191e 72%);mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent)}
+#phoneApp #homePage>.lyrics[data-style=apple] p{padding:12px 0;color:#a0aaa7;text-align:left;font-weight:700;font-size:clamp(23px,6.7cqw,32px);line-height:1.42;letter-spacing:-.025em;transform-origin:left center;transform:scale(.95);transition:color .25s,transform .3s}
+#phoneApp #homePage>.lyrics[data-style=apple] p.current{color:white;transform:scale(1)}
+#phoneApp #homePage>.lyrics[data-style=ktv]{justify-content:center;gap:24px;padding:16px;overflow:auto}
+#phoneApp #homePage>.lyrics[data-style=ktv] p{display:none;font-weight:750;line-height:1.45}
+#phoneApp #homePage>.lyrics[data-style=ktv] p.current{display:block;text-align:left;font-size:clamp(24px,7.3cqw,34px);color:#ebf3ef}
+#phoneApp #homePage>.lyrics[data-style=ktv] p.upcoming{display:block;text-align:right;font-size:clamp(19px,5.7cqw,27px);color:#a2aca7}
+#phoneApp #homePage>.lyrics[data-style=ktv] .current span{background:linear-gradient(90deg,#52f1b3 var(--fill,0%),#ebf3ef var(--fill,0%));background-clip:text;-webkit-background-clip:text;color:transparent}
+
