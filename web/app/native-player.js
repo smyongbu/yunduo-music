@@ -73,7 +73,7 @@
     const artist=document.createElement('p');artist.textContent=player.song?.artist||'请先在曲库选择歌曲';
     card.append(title,artist);
     const controls=document.createElement('div');controls.className='preview-notification-controls';
-    [['上一首','previous'],[player.playing?'暂停':'播放','toggle'],['下一首','next']].forEach(([label,command])=>{
+    [['上一首','previous'],[(native?player.playing:!fileAudio.paused)?'暂停':'播放','toggle'],['下一首','next']].forEach(([label,command])=>{
       controls.append(button(label,async()=>{await perform(command);previewNotification()}));
     });
     card.append(controls);body.append(card);
