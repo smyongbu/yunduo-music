@@ -815,6 +815,9 @@
     ];
     samples.forEach(([title,artist,album,genre,duration,accompaniment],index)=>{
       const id='dev-ui-sample-'+index;
+      if(index===1){
+        accompaniment={status:'ready',modelId:selectedModel,url:previewAudio(index+7,duration),simulated:true};
+      }
       if(!tracks.some(song=>song.id===id))tracks.push({id,title,artist,album,genre,duration,url:previewAudio(index,duration),accompaniment,path:'模拟数据/'+title+'.wav',folder:'模拟数据',modified:1700000000+index});
     });
     renderLibrary();
