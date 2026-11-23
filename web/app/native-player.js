@@ -136,6 +136,13 @@
     const redraw=()=>{body.querySelectorAll('.library-config-row').forEach(row=>row.remove());const tabs=[...appRoot.querySelectorAll('[data-category]')];tabs.forEach((tab,index)=>{const row=document.createElement('div');row.className='tool-row library-config-row';const box=input(row,tab.textContent,'','checkbox');box.checked=!tab.hidden;box.onchange=()=>{if(!box.checked&&tabs.filter(t=>!t.hidden).length===1){box.checked=true;return toast('至少保留一个分类')}tab.hidden=!box.checked;if(tab.hidden&&libraryCategory===tab.dataset.category){libraryCategory=tabs.find(t=>!t.hidden).dataset.category;filter=null;renderLibrary()}save()};if(index>0)row.append(button('上移',()=>{tab.parentElement.insertBefore(tab,tabs[index-1]);save();redraw()}));if(index<tabs.length-1)row.append(button('下移',()=>{tab.parentElement.insertBefore(tabs[index+1],tab);save();redraw()}));body.append(row)})};redraw();
   }
   function category(){return libraryCategory;}
+  function displaySongTitle(song){
+    const filename=String(song.path||'').split(/[\\/]/).pop().split(/[?#]/)[0];
+    const extension=filename.match(/\.(mp3|flac|wav|m4a|aac|ogg|opus|wma|ape|aiff|aif|alac|amr|mp4)$/i)?.[0]||'';
+    const title=String(song.title||filename||'未知歌曲');
+    const clean=extension&&title.toLowerCase().endsWith(extension.toLowerCase())?title.slice(0,-extension.length):title;
+    return clean+(playbackPrefs['显示扩展名']?extension:'');
+  }
   function songSubtitle(song){
     const unknown=/^(?:<unknown>|unknown|未知(?:歌手|专辑)?|本地导入)$/i;
     const artist=String(song.artist||'').trim(),album=String(song.album||'').trim();
@@ -172,7 +179,7 @@
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
-      const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=playbackPrefs['显示文件名']?(song.path?.split(/[\\/]/).pop()||song.title):song.title;const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
+      const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=displaySongTitle(song);const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
       row.append(button('',()=>songActions(song)));setUiIcon(row.lastChild, 'more');row.lastChild.className='song-more';row.lastChild.setAttribute('aria-label','歌曲操作 '+song.title);$('#libraryList').append(row);
     });updateBatchToolbar();
   };
@@ -348,9 +355,9 @@
     const body=openTool('简单设置');
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
-    const models=document.createElement('details');
+    const models=document.createElement('section');
     models.className='quick-models';
-    const summary=document.createElement('summary');
+    const summary=document.createElement('h3');
     summary.textContent='分离模型';
     models.append(summary);
     body.append(models);
@@ -360,8 +367,8 @@
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
-    const filename=input(body,'显示文件名','','checkbox');filename.checked=!!playbackPrefs['显示文件名'];
-    filename.onchange=async()=>{await savePlayback('显示文件名',filename.checked,false);filename.checked=!!playbackPrefs['显示文件名']};
+    const filename=input(body,'显示扩展名','','checkbox');filename.checked=!!playbackPrefs['显示扩展名'];
+    filename.onchange=()=>{playbackPrefs['显示扩展名']=filename.checked;save();renderLibrary()};
     const albumName=input(body,'显示专辑名','','checkbox');albumName.checked=playbackPrefs['显示专辑名']!==false;
     albumName.onchange=()=>{playbackPrefs['显示专辑名']=albumName.checked;save();renderLibrary()};
 

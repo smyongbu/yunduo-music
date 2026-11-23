@@ -156,7 +156,7 @@
   margin-bottom:14px;
   border-bottom:1px solid #414246;
 }
-#phoneApp .quick-models summary {padding:12px 0;cursor:pointer}
+#phoneApp .quick-models h3 {padding:12px 0;font-size:14px}
 #phoneApp .quick-models .separation-model-choices {margin:0 0 0 12px}
 #phoneApp .quick-models legend {position:absolute;clip-path:inset(50%)}
 #phoneApp #musicTools[data-title="简单设置"] p:empty {display:none}
