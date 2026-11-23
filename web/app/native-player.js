@@ -834,8 +834,22 @@
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=addSongs;
   $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
-  appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=async()=>{if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');closeVolumePopover();const kind=b.dataset.mode==='原唱'?'original':'accompaniment';await perform('karaokeTrack',{track:kind})});
-  $('#quickVolume').oninput=e=>{const value=Number(e.target.value);trackVolumes[activeMode]=value;syncVolume();perform('volume',{value:value/100})};
+  appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+    if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');
+    const popover=$('#volumePopover');
+    popover.hidden=!popover.hidden;
+    b.setAttribute('aria-expanded',String(!popover.hidden));
+    $('#quickVolume').setAttribute('aria-label','原唱音量');
+    $('#quickVolume').value=fileAudio._karaokeTrack==='original'?Math.round(fileAudio.volume*100):0;
+    $('#quickVolumeValue').textContent=$('#quickVolume').value+'%';
+  });
+  $('#quickVolume').oninput=async e=>{
+    const value=Number(e.target.value);
+    $('#quickVolumeValue').textContent=value+'%';
+    const kind=value>0?'original':'accompaniment';
+    if((native?player.karaoke?.track:fileAudio._karaokeTrack)!==kind)await perform('karaokeTrack',{track:kind});
+    await perform('volume',{value:value>0?value/100:1});
+  };
   $('#start').onclick=()=>{const song=tracks.find(t=>t.id===activeId);if(song)openGeneration(song);else toast('请先选择歌曲')};
   if(native)Promise.all([perform('webSettings'),perform('playbackSettings'),perform('playbackOptions')]).then(([values,flags,options])=>{if(values){webSettings={...webSettings,...values};Object.assign(playbackPrefs,flags||{},options||{});applyWebSettings();renderLibrary()}});else applyWebSettings();
   listRows=saved.playlists||[{id:'1',name:'我的最爱',songs:[]}];
