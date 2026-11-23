@@ -423,9 +423,8 @@
 #phoneApp #homePage>.lyrics[data-style=apple] p{
   text-align:left;text-wrap:pretty;font-size:clamp(25px,8.1cqw,36px);line-height:1.23;
   letter-spacing:-.025em;font-weight:700;padding:14px 0;color:white;
-  opacity:.38;filter:blur(.6px);transition:opacity .32s ease,filter .32s ease;
+  opacity:.42;transform-origin:left center;transition:opacity .24s ease,transform .24s ease;
 }
-#phoneApp #homePage>.lyrics[data-style=apple] p[data-focus=middle]{opacity:.29;filter:blur(1.25px)}
-#phoneApp #homePage>.lyrics[data-style=apple] p[data-focus=far]{opacity:.19;filter:blur(2px)}
-#phoneApp #homePage>.lyrics[data-style=apple] p.upcoming{opacity:.6;filter:none}
-#phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;filter:none}
+#phoneApp #homePage>.lyrics[data-style=apple] p.pending{opacity:.47;transform:scale(.84)}
+#phoneApp #homePage>.lyrics[data-style=apple] p.upcoming{opacity:.56}
+#phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;transform:scale(1)}

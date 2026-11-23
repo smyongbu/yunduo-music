@@ -190,8 +190,7 @@
         rows[i].classList.toggle('current',i===index);
         rows[i].classList.toggle('upcoming',i===index+1);
         if(root.dataset.style==='apple'){
-          const distance=Math.abs(i-Math.max(index,0));
-          rows[i].dataset.focus=distance<2?'near':distance===2?'middle':'far';
+          rows[i].classList.toggle('pending',i>index);
         }
       }
       if(!ktv && rows[index]){
