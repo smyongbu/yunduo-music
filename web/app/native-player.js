@@ -672,7 +672,12 @@
         const text=original.trim(),translated=Object.hasOwn(dictionary,text)?dictionary[text]:null;const output=translated?original.replace(text,translated):original;
         languageText.set(node,{original,output});if(node.textContent!==output)node.textContent=output;
       }
+      appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
+        if(el.matches('.lyrics[data-style=apple] p')) {
+          el.style.removeProperty('font-size');
+          return;
+        }
         if(!fontBases.has(el))fontBases.set(el,parseFloat(getComputedStyle(el).fontSize));
         const size=fontBases.get(el)*webSettings.fontScale;const style=size+'px';if(el.style.fontSize!==style)el.style.fontSize=style;
       });
