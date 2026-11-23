@@ -64,9 +64,14 @@
     }
   }
   function syncCurrentSong(){
+    const library=appRoot.querySelector('#libraryPage');
+    library.style.setProperty('--library-inset',getComputedStyle(library).paddingLeft);
     appRoot.querySelectorAll('#libraryList .library-song').forEach(row=>{
       const current=row.dataset.songId===String(activeId);
       row.classList.toggle('is-current',current);
+      const duration=Number(player.duration||player.song?.duration)||0;
+      const progress=current&&duration?Math.min(100,Math.max(0,(Number(player.position)||0)/duration*100)):0;
+      row.style.setProperty('--play-progress',progress+'%');
       const head=row.querySelector('.library-song-head');
       if(current)head.setAttribute('aria-current','true');
       else head.removeAttribute('aria-current');
