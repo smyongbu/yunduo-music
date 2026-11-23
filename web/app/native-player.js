@@ -395,6 +395,15 @@
     heading.textContent='导入其他歌曲';
     body.append(heading);
     renderImportChoices(body);
+    action(body,'导入歌单',()=>{
+      const page=settingsPage('导入歌单');
+      action(page,'选择歌单文件',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
+      action(page,'导出歌单',()=>{
+        const exportPage=settingsPage('导出歌单');
+        listRows.forEach(list=>action(exportPage,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))));
+      });
+    });
+
     const options=document.createElement('section');
     options.className='import-scan-options';
     const title=document.createElement('h3');
@@ -576,8 +585,7 @@
     }
     if(id==='common'){
       await nativeFields(['锁屏控制'],true);if(!stillHere())return;
-      action(body,'导出歌单',()=>{const b=openTool('导出歌单');listRows.forEach(list=>action(b,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))))});
-      settingEntry(body,'语言');settingEntry(body,'界面字体大小');await nativeFields(['摇动切歌','显示文件名']);
+      settingEntry(body,'语言');
     }else if(id==='play'){
       settingEntry(body,'忽略音频焦点');await nativeFields(['断点续播','淡入淡出','回放增益','增益峰值保护','循环播放列表']);if(!stillHere())return;
       settingEntry(body,'打开文件夹或播放列表时');await nativeFields(['回放增益模式','前置增益dB','无标签默认增益dB','自动播放','解码器'],true);
