@@ -8,6 +8,41 @@
   let lyricVisible = false, lyricOffset = 0, sortKey = 'title', sortDirection = 1;
   const native = !!host;
   const fileAudio = new Audio();
+  const guideAudio = new Audio();
+  let guideLevel = 0;
+  let guideUrl = '';
+  function setGuideSource(url) {
+    guideAudio.pause();
+    guideLevel = 0;
+    guideUrl = url || '';
+    guideAudio.removeAttribute('src');
+    if (guideUrl) guideAudio.src = guideUrl;
+    guideAudio.load();
+    $('#quickVolume').value = 0;
+    $('#quickVolumeValue').textContent = '0%';
+  }
+  function alignGuide() {
+    if (guideAudio.readyState && Math.abs(guideAudio.currentTime - fileAudio.currentTime) > 0.08)
+      guideAudio.currentTime = fileAudio.currentTime;
+  }
+  function syncGuide() {
+    if (!guideUrl || !guideLevel || fileAudio.paused || fileAudio.seeking || fileAudio.readyState < 3) {
+      guideAudio.pause();
+      return;
+    }
+    alignGuide();
+    guideAudio.playbackRate = fileAudio.playbackRate;
+    guideAudio.volume = guideLevel * fileAudio.volume;
+    if (guideAudio.paused) guideAudio.play().catch(error => {
+      if (error.name !== 'AbortError') toast('原唱人声无法播放');
+    });
+  }
+  for (const event of ['playing','pause','seeked','ratechange','volumechange','timeupdate'])
+    fileAudio.addEventListener(event, syncGuide);
+  for (const event of ['waiting','seeking','ended'])
+    fileAudio.addEventListener(event, () => guideAudio.pause());
+  guideAudio.addEventListener('loadedmetadata', alignGuide);
+
   const browserFiles = new Map();
   const saved = readSaved();
   let browserPlaying = false, browserSpeed = 1, browserMode = 0, sleepTimer, browserEq, audioContext;
@@ -837,7 +872,7 @@
       case 'library':applyLibrary({songs:tracks,playlists:listRows,history:browserHistories});return true;
       case 'karaokeTrack':{const song=track(activeId),position=fileAudio.currentTime,wasPlaying=!fileAudio.paused,url=args.track==='original'?song?.url:song?.accompaniment?.url;if(!url)throw Error('音轨不可用');fileAudio._sourceSongId=song.id;fileAudio._karaokeTrack=args.track;fileAudio.src=url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(position,fileAudio.duration||position);if(wasPlaying)fileAudio.play().catch(e=>toast(e.message));browserState()},{once:true});return true;}
       case 'separationPlay':
-      case 'play':{const song=track(args.id);const accompaniment=action==='separationPlay';const url=accompaniment?song?.accompaniment?.url:song?.url;if(!url)throw Error('请先导入本机音频');activeId=song.id;queue=(accompaniment?[song.id]:(args.queue||tracks.map(s=>s.id))).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio._sourceSongId=accompaniment?song.id:null;fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';fileAudio.src=url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
+      case 'play':{const song=track(args.id);const accompaniment=action==='separationPlay';const url=accompaniment?song?.accompaniment?.url:song?.url;if(!url)throw Error('请先导入本机音频');setGuideSource(accompaniment?song.accompaniment?.vocalsUrl:null);activeId=song.id;queue=(accompaniment?[song.id]:(args.queue||tracks.map(s=>s.id))).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio._sourceSongId=accompaniment?song.id:null;fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';fileAudio.src=url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
       case 'toggle':if(!fileAudio.src)throw Error('请先选择一首导入歌曲');if(fileAudio.paused)await fileAudio.play();else fileAudio.pause();return true;
       case 'pause':fileAudio.pause();return true;
       case 'seek':fileAudio.currentTime=Math.max(0,Math.min(fileAudio.duration||0,args.seconds));return true;
@@ -946,12 +981,19 @@
     popover.hidden=!popover.hidden;
     b.setAttribute('aria-expanded',String(!popover.hidden));
     $('#quickVolume').setAttribute('aria-label','原唱音量');
-    $('#quickVolume').value=fileAudio._karaokeTrack==='original'?Math.round(fileAudio.volume*100):0;
+    $('#quickVolume').disabled=!native && !guideUrl;
+    $('#quickVolume').value=native ? $('#quickVolume').value : Math.round(guideLevel*100);
+    if (!native && !guideUrl && !popover.hidden) toast('这首歌没有独立原唱人声');
     $('#quickVolumeValue').textContent=$('#quickVolume').value+'%';
   });
   $('#quickVolume').oninput=async e=>{
     const value=Number(e.target.value);
     $('#quickVolumeValue').textContent=value+'%';
+    if (!native) {
+      guideLevel=value/100;
+      syncGuide();
+      return;
+    }
     const kind=value>0?'original':'accompaniment';
     if((native?player.karaoke?.track:fileAudio._karaokeTrack)!==kind)await perform('karaokeTrack',{track:kind});
     await perform('volume',{value:value>0?value/100:1});

@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
                 manifest = completed_sample()
                 song = {k:manifest[k] for k in ('id','title','artist','album','genre','duration')}
                 song.update(url='/dev-fixtures/completed/source.wav', path='开发示例/source.wav', folder='开发示例', modified=0,
-                            accompaniment={'status':'ready','modelId':manifest['modelId'],'url':'/dev-fixtures/completed/accompaniment.wav'})
+                            accompaniment={'status':'ready','modelId':manifest['modelId'],'url':'/dev-fixtures/completed/accompaniment.wav','vocalsUrl':'/dev-fixtures/completed/vocals.wav'})
                 data, mime = json.dumps(song,ensure_ascii=False).encode('utf-8'), 'application/json'
             elif route in ('/dev-fixtures/completed/source.wav','/dev-fixtures/completed/accompaniment.wav','/dev-fixtures/completed/vocals.wav'):
                 completed_sample()
