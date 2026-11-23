@@ -770,6 +770,10 @@
   }
   async function restoreFiles(){
     try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,url:URL.createObjectURL(row.file)})})}catch{}
+    try{
+      const response=await fetch('/dev-local/songs.json');
+      if(response.ok){const songs=await response.json();songs.forEach(song=>{if(!tracks.some(t=>t.id===song.id))tracks.push(song)})}
+    }catch{}
     await loadCompletedSample();
     loadPreviewSamples();
     browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()

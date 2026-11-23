@@ -52,6 +52,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route in ("/", "/打开预览.html"):
                 data, mime = shell(), "text/html"
+            elif route == '/dev-local/songs.json':
+                data, mime = (ROOT / 'tools/dev-media/local/songs.json').read_bytes(), 'application/json'
+            elif re.fullmatch(r'/dev-local/[0-9]+[.]mp3', route):
+                data, mime = (ROOT / 'tools/dev-media/local' / route.rsplit('/',1)[1]).read_bytes(), 'audio/mpeg'
             elif route == '/dev-fixtures/completed-song.json':
                 manifest = completed_sample()
                 song = {k:manifest[k] for k in ('id','title','artist','album','genre','duration')}
