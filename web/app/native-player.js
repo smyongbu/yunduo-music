@@ -256,6 +256,7 @@
     let index=lines.length-1;
     while(index>=0 && Number(lines[index].time)+lyricOffset>position)index--;
     if(root.dataset.current!==String(index)){
+      const adjacent=root.dataset.current!==undefined && Math.abs(Number(root.dataset.current)-index)===1;
       root.dataset.current=index;
       for(let i=0;i<rows.length;i++){
         rows[i].classList.toggle('current',i===index);
@@ -268,7 +269,7 @@
         const apple=root.dataset.style==='apple';
         const top=apple?rows[index].offsetTop-root.clientHeight*.18:
           rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
-        root.scrollTo({top,behavior:data.playing&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
+        root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
     }
     if(ktv && index>=0){

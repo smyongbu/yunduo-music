@@ -421,13 +421,17 @@
 }
 #phoneApp #homePage>.lyrics[data-style=apple]:has(p)::after{content:"";flex:0 0 72%}
 #phoneApp #homePage>.lyrics[data-style=apple] p{
-  text-align:left;text-wrap:pretty;font-size:calc(clamp(18px,5.3cqw,23px) * var(--lyric-font-scale,1));line-height:1.23;
+  text-align:left;text-wrap:pretty;font-size:calc(clamp(30px,8.6cqw,38px) * var(--lyric-font-scale,1));line-height:1.23;
   letter-spacing:-.025em;font-weight:400;padding:14px 0;color:white;
-  opacity:.42;transform-origin:left center;transition:opacity .24s ease,transform .24s ease;
+  opacity:.42;transform:scale(.62);transform-origin:left center;
+  transition:transform 460ms cubic-bezier(.22,.68,.12,1),opacity 360ms ease;
 }
 #phoneApp #homePage>.lyrics[data-style=apple] p.pending{opacity:.47}
 #phoneApp #homePage>.lyrics[data-style=apple] p.upcoming{opacity:.56}
-#phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;font-size:calc(clamp(30px,8.6cqw,38px) * var(--lyric-font-scale,1));transform:scale(1)}
+#phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;transform:scale(1)}
+@media (prefers-reduced-motion:reduce){
+  #phoneApp #homePage>.lyrics[data-style=apple] p{transition:none}
+}
 
 #phoneApp #homePage{scrollbar-width:none}
 #phoneApp #homePage::-webkit-scrollbar,#phoneApp #homePage>.lyrics::-webkit-scrollbar{display:none}
