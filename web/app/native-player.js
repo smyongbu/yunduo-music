@@ -380,7 +380,7 @@
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
     ['remote','播放远程音乐','连接 WebDAV 或 SMB 共享','server'],['library','曲库','曲库展示与排序方式','library'],
     ['playing','播放界面','播放界面布局、封面显示与下载','screen'],
-    ['notification','通知栏','通知样式与控制选项','notification'],
+    
     ['other','其他','均衡器、更新与应用信息','info']
   ];
   function settingsPage(title,back=()=>sheet.close(),backLabel=title==='设置'?'返回曲库':'返回设置'){
