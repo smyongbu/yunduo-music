@@ -63,6 +63,26 @@
       button.dataset.mode=String(index);
     }
   }
+  function previewNotification(){
+    const body=openTool('通知栏预览');
+    info(body,playbackPrefs['经典通知样式']?'经典通知样式':'系统媒体样式');
+    const card=document.createElement('section');
+    card.className='preview-notification';
+    card.style.background=webSettings.notifyBackground?'#26332e':'#000';
+    const title=document.createElement('strong');title.textContent=player.song?.title||'尚未选择歌曲';
+    const artist=document.createElement('p');artist.textContent=player.song?.artist||'请先在曲库选择歌曲';
+    card.append(title,artist);
+    const controls=document.createElement('div');controls.className='preview-notification-controls';
+    [['上一首','previous'],[player.playing?'暂停':'播放','toggle'],['下一首','next']].forEach(([label,command])=>{
+      controls.append(button(label,async()=>{await perform(command);previewNotification()}));
+    });
+    card.append(controls);body.append(card);
+    info(body,'开发页模拟通知，控制当前音频。手机系统通知需在安卓设备检查。');
+  }
+  if(!native)window.addEventListener('karaoke-dev-test',event=>{
+    if(event.detail==='notification')previewNotification();
+    if(event.detail==='queue')queueSheet();
+  });
   function syncCurrentSong(){
     const library=appRoot.querySelector('#libraryPage');
     library.style.setProperty('--library-inset',getComputedStyle(library).paddingLeft);
@@ -605,7 +625,7 @@
       const lyricsToggle=(title,command)=>action(body,title,()=>{const b=openTool(title);if(!native)return;action(b,'开启',()=>perform(command,{enabled:true}));action(b,'关闭',()=>perform(command,{enabled:false}))});
       lyricsToggle('桌面歌词','desktopLyrics');await nativeFields(['显示歌词翻译']);if(!stillHere())return;lyricsToggle('状态栏歌词','statusLyrics');action(body,'歌词来源与优先级',lyricSources);
     }else if(id==='notification'){
-      await nativeFields(['经典通知样式']);if(stillHere())settingEntry(body,'通知栏背景');
+      await nativeFields(['经典通知样式']);if(stillHere()){settingEntry(body,'通知栏背景');if(!native)action(body,'预览通知栏',previewNotification);}
     }else if(id==='other'){
       action(body,'均衡器',equalizerSheet);action(body,'关于',()=>{const b=settingsPage('关于',()=>settingCategory('other'));info(b,'人声分离 · 听歌与独立K歌 0.2.0');info(b,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');info(b,'K歌支持双模型离线分离、录音、音高对照和混音导出。')});settingEntry(body,'清除缓存');
     }
