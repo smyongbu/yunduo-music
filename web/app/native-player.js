@@ -122,6 +122,13 @@
     if(filter&&song?.id&&visibleIds.includes(song.id))sourceRecords[filter.type+':'+filter.id]={id:song.id,position};
     if(filter&&Date.now()-(applyState.lastSave||0)>5000){applyState.lastSave=Date.now();save()}
     const next=queue[(queue.findIndex(t=>t.id===song?.id)+1)%Math.max(1,queue.length)];sourceNext.textContent=next?'下一首 · '+next.title:'下一首';
+    const stage=$('#homePage'),art=$('.sing-art');
+    if(art.dataset.song!==String(song?.id)||art.dataset.hasCover!==String(!!song?.cover)){
+      cover(art,song);
+      art.dataset.song=String(song?.id);
+      art.dataset.hasCover=String(!!song?.cover);
+      stage.style.setProperty('--stage-art',song?.cover?'url('+JSON.stringify(song.cover)+')':'none');
+    }
     const coverUrl=song?.cover||'';$('.music-page').style.setProperty('--playing-cover',coverUrl?'url('+JSON.stringify(coverUrl)+')':'none');
     if(visualSong&&visualSong!==song?.id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const effects={classic:[{opacity:0},{opacity:1}],parallax_push:[{transform:'translateX(8%)',opacity:.3},{transform:'translateX(0)',opacity:1}],card_squeeze:[{transform:'scale(.88)',opacity:.3},{transform:'scale(1)',opacity:1}],page_turn:[{transform:'perspective(800px) rotateY(-35deg)',opacity:.3},{transform:'perspective(800px) rotateY(0)',opacity:1}],slice_stagger:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],dissolve_zoom:[{transform:'scale(1.1)',opacity:0},{transform:'scale(1)',opacity:1}]};$('.music-cover').animate(effects[webSettings.animation]||effects.classic,{duration:300/webSettings.animationSpeed,easing:'ease-out'});
@@ -199,6 +206,7 @@
         tokens[i].style.setProperty('--fill',fill*100+'%');
       }
     }
+    $('.pitch-panel').hidden=!recording&&!session.reference?.length&&!session.pitches?.length;
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
     $('.pitch-notes path').setAttribute('d',path(reference));$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
