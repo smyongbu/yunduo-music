@@ -380,6 +380,8 @@
     const modelError=info(body,'');modelError.setAttribute('role','status');quickModelPane={choices,error:modelError};
     renderModelChoices(choices,modelError);modelCatalogReady.then(()=>{if(quickModelPane?.choices===choices)renderModelChoices(choices,modelError)});
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
+    const keepScreen=input(body,'屏幕常亮','','checkbox');keepScreen.setAttribute('role','switch');keepScreen.checked=!!playbackPrefs['屏幕常亮'];
+    keepScreen.onchange=async()=>{await savePlayback('屏幕常亮',keepScreen.checked,false);keepScreen.checked=!!playbackPrefs['屏幕常亮']};
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
     edit.onchange=()=>{$('#librarySelect').click();edit.checked=editMode};
     const filename=input(body,'显示扩展名','','checkbox');filename.checked=!!playbackPrefs['显示扩展名'];
@@ -597,7 +599,7 @@
     }else if(id==='library'){
       libraryConfig(body);
     }else if(id==='playing'){
-      settingEntry(body,'播放界面背景');settingEntry(body,'底部功能栏');await nativeFields(['屏幕常亮']);
+      settingEntry(body,'播放界面背景');settingEntry(body,'底部功能栏');
     }else if(id==='cover'){
       settingEntry(body,'封面动画');settingEntry(body,'忽略系统媒体库封面');await nativeFields(['封面下载'],true);if(stillHere())settingEntry(body,'封面下载来源');
     }else if(id==='lyric'){
