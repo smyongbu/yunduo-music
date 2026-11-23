@@ -189,9 +189,15 @@
       for(let i=0;i<rows.length;i++){
         rows[i].classList.toggle('current',i===index);
         rows[i].classList.toggle('upcoming',i===index+1);
+        if(root.dataset.style==='apple'){
+          const distance=Math.abs(i-Math.max(index,0));
+          rows[i].dataset.focus=distance<2?'near':distance===2?'middle':'far';
+        }
       }
       if(!ktv && rows[index]){
-        const top=rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
+        const apple=root.dataset.style==='apple';
+        const top=apple?rows[index].offsetTop-root.clientHeight*.18:
+          rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
         root.scrollTo({top,behavior:data.playing&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
     }
