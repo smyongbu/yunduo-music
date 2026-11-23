@@ -345,5 +345,5 @@
 #phoneApp .collection-art .ui-icon {width:36px;height:36px}
 #phoneApp :is(.song-more,.icon-button,#miniPlay,#miniNext,#drawerClose,.view-switch button,.music-transport button,.flat-back,#newPlaylist) {min-width:48px;min-height:48px}
 
-.library-song.is-current{background:rgba(0,232,135,.10);border-radius:8px}
-.library-song.is-current .library-info h3{color:#00e887}
+#phoneApp .library-song.is-current{background:rgba(0,232,135,.16);border-radius:8px;box-shadow:inset 3px 0 #00e887}
+#phoneApp .library-song.is-current .library-info h3{color:#00e887}
