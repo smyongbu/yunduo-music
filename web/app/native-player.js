@@ -359,8 +359,8 @@
   const settingsCategories=[
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
     ['remote','播放远程音乐','连接 WebDAV 或 SMB 共享','server'],['library','曲库','曲库展示与排序方式','library'],
-    ['playing','播放界面','播放界面布局与显示行为','screen'],['cover','封面','封面显示与下载选项','album'],
-    ['lyric','歌词','桌面歌词、状态栏歌词与来源','lyric'],['notification','通知栏','通知样式与控制选项','notification'],
+    ['playing','播放界面','播放界面布局、封面显示与下载','screen'],
+    ['notification','通知栏','通知样式与控制选项','notification'],
     ['other','其他','均衡器、更新与应用信息','info']
   ];
   function settingsPage(title,back=()=>sheet.close(),backLabel=title==='设置'?'返回曲库':'返回设置'){
@@ -600,7 +600,6 @@
       libraryConfig(body);
     }else if(id==='playing'){
       settingEntry(body,'播放界面背景');settingEntry(body,'底部功能栏');
-    }else if(id==='cover'){
       settingEntry(body,'封面动画');settingEntry(body,'忽略系统媒体库封面');await nativeFields(['封面下载'],true);if(stillHere())settingEntry(body,'封面下载来源');
     }else if(id==='lyric'){
       const lyricsToggle=(title,command)=>action(body,title,()=>{const b=openTool(title);if(!native)return;action(b,'开启',()=>perform(command,{enabled:true}));action(b,'关闭',()=>perform(command,{enabled:false}))});
