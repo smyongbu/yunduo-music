@@ -388,8 +388,8 @@
 /* 演唱背景延伸至整屏，歌名、歌词和控制区共享左右边距。 */
 #phoneApp #homePage{position:relative;isolation:isolate;background:#111917;overflow-x:hidden;overflow-y:auto}
 #phoneApp[data-player-background="1"] #musicPage{position:relative;isolation:isolate;overflow:hidden;background:#111917;color:#f4f3ff;--player-text:#f4f3ff}
-#phoneApp #homePage::before,#phoneApp[data-player-background="1"] #musicPage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/155% 155%;filter:blur(55px) saturate(1.15);opacity:.85}
-#phoneApp #homePage::after,#phoneApp[data-player-background="1"] #musicPage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed)}
+#phoneApp:has(#libraryPage:not([hidden]))::before,#phoneApp #homePage::before,#phoneApp[data-player-background="1"] #musicPage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/155% 155%;filter:blur(55px) saturate(1.15);opacity:.85}
+#phoneApp:has(#libraryPage:not([hidden]))::after,#phoneApp #homePage::after,#phoneApp[data-player-background="1"] #musicPage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed)}
 #phoneApp #homePage .pitch-panel[hidden]{display:none}
 #phoneApp #homePage .song-seek-card{display:flex;gap:12px;align-items:center;background:transparent;border-radius:0;padding:0 0 8px;margin:5px 0 10px;height:58px}
 #phoneApp #homePage .song-progress-fill{top:auto;bottom:0;height:2px;background:#69d6ac}
@@ -811,11 +811,10 @@
 #phoneApp #miniMeta { color: #c6ccd0; }
 
 #phoneApp:has(#libraryPage:not([hidden])) {
-  > main {
-    background:
-      radial-gradient(ellipse at 0% 0%, #235957 0%, transparent 58%),
-      radial-gradient(ellipse at 100% 100%, #30476c 0%, transparent 65%),
-      linear-gradient(155deg, #183d40, #14212e 65%);
-  }
-  #libraryPage { background: transparent; }
+  isolation: isolate;
+  background: #111917;
+}
+#phoneApp:has(#libraryPage:not([hidden])) > main,
+#phoneApp #libraryPage {
+  background: transparent;
 }
