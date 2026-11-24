@@ -1,6 +1,6 @@
 const tail = 0.75;
 
-export async function renderComparison(vocal, backing, position, rate, delay) {
+export async function renderComparison(vocal, backing, position, rate, delay, {tone='natural',reverb=.2} = {}) {
   const length = vocal.duration + tail;
   const render = async enhanced => {
     const ctx = new OfflineAudioContext(2, Math.ceil(vocal.sampleRate * length), vocal.sampleRate);
@@ -33,8 +33,13 @@ export async function renderComparison(vocal, backing, position, rate, delay) {
       }
       room.buffer = impulse;
       const wet = ctx.createGain();
-      wet.gain.value = .13;
-      singer.connect(compressor).connect(makeup).connect(vocalGain);
+      wet.gain.value = reverb * .65;
+      const warmth=ctx.createBiquadFilter(), clarity=ctx.createBiquadFilter();
+      warmth.type='lowshelf'; warmth.frequency.value=300;
+      warmth.gain.value=tone==='warm'?4:tone==='bright'?-2:0;
+      clarity.type='highshelf'; clarity.frequency.value=3000;
+      clarity.gain.value=tone==='bright'?4:tone==='warm'?-2:0;
+      singer.connect(warmth).connect(clarity).connect(compressor).connect(makeup).connect(vocalGain);
       makeup.connect(room).connect(wet).connect(vocalGain);
     } else singer.connect(vocalGain);
 
@@ -47,15 +52,14 @@ export async function renderComparison(vocal, backing, position, rate, delay) {
   return Promise.all([render(false), render(true)]);
 }
 
-export function setupComparison(page, audio, notify) {
+export function setupComparison(settings, audio, notify, effects) {
   const preview = document.createElement('section');
   preview.className = 'vocal-comparison';
-  preview.hidden = true;
   preview.innerHTML = '<div role="group" aria-label="录后试听"><button type="button" aria-pressed="false">原声</button><button type="button" aria-pressed="false">美化</button><button type="button" disabled>停止试听</button></div><output aria-live="polite"></output>';
-  page.querySelector('.song-seek-card').before(preview);
+  settings.append(preview);
   const [raw, enhanced, stopButton] = preview.querySelectorAll('button');
   const status = preview.querySelector('output');
-  let capture, version = 0, player, node, buffers, pending, mode = -1, started = 0;
+  let capture, recording, revision = 0, version = 0, player, node, buffers, pending, mode = -1, started = 0;
   function stopPlayback() {
     if (node) {
       node.onended = null;
@@ -76,8 +80,15 @@ export function setupComparison(page, audio, notify) {
     pending?.abort();
     pending = null;
     buffers = null;
-    preview.hidden = true;
+    recording = null;
+    setPlaybackAvailability(false);
+    status.textContent = '结束跟唱后可对比原声和美化';
   }
+  function setPlaybackAvailability(enabled) {
+    raw.disabled = enhanced.disabled = !enabled;
+  }
+  setPlaybackAvailability(false);
+  status.textContent = '结束跟唱后可对比原声和美化';
   function start(stream) {
     clear();
     if (!window.MediaRecorder) { notify('当前浏览器不支持录后试听'); return; }
@@ -101,8 +112,7 @@ export function setupComparison(page, audio, notify) {
   }
   async function prepare(session) {
     if (session.version !== version) return;
-    preview.hidden = false;
-    raw.disabled = enhanced.disabled = true;
+      raw.disabled = enhanced.disabled = true;
     status.textContent = '正在生成人声试听';
     const controller = new AbortController();
     pending = controller;
@@ -116,17 +126,34 @@ export function setupComparison(page, audio, notify) {
         }).then(data=>decoder.decodeAudioData(data))
       ]);
       if(session.version!==version)return;
-      const rendered = await renderComparison(voice,backing,session.position,session.rate,session.delay);
-      if(session.version!==version)return;
-      buffers = rendered;
-      raw.disabled = enhanced.disabled = false;
-      status.textContent = '美化含轻压缩和少量混响';
+      recording = {voice, backing, session};
+      await refresh();
     } catch {
       if(session.version===version)status.textContent='试听生成失败，请重新跟唱';
     } finally {
       if(pending===controller)pending=null;
     }
   }
+  async function refresh() {
+    if (!recording) return;
+    const {voice, backing, session} = recording;
+    const request = ++revision;
+    setPlaybackAvailability(false);
+    status.textContent = '正在更新试听';
+    try {
+      const rendered = await renderComparison(voice,backing,session.position,session.rate,session.delay,effects());
+      if(session.version!==version || request!==revision)return;
+      buffers = rendered;
+      setPlaybackAvailability(true);
+      status.textContent = '两版使用同一段伴奏';
+      if(mode===1)await play(1);
+    } catch {
+      if(session.version===version && request===revision)status.textContent='试听生成失败';
+    }
+  }
+  settings.addEventListener('change',event=>{
+    if(event.target.matches('select,input[type=range]'))refresh();
+  });
   async function play(index) {
     if (!buffers) return;
     const id = version;

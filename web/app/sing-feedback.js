@@ -2,7 +2,6 @@ import { setupComparison } from './sing-comparison.js';
 import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
 
 export function setup({audio, page, panel, button, lyrics, offset, notify}) {
-  const comparison = setupComparison(page,audio,notify);
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
@@ -34,7 +33,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const tone=settings.querySelector('select'), room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
   tone.value=localStorage.getItem('sing-tone') || 'natural';
   if(!tone.value)tone.value='natural';
-  room.value=localStorage.getItem('sing-reverb') || '0';
+  room.value=localStorage.getItem('sing-reverb') ?? '20';
+  const comparison=setupComparison(settings,audio,notify,()=>({tone:tone.value,reverb:Number(room.value)/100}));
   let monitor, warmth, clarity, wet, delayMs=0;
   function updateEffects(){
     settings.querySelector('output').textContent=room.value+'%';
@@ -55,7 +55,11 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const results = new Map();
   function stop(savePreview=false) {
     comparison.finish(savePreview);
-    if(savePreview)audio.pause();
+    if(savePreview){
+      audio.pause();
+      settings.hidden=false;
+      tune.setAttribute('aria-expanded','true');
+    }
     if (stream || starting) {
       const scores = [...results.values()];
       const mean = key => Math.round(scores.reduce((sum, item) => sum + item[key], 0) / scores.length);
