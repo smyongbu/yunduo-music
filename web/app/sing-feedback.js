@@ -16,10 +16,10 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   settings.className='latency-popover'; settings.hidden=true;
   settings.innerHTML=`<strong>人声美化</strong>
     <div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
-      `<button type="button" data-preset="${id}" aria-pressed="false"><strong>${preset.name}</strong><small>${preset.detail}</small></button>`
+      `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
-    <label><input type="checkbox" aria-label="耳机试听">耳机试听</label>`;
+    <label><input type="checkbox" aria-label="实时耳返">实时耳返</label>`;
   bar.append(tune,retry,settings);
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
@@ -61,7 +61,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     comparison.refresh();
   };
   room.oninput=()=>{localStorage.setItem('sing-reverb',room.value);updateEffects();};
-  listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('开始跟唱后可用耳机试听');};
+  listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('戴上耳机，开始跟唱后可听到处理后的人声');};
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;

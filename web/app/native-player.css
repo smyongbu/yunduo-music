@@ -516,6 +516,5 @@
 #phoneApp .library-tabs [data-category="songs"][data-user-text]{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 #phoneApp .vocal-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#phoneApp .vocal-presets button{display:grid;align-content:center;gap:2px;min-height:48px;padding:5px 8px;text-align:left;border:1px solid #fff3;border-radius:9px;background:#fff1;color:#f1eeff}
+#phoneApp .vocal-presets button{display:grid;place-items:center;min-height:48px;padding:5px 8px;border:1px solid #fff3;border-radius:9px;background:#fff1;color:#f1eeff}
 #phoneApp .vocal-presets button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
-#phoneApp .vocal-presets small{color:#e2ddf1;font-size:11px}

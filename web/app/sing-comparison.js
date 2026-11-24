@@ -1,8 +1,8 @@
 export const vocalPresets = {
-  natural: {name:'自然', detail:'轻修饰', low:0, high:0, threshold:-19, ratio:2, room:12},
-  warm: {name:'温暖', detail:'厚实柔和', low:3, high:-1.5, threshold:-22, ratio:2.4, room:18},
-  bright: {name:'明亮', detail:'吐字清晰', low:-2, high:3, threshold:-21, ratio:2.6, room:10},
-  ktv: {name:'KTV', detail:'空间感更强', low:1, high:1, threshold:-24, ratio:3, room:35}
+  natural: {name:'自然', low:0, high:0, threshold:-19, ratio:2, room:12},
+  warm: {name:'温暖', low:3, high:-1.5, threshold:-22, ratio:2.4, room:18},
+  bright: {name:'明亮', low:-2, high:3, threshold:-21, ratio:2.6, room:10},
+  ktv: {name:'KTV', low:1, high:1, threshold:-24, ratio:3, room:35}
 };
 
 const tail = 0.75;
