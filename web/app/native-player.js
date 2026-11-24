@@ -369,7 +369,7 @@
     $('#libraryList').replaceChildren();$('#collectionList').replaceChildren();$('#libraryEmpty').hidden=true;
     if(collection){renderGroups();return}
     const songs=visibleTracks();visibleIds=songs.map(s=>s.id);visibleSongNames=visibleIds;
-    syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('管理',()=>playlistActions(filter.id)))}
+    syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('添加歌曲',()=>addPlaylistSongs(filter.id)),button('管理',()=>playlistActions(filter.id)))}
     $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='打开左上角菜单，选择“导入音乐”。';$('#libraryImport').hidden=true;
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
@@ -417,6 +417,42 @@
   }
   async function queueSheet(){const data=await perform('queue');if(!data)return;queue=data;const body=openTool('播放队列 · '+queue.length+' 首');queue.forEach((s,index)=>{const row=document.createElement('div');row.className='tool-row';row.append(button(s.title,()=>{sheet.close();perform('play',{id:s.id,queue:queue.map(t=>t.id)})}));if(index>0)row.append(button('上移',async()=>{const ids=queue.map(t=>t.id);[ids[index-1],ids[index]]=[ids[index],ids[index-1]];await perform('queueSave',{songs:ids});sheet.close();queueSheet()}));row.append(button('移除',async()=>{await perform('queueRemove',{id:s.id});sheet.close();queueSheet()}));body.append(row)})}
   function songActions(song){const body=openTool(song.title);$('#toolTitle').dataset.userText='true';action(body,'立即播放',()=>{sheet.close();play(song.id)});action(body,'下一首播放',()=>perform('enqueue',{id:song.id,next:true}));action(body,'加入播放队列',()=>perform('enqueue',{id:song.id}));action(body,'收藏／取消收藏',()=>perform('favorite',{id:song.id}));action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'生成伴奏',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}}
+  function addPlaylistSongs(id){
+    const list=listRows.find(item=>item.id===id);
+    if(!list)return;
+    const body=openTool('添加歌曲');
+    const search=input(body,'搜索歌名或歌手','','search');
+    const selected=new Set(), existing=new Set(list.songs);
+    const submit=action(body,'添加所选歌曲',async()=>{
+      submit.disabled=true;
+      const latest=listRows.find(item=>item.id===id);
+      if(!latest)return toast('歌单不存在');
+      const songs=Array.from(new Set([...latest.songs,...selected]));
+      if(await perform('playlistSave',{...latest,songs})!==null){
+        sheet.close();toast('已添加到「'+latest.name+'」');
+      }else submit.disabled=false;
+    });
+    submit.disabled=true;
+    const rows=document.createElement('div');body.append(rows);
+    function draw(){
+      rows.replaceChildren();
+      const query=search.value.trim().toLowerCase();
+      for(const song of tracks){
+        if(![song.title,song.artist].some(value=>String(value||'').toLowerCase().includes(query)))continue;
+        const label=document.createElement('label'), box=document.createElement('input');
+        label.className='playlist-pick';box.type='checkbox';
+        box.disabled=existing.has(song.id);box.checked=box.disabled||selected.has(song.id);
+        box.onchange=()=>{
+          if(box.checked)selected.add(song.id);else selected.delete(song.id);
+          submit.disabled=!selected.size;
+          submit.textContent=selected.size?'添加所选歌曲（'+selected.size+'）':'添加所选歌曲';
+        };
+        label.append(box,[song.title,song.artist,box.disabled?'已加入':''].filter(Boolean).join(' · '));rows.append(label);
+      }
+      if(!rows.childElementCount)info(rows,query?'没有匹配的歌曲':'曲库暂无歌曲');
+    }
+    search.oninput=draw;draw();
+  }
   function selectPlaylist(id){const body=openTool('加入歌单');listRows.forEach(list=>action(body,list.name,async()=>{const songs=Array.from(new Set([...list.songs,id]));if(await perform('playlistSave',{id:list.id,name:list.name,songs})!==null){sheet.close();toast('已加入歌单')}}));}
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
