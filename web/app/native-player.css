@@ -449,7 +449,14 @@
 #phoneApp #homePage.scoring-stage #singPlay{order:3;justify-self:center;width:clamp(52px,15cqw,66px);height:auto;aspect-ratio:1;border:1px solid #dad7ff55;background:linear-gradient(145deg,#8884c566,#c6beff33);color:#fff;border-radius:50%}
 #phoneApp .scoring-stage .retry{order:4}
 #phoneApp .scoring-stage #recordButton{order:5}
-#phoneApp .scoring-stage .latency-popover:not([hidden]){position:absolute;z-index:4;bottom:calc(100% + 6px);left:8%;display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #ffffff29;border-radius:14px;background:#302f50;color:#fff;font-size:13px}
+#phoneApp .scoring-stage .latency-popover:not([hidden]){position:absolute;z-index:4;bottom:calc(100% + 6px);left:8%;display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #ffffff36;border-radius:20px;background:#262733f0;color:#fff;font-size:13px;box-shadow:inset 0 1px 0 #ffffff35,inset 0 -1px 0 #ffffff0d,0 12px 32px #0006}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  #phoneApp .scoring-stage .latency-popover:not([hidden]){
+    background:linear-gradient(150deg,#ffffff20,transparent 52%,#bec7ff12),#17192380;
+    -webkit-backdrop-filter:blur(22px) saturate(155%);
+    backdrop-filter:blur(22px) saturate(155%);
+  }
+}
 #phoneApp .latency-popover label>input[type=range]{flex:1;min-width:0;width:100%;height:48px;margin:0;accent-color:#bcb6ff;cursor:pointer}
 #phoneApp .latency-popover label>output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 #phoneApp .scoring-stage [data-mode="原唱"]{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 5v11a3 3 0 1 1-2-2.8V6l6 2' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
@@ -518,7 +525,7 @@
 #phoneApp .vocal-comparison[hidden]{display:none}
 #phoneApp .vocal-comparison{flex:none;padding:7px 0;color:#f1eeff}
 #phoneApp .vocal-comparison [role=group]{display:flex;gap:6px}
-#phoneApp .vocal-comparison button{flex:1;min-height:48px;border:1px solid #fff3;border-radius:12px;background:#24263ce0;color:inherit;font-size:13px}
+#phoneApp .vocal-comparison button{flex:1;min-height:48px;border:1px solid #fff3;border-radius:12px;background:#11152240;color:inherit;font-size:13px}
 #phoneApp .vocal-comparison button[aria-pressed=true]{background:#675ca6;border-color:#c0b5ff}
 #phoneApp .vocal-comparison button:disabled{opacity:.5}
 #phoneApp .vocal-comparison output:empty{display:none}
@@ -527,8 +534,8 @@
 #phoneApp .library-tabs [data-category="songs"][data-user-text]{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 #phoneApp .vocal-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#phoneApp .vocal-presets button{display:grid;place-items:center;min-height:48px;padding:5px 8px;border:1px solid #fff3;border-radius:9px;background:#fff1;color:#f1eeff}
-#phoneApp .vocal-presets button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
+#phoneApp .vocal-presets button{display:grid;place-items:center;min-height:48px;padding:5px 8px;border:1px solid #fff3;border-radius:12px;background:#ffffff14;color:#f1eeff}
+#phoneApp .vocal-presets button[aria-pressed=true]{border-color:#cec6ff8c;background:#a89aff4d}
 #phoneApp #musicTools[data-title="导入音乐"] .tool-action:first-child {
   background:#20332c;
   border:1px solid #3d584b;
