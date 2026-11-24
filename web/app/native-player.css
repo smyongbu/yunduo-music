@@ -498,13 +498,13 @@
 #phoneApp .monitor-switch input[role=switch]:checked::before{transform:translateX(18px)}
 #phoneApp .monitor-switch input[role=switch]:focus-visible{outline:2px solid #ddd5ff;outline-offset:3px}
 #musicTools[data-title="演唱设置"] #toolBody{display:grid;gap:0}
-#musicTools[data-title="演唱设置"] #toolBody>label{
+#musicTools[data-title="演唱设置"] #toolBody>:is(label,.lyric-style-control){
   display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;
   justify-content:stretch;gap:12px;width:100%;margin:0;padding:7px 0;
   font-size:14px;color:inherit;line-height:1.4
 }
-#musicTools[data-title="演唱设置"] #toolBody>label+label{border-top:1px solid #8883}
-#musicTools[data-title="演唱设置"] :is(.delay-value,#lyricStyle){
+#musicTools[data-title="演唱设置"] #toolBody>.lyric-style-control+label{border-top:1px solid #8883}
+#musicTools[data-title="演唱设置"] .delay-value{
   box-sizing:border-box;width:100%;min-height:48px;border:1px solid #8885;border-radius:9px;
   background:#80808812;color:inherit;padding:0 10px;font:inherit
 }
@@ -537,3 +537,8 @@
 #phoneApp #musicTools[data-title="导入音乐"] .tool-action:first-child small {
   color:#cad8d0;
 }
+
+#musicTools[data-title="演唱设置"] #toolBody>.lyric-style-control{grid-template-columns:auto minmax(0,1fr)}
+#musicTools .lyric-style-control>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#musicTools .lyric-style-control button{min-height:48px;border:1px solid #8885;border-radius:9px;background:#80808812;color:inherit}
+#musicTools .lyric-style-control button[aria-pressed=true]{border-color:var(--player-accent,#00e887);background:#00e88722}

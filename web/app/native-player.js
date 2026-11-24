@@ -183,8 +183,8 @@
     const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
-  const lyricStyle=$('#lyricStyle');
-  const lyricControl=lyricStyle.closest('label');
+  const lyricControl=$('.lyric-style-control');
+  const lyricButtons=lyricControl.querySelectorAll('[data-lyric-style]');
   const stageSettings=document.createElement('button');
   stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
   setUiIcon(stageSettings,'settings');
@@ -217,7 +217,7 @@
 
     }
   };
-  lyricStyle.value=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
+  let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
   let wheelDistance=0,wheelIdle=0,touchY=null;
   function stepLyric(direction){
@@ -256,12 +256,17 @@
   singLyrics.addEventListener('touchcancel',()=>{touchY=null});
   function applyLyricStyle(){
     const root=$('.lyrics');
-    root.dataset.style=lyricStyle.value;
+    root.dataset.style=lyricStyle;
+    for(const button of lyricButtons)button.setAttribute('aria-pressed',String(button.dataset.lyricStyle===lyricStyle));
     delete root.dataset.current;
     if(player.song)renderKaraoke(player,Number(player.position)||0);
-    localStorage.setItem('karaoke-lyric-style',lyricStyle.value);
+    localStorage.setItem('karaoke-lyric-style',lyricStyle);
   }
-  lyricStyle.onchange=applyLyricStyle;applyLyricStyle();
+  for(const button of lyricButtons)button.onclick=()=>{
+    lyricStyle=button.dataset.lyricStyle;
+    applyLyricStyle();
+  };
+  applyLyricStyle();
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     if (native) {
