@@ -355,29 +355,11 @@
   initial-value: 0%;
 }
 #phoneApp #libraryList .library-song.is-current {
-  position:relative;
   margin-inline: 8px;
-  padding-inline: calc(var(--library-inset, 20px) - 8px);
-  border: 0;
-  border-radius: 18px;
-  background:
-    linear-gradient(to right, rgb(37 233 159 / 20%) var(--play-progress), transparent var(--play-progress)),
-    linear-gradient(155deg, rgb(207 244 235 / 18%), rgb(11 38 34 / 40%));
-  box-shadow: inset 0 0 0 1px rgb(218 255 244 / 23%), inset 0 1px 0 rgb(255 255 255 / 18%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  backdrop-filter: blur(14px) saturate(135%);
-  transition:--play-progress .3s linear;
+  padding-inline: calc(var(--library-inset, 20px) - 9px);
+  --glass-progress: linear-gradient(to right, rgb(37 233 159 / 13%) var(--play-progress), transparent var(--play-progress));
+  transition: --play-progress .3s linear;
 }
-#phoneApp #libraryList .library-song.is-current::before {
-  content:"";
-  position:absolute;
-  inset:14px auto 14px 0;
-  border-radius:0 3px 3px 0;
-  width:3px;
-  background:#00e887;
-  pointer-events:none;
-}
-
 
 #phoneApp #homePage .song-seek-card{min-height:56px;height:56px;padding:10px 18px;border-radius:14px;margin-block:8px}
 #phoneApp #homePage .now-song-info h2{font-size:17px;line-height:1.3;margin:0}
@@ -806,14 +788,18 @@
   height: 64px;
   padding: 6px 8px;
   gap: 2px;
+}
+#phoneApp #miniPlayer,
+#phoneApp #libraryList .library-song.is-current {
   border-radius: 24px;
   border: 1px solid rgb(230 244 255 / 22%);
-  background: linear-gradient(155deg, #414b52, #24282e 65%);
+  background: var(--glass-progress, none), linear-gradient(155deg, #414b52, #24282e 65%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), 0 4px 14px rgb(0 0 0 / 32%);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #phoneApp #miniPlayer {
-    background: linear-gradient(155deg, rgb(84 97 106 / 59%), rgb(28 32 38 / 72%) 65%, rgb(53 66 71 / 62%));
+  #phoneApp #miniPlayer,
+  #phoneApp #libraryList .library-song.is-current {
+    background: var(--glass-progress, none), linear-gradient(155deg, rgb(84 97 106 / 59%), rgb(28 32 38 / 72%) 65%, rgb(53 66 71 / 62%));
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
   }
