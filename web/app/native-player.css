@@ -569,3 +569,20 @@
 #phoneApp #musicPage .music-transport{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;align-items:center;gap:0;margin:8px 0}
 #phoneApp #musicPage #musicFavorite{position:static;width:48px;height:48px}
 #phoneApp #musicPage .music-volume{margin:6px 8px 0}
+#phoneApp #musicPage{padding:5px 16px 4%;background-color:var(--player-surface,#232328)}
+#phoneApp #musicPage .music-header{margin:0;min-height:52px}
+#phoneApp #musicPage #musicBack svg{transform:rotate(-90deg)}
+#phoneApp #musicPage .music-info h1{font-size:18px;line-height:1.4;white-space:nowrap}
+#phoneApp #musicPage .music-cover,#phoneApp #musicPage #musicLyricPanel{margin:auto 0;width:min(100%,49cqh);align-self:center}
+#phoneApp #musicPage .music-views{margin:0;gap:0;align-self:center}
+#phoneApp #musicPage .music-views button{position:relative;width:48px;height:48px;overflow:hidden;color:transparent!important;text-decoration:none;background:transparent}
+#phoneApp #musicPage .music-views button::after{content:"";position:absolute;top:50%;right:2px;width:9px;height:2px;border-radius:2px;background:#99939c}
+#phoneApp #musicPage .music-views button+button::after{right:auto;left:2px}
+#phoneApp #musicPage .music-views button[aria-pressed=true]::after{background:var(--player-accent,#00e887)}
+#phoneApp #musicPage .music-progress{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:0 2px;font-variant-numeric:tabular-nums}
+#phoneApp #musicPage .music-times{display:contents}
+#phoneApp #musicElapsed{order:-1}
+#phoneApp #musicPage #musicSeek{width:100%;min-width:0;height:48px;margin:0}
+#phoneApp #musicPage .music-transport{margin:8px -12px 18px}
+#phoneApp #musicPage #musicPlay{width:54px;height:54px}
+#phoneApp #musicPage .source-next{width:92%;align-self:center;text-align:center;background:#8a828f1a;border-radius:4px;min-height:48px;padding:10px}
