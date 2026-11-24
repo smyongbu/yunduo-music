@@ -19,7 +19,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
-    <label><input type="checkbox" aria-label="实时耳返">实时耳返</label>`;
+    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>`;
   bar.append(tune,retry,settings);
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;

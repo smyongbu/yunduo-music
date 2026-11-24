@@ -90,13 +90,12 @@ export function setupComparison(settings, audio, notify, effects) {
     buffers = null;
     recording = null;
     setPlaybackAvailability(false);
-    status.textContent = '结束跟唱后可对比原声和美化';
+    status.textContent = '';
   }
   function setPlaybackAvailability(enabled) {
     raw.disabled = enhanced.disabled = !enabled;
   }
   setPlaybackAvailability(false);
-  status.textContent = '结束跟唱后可对比原声和美化';
   function start(stream) {
     clear();
     if (!window.MediaRecorder) { notify('当前浏览器不支持录后试听'); return; }
@@ -153,7 +152,7 @@ export function setupComparison(settings, audio, notify, effects) {
       if(session.version!==version || request!==revision)return;
       buffers = rendered;
       setPlaybackAvailability(true);
-      status.textContent = '两版使用同一段伴奏';
+      status.textContent = '';
       if(mode===1)await play(1);
     } catch {
       if(session.version===version && request===revision)status.textContent='试听生成失败';
