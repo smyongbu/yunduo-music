@@ -159,11 +159,11 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       for(let i=end;i>=start;i--)ctx.lineTo(x(i),h*.85+height(i));
       ctx.closePath();ctx.fill();
     }
-    ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#d6d8ff22';ctx.setLineDash([3,5]);
+    ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff16';ctx.setLineDash([2,6]);
     ctx.beginPath();
     for(let i=Math.ceil(start/10)*10;i<=end;i+=10){ctx.moveTo(x(i),0);ctx.lineTo(x(i),h*.72);}
     ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/2,h*.72);ctx.stroke();
-    ctx.setLineDash([]);ctx.strokeStyle='#e3ddff2b';ctx.beginPath();
+    ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
     for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
     ctx.stroke();stroke(ref,'#aaa9c4');stroke(voice,'#9391ff');
     const hz=stream && !audio.paused && voice[last]?.[0];
