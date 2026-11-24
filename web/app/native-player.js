@@ -426,8 +426,6 @@
           row.append(' ✓');row.setAttribute('aria-current','true');
         }
       }
-      action(body,'播放历史',()=>show('history'));
-      action(body,'最近新增',()=>show('recent'));
     };
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
