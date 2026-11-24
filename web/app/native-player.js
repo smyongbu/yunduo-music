@@ -405,7 +405,30 @@
     appRoot.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{libraryCategory=b.dataset.category;libraryScope='all';filter=null;collectionDetail=null;appRoot.querySelectorAll('[data-category]').forEach(t=>t.setAttribute('aria-selected',String(t===b)));renderLibrary()});
     $('#collectionBack').onclick=()=>{filter=null;$('#songSearch').value='';renderLibrary()};$('#gridView').onclick=()=>{collectionView='grid';renderLibrary()};$('#listView').onclick=()=>{collectionView='list';renderLibrary()};
     $('#newPlaylist').onclick=()=>{const body=openTool('新建歌单');const name=input(body,'歌单名称');action(body,'创建',async()=>{if(!name.value.trim())return toast('请输入名称');if(await perform('playlistCreate',{name:name.value.trim()})!==null)sheet.close()})};
-    $('#libraryFilter').onclick=()=>{const b=openTool('筛选歌曲');[['all','全部歌曲'],['history','播放历史'],['recent','最近新增']].forEach(([scope,label])=>action(b,label,()=>{libraryScope=scope;filter=null;sheet.close();renderLibrary()}))};
+    const quickFilter=$('#libraryFilter');
+    quickFilter.title='筛选歌曲或选择歌单';
+    quickFilter.setAttribute('aria-label',quickFilter.title);
+    quickFilter.onclick=()=>{
+      const body=openTool('筛选歌曲或选择歌单');
+      function show(scope,list){
+        libraryCategory='songs';
+        libraryScope=scope;
+        filter=list?{type:'playlist',id:list.id,name:list.name}:null;
+        $('#songSearch').value='';
+        checkedSongs.clear();
+        sheet.close();
+        renderLibrary();
+      }
+      action(body,'全部歌曲',()=>show('all'));
+      for(const list of listRows){
+        const row=action(body,list.name,()=>show('all',list));
+        if(filter?.type==='playlist' && filter.id===list.id){
+          row.append(' ✓');row.setAttribute('aria-current','true');
+        }
+      }
+      action(body,'播放历史',()=>show('history'));
+      action(body,'最近新增',()=>show('recent'));
+    };
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
