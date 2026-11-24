@@ -14,8 +14,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   retry.className='stage-tool retry'; retry.textContent='重唱';
   const settings=document.createElement('section');
   settings.className='latency-popover'; settings.hidden=true;
-  settings.innerHTML=`<strong>人声美化</strong>
-    <div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
+  settings.innerHTML=`<div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
