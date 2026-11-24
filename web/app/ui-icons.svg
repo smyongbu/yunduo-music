@@ -89,4 +89,9 @@
   <symbol id="heart" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 21l-1.45-1.32C5.4 15 2 11.9 2 8.1 2 5 4.42 2.6 7.5 2.6c1.74 0 3.41.82 4.5 2.1a5.98 5.98 0 0 1 4.5-2.1C19.58 2.6 22 5 22 8.1c0 3.8-3.4 6.9-8.55 11.58zM7.5 4.6C5.5 4.6 4 6.1 4 8.1c0 2.85 2.95 5.62 8 10.21 5.05-4.59 8-7.36 8-10.21 0-2-1.5-3.5-3.5-3.5-2.15 0-3.23 1.41-4.5 3.04-1.27-1.63-2.35-3.04-4.5-3.04z" /></symbol>
   <symbol id="notification" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-7v-4a6 6 0 0 0-5-5.92V3a1 1 0 1 0-2 0v2.08A6 6 0 0 0 6 11v4l-2 2v1h16v-1zm-2.4 1H8.4l-.4.4V11a4 4 0 0 1 8 0v5.4z" /></symbol>
   <symbol id="server" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 3h18v8H3zm2 2v4h14V5zm2 1h2v2H7zm-4 7h18v8H3zm2 2v4h14v-4zm2 1h2v2H7z"/></symbol>
+  <symbol id="playlist-picker" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 6h11M3 11h9M3 16h5M17 17V7l4 2"/><ellipse cx="14.5" cy="17.5" rx="2.5" ry="2"/>
+    </g>
+  </symbol>
 </svg>
