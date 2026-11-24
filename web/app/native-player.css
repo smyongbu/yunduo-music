@@ -727,5 +727,6 @@
 #phoneApp .queue-song span{color:#a0a0a5;font-size:.91em}
 #phoneApp .queue-track[aria-current=true] .queue-song,#phoneApp .queue-track[aria-current=true] .queue-song span{color:var(--player-accent)}
 #phoneApp .queue-track[aria-current=true]::after{content:"";width:12px;height:14px;order:1;background:linear-gradient(currentColor,currentColor) left bottom/2px 6px no-repeat,linear-gradient(currentColor,currentColor) center bottom/2px 13px no-repeat,linear-gradient(currentColor,currentColor) right bottom/2px 9px no-repeat;color:var(--player-accent)}
-#phoneApp .queue-track button:not(.queue-song){order:2}
-#phoneApp .queue-track .queue-heart[aria-pressed=true]{color:#fa636e}
+#phoneApp .queue-track button:not(.queue-song){order:2;color:#818189}
+#phoneApp .queue-track button:not(.queue-song)>.ui-icon{width:16px;height:16px}
+#phoneApp .queue-track .queue-heart[aria-pressed=true]{color:#cf717a}
