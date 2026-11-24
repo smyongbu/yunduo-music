@@ -96,7 +96,7 @@
   const coverButton=button('封面',()=>showMusicView(false));
   coverButton.setAttribute('aria-pressed','true');
   musicViews.append(coverButton,lyricsButton);
-  lyricPanel.after(musicViews);
+  $('.music-header').append(musicViews);
 
   function readSaved(){try{return JSON.parse(localStorage.getItem('karaoke-player-v1')||'{}')}catch{return {}}}
   function save(){try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:activeId,position:fileAudio.currentTime,queue:queue.map(t=>t.id),playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}catch{toast('浏览器未允许保存设置')}}
