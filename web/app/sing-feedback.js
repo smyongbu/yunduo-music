@@ -172,11 +172,17 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
         connected=!!hz;
       }
       ctx.stroke();
-      const height=i=>Math.min(h*.10,(frames[i]?.[1]||0)*h*.72);
+      // 压缩响度峰值，让连续的强音也保留起伏和上下留白。
+      const height = i => {
+        const level = Math.max(0, frames[i]?.[1] || 0);
+        return h * .065 * level / (level + .22);
+      };
+      ctx.save();
+      ctx.globalAlpha = track ? .38 : .66;
       ctx.fillStyle=color; ctx.beginPath();ctx.moveTo(x(start),h*.85);
       for(let i=start;i<=end;i++)ctx.lineTo(x(i),h*.85-height(i));
       for(let i=end;i>=start;i--)ctx.lineTo(x(i),h*.85+height(i));
-      ctx.closePath();ctx.fill();
+      ctx.closePath();ctx.fill();ctx.restore();
     }
     ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff16';ctx.setLineDash([2,6]);
     ctx.beginPath();
