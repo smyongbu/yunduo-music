@@ -11,7 +11,9 @@
   const guideAudio = new Audio();
   let guideLevel = 0;
   let guideUrl = '';
+  let practice;
   function setGuideSource(url) {
+    practice?.source(url || '');
     guideAudio.pause();
     guideLevel = 0;
     guideUrl = url || '';
@@ -224,7 +226,9 @@
   lyricStyle.onchange=applyLyricStyle;applyLyricStyle();
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
+    if (native) {
     record.textContent=recording?'停止录音':'录音';record.setAttribute('aria-pressed',String(recording));record.setAttribute('aria-label',recording?'停止并保存录音':'开始录音');
+    }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast('录音已保存，可在录音作品中试听和导出')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
@@ -980,7 +984,17 @@
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=addSongs;
-  $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
+  if (!native) {
+    const button=$('#recordButton');
+    button.textContent='跟唱评分';
+    button.setAttribute('aria-label','跟唱评分');
+    import(new URL('sing-feedback.js',document.currentScript.src)).then(({setup})=>{
+      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,
+        lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
+      practice.source(guideUrl);
+      button.onclick=practice.toggle;
+    }).catch(()=>{button.onclick=()=>toast('跟唱模块加载失败，请刷新重试');});
+  } else $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
   appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
     if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');
     const popover=$('#volumePopover');

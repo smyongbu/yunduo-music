@@ -435,3 +435,13 @@
 
 #phoneApp #homePage{scrollbar-width:none}
 #phoneApp #homePage::-webkit-scrollbar,#phoneApp #homePage>.lyrics::-webkit-scrollbar{display:none}
+#phoneApp #homePage>.sing-feedback{flex:none;margin:0 16px 4px;padding:8px 0;color:inherit}
+#phoneApp .sing-feedback[hidden]{display:none}
+#phoneApp .sing-feedback header,#phoneApp .sing-feedback footer{display:flex;align-items:center;justify-content:space-between;margin:0;padding:0;background:none;text-align:left}
+#phoneApp .sing-feedback header{font-size:13px}
+#phoneApp .sing-feedback output,#phoneApp .sing-feedback footer{font-size:11px}
+#phoneApp .sing-feedback canvas{display:block;width:100%;height:clamp(58px,9vh,90px)}
+#phoneApp .sing-feedback input{width:48px;height:28px;color:inherit;background:transparent;border:1px solid #818c9166;border-radius:6px;text-align:center}
+#phoneApp .sing-feedback footer span{color:#adb7b8}
+
+#phoneApp .sing-feedback footer b{color:#00d994;font-weight:500}
