@@ -54,6 +54,14 @@
   let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,background:0,bottom:2,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
   const playbackPrefs={...saved.playbackPrefs};
 
+  const songScrubber=document.createElement('div');
+  songScrubber.className='song-scrubber';
+  songScrubber.innerHTML='<div class="song-clock" aria-hidden="true"><b>00:00</b><span> / </span><small>00:00</small></div><div class="song-rail" aria-hidden="true"><i></i></div>';
+  const seekInput=$('#seek');
+  seekInput.before(songScrubber);
+  songScrubber.append(seekInput);
+  $('.song-progress-fill').remove();
+  const elapsedClock=songScrubber.querySelector('b'), totalClock=songScrubber.querySelector('small');
   const sheet = document.createElement('dialog');
   sheet.id = 'musicTools';
   sheet.innerHTML = '<div class="row"><h2 id="toolTitle"></h2><button id="toolClose" class="close" aria-label="关闭"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/app/ui-icons.svg#close"></use></svg></button></div><div id="toolBody"></div>';
@@ -145,6 +153,8 @@
     const meta=[song?.artist,song?.album].filter(Boolean).join(' · ');
     $('#miniMeta').textContent=meta;$('#musicArtist').textContent=song?.artist||'未知歌手';$('#musicAlbum').textContent=song?.album||'未知专辑';
     ['#seek','#musicSeek'].forEach(s=>{const el=$(s);el.max=duration||1;if(document.activeElement!==el)el.value=position;el.setAttribute('aria-valuetext',time(position)+' / '+time(duration));});
+    if(elapsedClock.textContent!==time(position))elapsedClock.textContent=time(position);
+    if(totalClock.textContent!==time(duration))totalClock.textContent=time(duration);
     $('#musicElapsed').textContent=time(position);$('.music-times span:last-child').textContent=time(duration);
     $('.song-seek-card').style.setProperty('--song-progress',(duration?position/duration*100:0)+'%');
     ['#musicPlay','#miniPlay','#singPlay'].forEach(s=>{setUiIcon($(s), playing ? 'pause' : 'play');$(s).setAttribute('aria-label',playing?'暂停':'播放')});
@@ -233,7 +243,7 @@
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast('录音已保存，可在录音作品中试听和导出')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
-    $('.now-song-info p').textContent=(kind==='original'?'原唱':'伴奏')+(recording?' · 录音中 '+time(session.seconds):'');
+    $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'伴奏'].filter(Boolean).join(' · ')+(recording?' · 录音中 '+time(session.seconds):'');
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
     const ktv=root.dataset.style==='ktv';
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){

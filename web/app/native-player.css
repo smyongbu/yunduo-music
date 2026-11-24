@@ -474,3 +474,24 @@
 #phoneApp .scoring-stage .tune{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7h7m4 0h7M3 17h11m4 0h3 M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 #phoneApp .scoring-stage .retry{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5v6h6 M4 10a8 8 0 1 1 2 8' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 #phoneApp .scoring-stage #recordButton{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+
+/* 歌曲身份与可拖动的时间轴并排，给下方音准轨道留出空间。 */
+#phoneApp #homePage .song-seek-card{
+  display:grid;grid-template-columns:42px minmax(0,1fr) clamp(88px,30%,138px);
+  align-items:center;gap:10px;height:58px;min-height:58px;margin:3px 0 8px;
+  padding:5px 12px 5px 7px;overflow:visible;border-radius:13px;
+  background:linear-gradient(110deg,#ffffff10,#ffffff07);box-shadow:inset 0 0 0 1px #ffffff0e;
+}
+#phoneApp #homePage .song-seek-card::after{content:none}
+#phoneApp #homePage .song-seek-card .sing-art{width:42px;height:42px;border-radius:8px}
+#phoneApp #homePage .now-song-info :is(h2,p){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#phoneApp #homePage .now-song-info h2{color:#fff;font-weight:600}
+#phoneApp #homePage .now-song-info p{color:#cecdd9;margin:3px 0 0}
+#phoneApp .song-scrubber{position:relative;display:grid;align-content:center;gap:7px;min-width:0;height:48px}
+#phoneApp .song-clock{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;color:#bdbccf;font-size:10px;line-height:1;font-variant-numeric:tabular-nums}
+#phoneApp .song-clock b{color:#faf8ff;font-size:12px;font-weight:550}
+#phoneApp .song-clock small{font-size:inherit}
+#phoneApp .song-rail{height:3px;border-radius:3px;background:#ffffff30}
+#phoneApp .song-rail i{display:block;position:relative;height:100%;width:var(--song-progress);background:#bcb6ff;border-radius:inherit}
+#phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#ebe9ff}
+#phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
