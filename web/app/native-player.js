@@ -56,10 +56,10 @@
 
   const songScrubber=document.createElement('div');
   songScrubber.className='song-scrubber';
-  songScrubber.innerHTML='<div class="song-clock" aria-hidden="true"><b>00:00</b><span> / </span><small>00:00</small></div><div class="song-rail" aria-hidden="true"><i></i></div>';
+  songScrubber.innerHTML='<b class="song-clock" aria-hidden="true">00:00</b><div class="song-rail"><i aria-hidden="true"></i></div><small class="song-clock" aria-hidden="true">00:00</small>';
   const seekInput=$('#seek');
   seekInput.before(songScrubber);
-  songScrubber.append(seekInput);
+  songScrubber.querySelector('.song-rail').append(seekInput);
   $('.song-progress-fill').remove();
   const elapsedClock=songScrubber.querySelector('b'), totalClock=songScrubber.querySelector('small');
   const sheet = document.createElement('dialog');
