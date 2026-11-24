@@ -1,3 +1,10 @@
+export const vocalPresets = {
+  natural: {name:'自然', detail:'轻修饰', low:0, high:0, threshold:-19, ratio:2, room:12},
+  warm: {name:'温暖', detail:'厚实柔和', low:3, high:-1.5, threshold:-22, ratio:2.4, room:18},
+  bright: {name:'明亮', detail:'吐字清晰', low:-2, high:3, threshold:-21, ratio:2.6, room:10},
+  ktv: {name:'KTV', detail:'空间感更强', low:1, high:1, threshold:-24, ratio:3, room:35}
+};
+
 const tail = 0.75;
 
 export async function renderComparison(vocal, backing, position, rate, delay, {tone='natural',reverb=.2} = {}) {
@@ -17,10 +24,11 @@ export async function renderComparison(vocal, backing, position, rate, delay, {t
     vocalGain.gain.value = .72;
     vocalGain.connect(ctx.destination);
     if (enhanced) {
+      const preset = vocalPresets[tone];
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -21;
+      compressor.threshold.value = preset.threshold;
       compressor.knee.value = 16;
-      compressor.ratio.value = 2.4;
+      compressor.ratio.value = preset.ratio;
       compressor.attack.value = .012;
       compressor.release.value = .16;
       const makeup = ctx.createGain();
@@ -36,9 +44,9 @@ export async function renderComparison(vocal, backing, position, rate, delay, {t
       wet.gain.value = reverb * .65;
       const warmth=ctx.createBiquadFilter(), clarity=ctx.createBiquadFilter();
       warmth.type='lowshelf'; warmth.frequency.value=300;
-      warmth.gain.value=tone==='warm'?4:tone==='bright'?-2:0;
+      warmth.gain.value=preset.low;
       clarity.type='highshelf'; clarity.frequency.value=3000;
-      clarity.gain.value=tone==='bright'?4:tone==='warm'?-2:0;
+      clarity.gain.value=preset.high;
       singer.connect(warmth).connect(clarity).connect(compressor).connect(makeup).connect(vocalGain);
       makeup.connect(room).connect(wet).connect(vocalGain);
     } else singer.connect(vocalGain);
@@ -152,7 +160,7 @@ export function setupComparison(settings, audio, notify, effects) {
     }
   }
   settings.addEventListener('change',event=>{
-    if(event.target.matches('select,input[type=range]'))refresh();
+    if(event.target.matches('input[type=range]'))refresh();
   });
   async function play(index) {
     if (!buffers) return;
@@ -184,5 +192,5 @@ export function setupComparison(settings, audio, notify, effects) {
   audio.addEventListener('playing',()=>{if(capture?.recorder.state==='paused')capture.recorder.resume();});
   audio.addEventListener('seeking',()=>{if(capture){finish(false);notify('跳转后本段试听已重置');}});
   audio.addEventListener('ratechange',()=>{if(capture){finish(false);notify('变速后本段试听已重置');}});
-  return {start,finish,clear};
+  return {start,finish,clear,refresh};
 }

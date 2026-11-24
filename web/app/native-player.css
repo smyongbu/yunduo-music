@@ -485,7 +485,6 @@
 
 #phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;width:min(260px,92%);gap:6px;padding:14px}
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
-#phoneApp .latency-popover select{background:#25253d;color:white;border-radius:6px;padding:6px}
 #phoneApp .latency-popover input[type=checkbox]{width:18px;min-height:18px;accent-color:#bcb6ff}
 #phoneApp .latency-popover label:last-child{justify-content:flex-start}
 #musicTools[data-title="演唱设置"] #toolBody{display:grid;gap:0}
@@ -515,3 +514,8 @@
 #phoneApp .vocal-comparison output{display:block;margin-top:5px;font-size:11px;color:#d8d4e7}
 
 #phoneApp .library-tabs [data-category="songs"][data-user-text]{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+#phoneApp .vocal-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#phoneApp .vocal-presets button{display:grid;align-content:center;gap:2px;min-height:48px;padding:5px 8px;text-align:left;border:1px solid #fff3;border-radius:9px;background:#fff1;color:#f1eeff}
+#phoneApp .vocal-presets button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
+#phoneApp .vocal-presets small{color:#e2ddf1;font-size:11px}

@@ -1,4 +1,4 @@
-import { setupComparison } from './sing-comparison.js';
+import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
 
 export function setup({audio, page, panel, button, lyrics, offset, notify}) {
@@ -15,14 +15,16 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const settings=document.createElement('section');
   settings.className='latency-popover'; settings.hidden=true;
   settings.innerHTML=`<strong>人声美化</strong>
-    <label>音色<select aria-label="人声音色"><option value="natural">自然</option><option value="warm">温暖</option><option value="bright">明亮</option></select></label>
+    <div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
+      `<button type="button" data-preset="${id}" aria-pressed="false"><strong>${preset.name}</strong><small>${preset.detail}</small></button>`
+    ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label><input type="checkbox" aria-label="耳机试听">耳机试听</label>`;
   bar.append(tune,retry,settings);
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
     tune.setAttribute('aria-expanded',String(!settings.hidden));
-    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('select').focus();}
+    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();}
   };
   page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
     settings.hidden=true;tune.setAttribute('aria-expanded','false');
@@ -30,22 +32,34 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   retry.onclick=()=>{audio.currentTime=0;results.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const status = view.querySelector('output');
-  const tone=settings.querySelector('select'), room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
-  tone.value=localStorage.getItem('sing-tone') || 'natural';
-  if(!tone.value)tone.value='natural';
-  room.value=localStorage.getItem('sing-reverb') ?? '20';
-  const comparison=setupComparison(settings,audio,notify,()=>({tone:tone.value,reverb:Number(room.value)/100}));
-  let monitor, warmth, clarity, wet, delayMs=0;
+  const presets=settings.querySelectorAll('[data-preset]');
+  const room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
+  const savedTone=localStorage.getItem('sing-tone');
+  let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
+  room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
+  const comparison=setupComparison(settings,audio,notify,()=>({tone,reverb:Number(room.value)/100}));
+  let monitor, warmth, clarity, compressor, wet, delayMs=0;
   function updateEffects(){
+    for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
     settings.querySelector('output').textContent=room.value+'%';
     if(!monitor)return;
     const now=context.currentTime;
-    warmth.gain.setTargetAtTime(tone.value==='warm'?4:tone.value==='bright'?-2:0,now,.025);
-    clarity.gain.setTargetAtTime(tone.value==='bright'?4:tone.value==='warm'?-2:0,now,.025);
+    const preset=vocalPresets[tone];
+    warmth.gain.setTargetAtTime(preset.low,now,.025);
+    clarity.gain.setTargetAtTime(preset.high,now,.025);
+    compressor.threshold.setTargetAtTime(preset.threshold,now,.025);
+    compressor.ratio.setTargetAtTime(preset.ratio,now,.025);
     wet.gain.setTargetAtTime(Number(room.value)/100*.65,now,.025);
     monitor.gain.setTargetAtTime(listen.checked ? .65 : 0,now,.025);
   }
-  tone.onchange=()=>{localStorage.setItem('sing-tone',tone.value);updateEffects();};
+  for(const preset of presets)preset.onclick=()=>{
+    tone=preset.dataset.preset;
+    room.value=vocalPresets[tone].room;
+    localStorage.setItem('sing-tone',tone);
+    localStorage.setItem('sing-reverb',room.value);
+    updateEffects();
+    comparison.refresh();
+  };
   room.oninput=()=>{localStorage.setItem('sing-reverb',room.value);updateEffects();};
   listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('开始跟唱后可用耳机试听');};
   updateEffects();
@@ -190,8 +204,10 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       }
       reverb.buffer=impulse;
       wet=context.createGain();monitor=context.createGain();monitor.gain.value=0;
-      source.connect(warmth).connect(clarity).connect(monitor);
-      clarity.connect(reverb).connect(wet).connect(monitor);
+      compressor=context.createDynamicsCompressor();
+      compressor.knee.value=16; compressor.attack.value=.012; compressor.release.value=.16;
+      source.connect(warmth).connect(clarity).connect(compressor).connect(monitor);
+      compressor.connect(reverb).connect(wet).connect(monitor);
       monitor.connect(context.destination);
       updateEffects();
       await context.resume();if(id!==take)return;
