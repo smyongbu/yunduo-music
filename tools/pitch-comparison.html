@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原唱音准线对比</title>
+<style>
+  :root {color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101418;color:#eaf0f0}
+  * {box-sizing:border-box}
+  main {max-width:980px;margin:auto;padding:clamp(16px,4vw,48px)}
+  h1 {font-size:clamp(24px,4vw,36px);font-weight:600;margin:0}
+  p,output {color:#b3c2c7}
+  header,.row-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header {flex-wrap:wrap}
+  button {background:#233431;color:#ceefe2;border:1px solid #48605a;border-radius:10px;padding:0 16px;min-height:48px;cursor:pointer}
+  audio {width:100%;margin:4px 0 18px}
+  article {padding:10px 14px;background:#192026;border-radius:12px;margin:8px 0}
+  h2 {font-size:16px;font-weight:600;margin:0}
+  .row-head {font-variant-numeric:tabular-nums}
+  canvas {display:block;width:100%;height:clamp(95px,14vh,142px)}
+  footer {font-size:14px;color:#b3c2c7}
+</style>
+<main>
+  <header><h1>原唱音准线对比</h1><button id="bookmark" disabled>回到 1:33</button></header>
+  <p id="summary" role="status">正在读取分析结果…</p>
+  <audio controls preload="metadata" aria-label="分离人声试听"></audio>
+  <section id="charts" aria-label="三种方法在同一时间的音高"></section>
+  <footer>三行使用相同的时间和音高刻度。竖线对应正在听的位置，空白表示该方法没有给出音高。</footer>
+</main>
+<script type="module">
+const player = document.querySelector('audio');
+const bookmark = document.querySelector('#bookmark');
+const summary = document.querySelector('#summary');
+const rows = [];
+let frame;
+const seconds = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
+
+function draw() {
+  cancelAnimationFrame(frame);
+  const duration = player.duration || Infinity;
+  const position = player.currentTime;
+  const left = Math.max(0, Math.min(position - 2.4, duration - 6));
+  for (const {canvas, label, samples, hop, color} of rows) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio;
+    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const x = time => 54 + (time - left) / 6 * (w - 60);
+    const y = hz => 7 + (Math.log2(1400 / hz) / Math.log2(1400 / 30)) * (h - 28);
+    ctx.font = '11px system-ui';
+    ctx.fillStyle = '#9aa9ad';
+    ctx.strokeStyle = '#344047';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const hz of [110, 220, 440, 880]) {
+      ctx.fillText(hz + ' Hz', 0, y(hz) + 3);
+      ctx.moveTo(54, y(hz)); ctx.lineTo(w - 6, y(hz));
+    }
+    ctx.stroke();
+    for (let t = Math.ceil(left); t < left + 6; t++) {
+      if (x(t) + 26 < w) ctx.fillText(seconds(t), x(t), h - 2);
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(54, 0, w - 60, h - 16); ctx.clip();
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+    let connected = false;
+    for (let i = Math.floor(left / hop); i <= Math.ceil((left + 6) / hop); i++) {
+      const pitch = samples[i];
+      if (pitch > 0) {
+        if (connected) ctx.lineTo(x(i * hop), y(pitch));
+        else {ctx.moveTo(x(i * hop) - .5, y(pitch)); ctx.lineTo(x(i * hop), y(pitch));}
+      }
+      connected = pitch > 0;
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#edf1f096'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(x(position), 0); ctx.lineTo(x(position), h - 17); ctx.stroke();
+    ctx.restore();
+    const current = samples[Math.round(position / hop)];
+    label.value = current > 0 ? Math.round(current) + ' Hz' : '—';
+  }
+  if (!player.paused && !player.ended) frame = requestAnimationFrame(draw);
+}
+try {
+  const response = await fetch('pitch-comparison.json');
+  if (!response.ok) throw Error();
+  const {title, audio, tracks} = await response.json();
+  summary.textContent = title + ' · 分离人声 · 6 秒对照窗口';
+  for (const track of tracks) {
+    const article = document.createElement('article');
+    article.innerHTML = '<div class="row-head"><h2></h2><output></output></div><canvas></canvas>';
+    article.querySelector('h2').textContent = track.name;
+    const canvas = article.querySelector('canvas');
+    canvas.setAttribute('aria-label', track.name + ' 音高曲线');
+    document.querySelector('#charts').append(article);
+    rows.push({...track, canvas, label: article.querySelector('output')});
+  }
+  player.addEventListener('loadedmetadata', () => {player.currentTime = 93; bookmark.disabled = false;});
+  bookmark.onclick = () => {player.currentTime = 93;};
+  for (const event of ['play','pause','seeking','seeked','ended']) player.addEventListener(event, draw);
+  new ResizeObserver(draw).observe(document.querySelector('#charts'));
+  player.src = audio;
+  draw();
+} catch {
+  summary.textContent = '本机未找到完整的音准对比数据。';
+}
+</script>
+</html>
