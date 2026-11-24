@@ -809,3 +809,10 @@
   }
 }
 #phoneApp #miniMeta { color: #c6ccd0; }
+
+#phoneApp:has(#libraryPage:not([hidden])) {
+  background:
+    radial-gradient(ellipse at 0% 0%, #235957 0%, transparent 58%),
+    radial-gradient(ellipse at 100% 100%, #30476c 0%, transparent 65%),
+    linear-gradient(155deg, #183d40, #14212e 65%);
+}
