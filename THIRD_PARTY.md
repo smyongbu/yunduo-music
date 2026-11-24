@@ -13,3 +13,5 @@
 未复用无明确许可证的Demucs-Studio源码。
 
 - UVR-MDX-NET-Voc_FT：来自sherpa-onnx官方source-separation-models发行资源（已补充运行时元数据），SHA-256 e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4。模型来自Ultimate Vocal Remover，署名UVR及开发者Anjok07、TRvlvr及其团队；上游明确要求第三方使用模型遵循MIT并保留署名，见 https://github.com/Anjok07/ultimatevocalremovergui/blob/master/README.md 。运行接口参见 https://k2-fsa.github.io/sherpa/onnx/source-separation/models.html 。
+
+- HTDemucs：Meta AI Research 与 Alexandre Défossez 等，MIT，https://github.com/facebookresearch/demucs 。安卓按需使用 StemSplit 发布的固定版本 ONNX 导出，https://huggingface.co/StemSplitio/htdemucs-onnx 。分离桥接使用 Microsoft ONNX Runtime 1.20.0 Android SDK 的 MIT 接口头文件。

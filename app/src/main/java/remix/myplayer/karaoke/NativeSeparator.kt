@@ -1,7 +1,7 @@
 package remix.myplayer.karaoke
-class NativeSeparator(vocals: String, accompaniment: String) : java.io.Closeable {
+internal class NativeSeparator(vocals: String, accompaniment: String) : StereoSeparator {
  private var handle=create(vocals,accompaniment)
- fun separate(stereo: FloatArray): Array<FloatArray> = process(handle,stereo)
+ override fun separate(stereo: FloatArray): Array<FloatArray> = process(handle,stereo)
  override fun close(){if(handle!=0L){destroy(handle);handle=0L}}
  private external fun create(vocals:String,accompaniment:String):Long
  private external fun process(handle:Long,stereo:FloatArray):Array<FloatArray>

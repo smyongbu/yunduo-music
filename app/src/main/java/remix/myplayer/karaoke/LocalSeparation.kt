@@ -9,6 +9,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import remix.myplayer.data.model.audio.Song
 import java.io.*
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
@@ -42,7 +44,7 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun verifyModels():Boolean {val files=manifest.getJSONArray("files");return (0 until files.length()).all{val spec=files.getJSONObject(it);val file=File(pack,spec.getString("path"));file.isFile&&file.length()==spec.getLong("bytes")&&sha(file)==spec.getString("sha256")}}
  private fun checkStop(){if(stop.get())throw InterruptedIOException("任务已暂停")}
  private fun update(status:String,message:String,progress:Double=0.0){task=JSONObject().put("status",status).put("modelId",selected).put("songId",queued?.optString("id","")?:"").put("title",queued?.optString("title","")?:"").put("message",message).put("progress",progress);onUpdate?.invoke(message)}
- @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",true)).put("task",JSONObject(task.toString())).put("revision",revision).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
+ @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("revision",revision).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
  @Synchronized fun selectModel(id:String):JSONObject {check(worker?.isActive!=true&&waiting.isEmpty()&&task.optString("status")!="queued"){"请先暂停当前生成任务"};require((0 until models.length()).any{models.getJSONObject(it).getString("id")==id}){"未知分离模型"};selected=id;preferences.edit().putString("selected",id).apply();modelReady=false;task=JSONObject().put("status","idle");revision=System.currentTimeMillis();return snapshot()}
  private fun descriptor(song:Song):JSONObject {
   require(song.isLocal()){ "请先将远程歌曲下载到手机，再生成伴奏" }
@@ -94,13 +96,76 @@ class LocalSeparation private constructor(private val context:Context) {
    catch(e:Throwable){android.util.Log.e("K歌生成错误",e.javaClass.simpleName);update("failed",e.message?:"生成失败，请重试")}
    finally {revision=System.currentTimeMillis();onDone?.invoke()}
  }}
+ private fun downloadModel(spec:JSONObject, destination:File) {
+  val expected = spec.getLong("bytes")
+  val part = File(destination.parentFile, destination.name + ".part")
+  if (part.length() >= expected && (part.length() != expected || sha(part) != spec.getString("sha256"))) {
+   check(part.delete()) { "无法清理损坏的模型下载" }
+  }
+  val offset = part.length()
+  if (offset < expected) {
+   val connection = URL(manifest.getString("url")).openConnection() as HttpURLConnection
+   connection.connectTimeout = 15000
+   connection.readTimeout = 15000
+   if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
+   try {
+    val status = connection.responseCode
+    val append = status == 206
+    check(status == 200 || append) { "模型下载失败（HTTP $status）" }
+    if (append) {
+     check(connection.getHeaderField("Content-Range") == "bytes $offset-${expected - 1}/$expected") { "模型下载范围异常" }
+    }
+    var bytes = if (append) offset else 0L
+    connection.inputStream.buffered().use { input ->
+     FileOutputStream(part, append).buffered().use { output ->
+      val buffer = ByteArray(131072)
+      val startedAt = android.os.SystemClock.elapsedRealtime()
+      val initialBytes = bytes
+      var lastUpdate = startedAt - 250
+      while (true) {
+       checkStop()
+       val size = input.read(buffer)
+       if (size < 0) break
+       bytes += size
+       check(bytes <= expected) { "模型下载大小异常" }
+       output.write(buffer, 0, size)
+       val now = android.os.SystemClock.elapsedRealtime()
+       if (now - lastUpdate >= 250) {
+        val bytesPerSecond = (bytes - initialBytes) * 1000 / max(1L, now - startedAt)
+        val secondsLeft = (expected - bytes) / max(1L, bytesPerSecond)
+        update("downloading", "Demucs · ${bytes / 1048576} / ${expected / 1048576} MiB · ${bytesPerSecond / 1024} KiB/s · 剩约 ${secondsLeft} 秒", bytes.toDouble() / expected)
+        lastUpdate = now
+       }
+      }
+     }
+    }
+   } finally {
+    connection.disconnect()
+   }
+  }
+  checkStop()
+  update("installing", "正在校验 Demucs 权重")
+  check(part.length() == expected && sha(part) == spec.getString("sha256")) { "Demucs 模型校验失败，请重试" }
+  check(part.renameTo(destination)) { "无法保存 Demucs 模型" }
+ }
+
+ private fun openSeparator(): StereoSeparator {
+  val modelFile = File(pack, manifest.getJSONArray("files").getJSONObject(0).getString("path")).path
+  return when (manifest.getString("kind")) {
+   "demucs" -> DemucsSeparator(modelFile)
+   "uvr" -> NativeSeparator(modelFile, "")
+   "spleeter" -> NativeSeparator(File(pack, "vocals.fp16.onnx").path, File(pack, "accompaniment.fp16.onnx").path)
+   else -> error("未知分离引擎")
+  }
+ }
  private fun ensureModel(){
   if(modelReady&&verifyModels())return
-  modelReady=false;update("installing","正在准备内置模型")
+  modelReady=false;update("installing","正在准备分离模型")
   val specs=manifest.getJSONArray("files")
   for(i in 0 until specs.length()){
    checkStop();val spec=specs.getJSONObject(i);val name=spec.getString("path");val destination=File(pack,name)
    if(destination.isFile&&destination.length()==spec.getLong("bytes")&&sha(destination)==spec.getString("sha256"))continue
+   if(!manifest.optBoolean("bundled",true)){downloadModel(spec,destination);continue}
    val part=File(pack,name+".part")
    context.assets.open("separation-models/$selected/${manifest.getString("version")}/$name").use{input->part.outputStream().buffered().use{out->val buffer=ByteArray(131072);var bytes=0L;while(true){checkStop();val n=input.read(buffer);if(n<0)break;bytes+=n;check(bytes<=spec.getLong("bytes")){"内置模型大小不匹配"};out.write(buffer,0,n)}}}
    check(part.length()==spec.getLong("bytes")&&sha(part)==spec.getString("sha256")){"内置模型校验失败，请重新安装完整安装包"};check(part.renameTo(destination)){"无法准备内置模型"}
@@ -115,8 +180,9 @@ class LocalSeparation private constructor(private val context:Context) {
   var tails=if(start>0&&tailFile.isFile)runCatching{AudioFiles.readTail(tailFile)}.getOrDefault(arrayOf(FloatArray(0),FloatArray(0)))else arrayOf(FloatArray(0),FloatArray(0));if(start>0&&tails[0].isEmpty()){start=0;written=0}
   val outputs=arrayOf(File(dir,"vocals.wav.part"),File(dir,"accompaniment.wav.part"));if(outputs.any{!it.isFile||it.length()<44+written*4}){start=0;written=0;tails=arrayOf(FloatArray(0),FloatArray(0))};val files=outputs.map{RandomAccessFile(it,"rw")}
   try {files.forEach{if(it.length()<44+written*4){start=0;written=0;tails=arrayOf(FloatArray(0),FloatArray(0))};it.setLength(44+written*4);it.seek(44+written*4)}
-   NativeSeparator(if(manifest.getString("kind")=="uvr")File(pack,manifest.getJSONArray("files").getJSONObject(0).getString("path")).path else File(pack,"vocals.fp16.onnx").path,if(manifest.getString("kind")=="uvr")"" else File(pack,"accompaniment.fp16.onnx").path).use{engine->RandomAccessFile(pcm,"r").use{input->
-    val block=441000;val overlap=22050
+   openSeparator().use{engine->RandomAccessFile(pcm,"r").use{input->
+    val block = if (engine is DemucsSeparator) DemucsSeparator.BLOCK_FRAMES else 441000
+    val overlap = if (engine is DemucsSeparator) block / 4 else 22050
     while(start<frames){checkStop();val count=min(block.toLong(),frames-start).toInt();val audio=AudioFiles.readFloat(input,start,count);val stems=engine.separate(audio);val last=start+count>=frames
      for(stem in 0..1){val current=stems[stem];val tail=tails[stem];val blend=min(tail.size/2,count);for(i in 0 until blend){val w=(i+1).toFloat()/(blend+1);for(c in 0..1)current[2*i+c]=tail[2*i+c]*(1-w)+current[2*i+c]*w};val end=if(last)count else count-overlap;AudioFiles.writePcm(files[stem],current,0,end*2);tails[stem]=if(last)FloatArray(0)else current.copyOfRange(end*2,count*2)}
      val emit=if(last)count else count-overlap;written+=emit;start+=emit;files.forEach{it.fd.sync()};AudioFiles.writeFloat(tailFile,tails);atomic(checkpoint,JSONObject().put("nextStart",start).put("written",written));update("generating","正在手机本地分离",.15+.8*start/frames)

@@ -5,6 +5,10 @@ LOCAL_MODULE := sherpa-onnx-c-api
 LOCAL_SRC_FILES := ../jniLibs/$(TARGET_ARCH_ABI)/libsherpa-onnx-c-api.so
 include $(PREBUILT_SHARED_LIBRARY)
 include $(CLEAR_VARS)
+LOCAL_MODULE := onnxruntime
+LOCAL_SRC_FILES := ../jniLibs/$(TARGET_ARCH_ABI)/libonnxruntime.so
+include $(PREBUILT_SHARED_LIBRARY)
+include $(CLEAR_VARS)
 LOCAL_MODULE := blur
 LOCAL_SRC_FILES := blur.cpp
 LOCAL_LDLIBS := -llog -ljnigraphics
@@ -12,9 +16,9 @@ LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384
 include $(BUILD_SHARED_LIBRARY)
 include $(CLEAR_VARS)
 LOCAL_MODULE := karaoke_separation
-LOCAL_SRC_FILES := separation/bridge.cpp
+LOCAL_SRC_FILES := separation/bridge.cpp separation/demucs.cpp
 LOCAL_CPPFLAGS := -std=c++17 -fexceptions -frtti
-LOCAL_SHARED_LIBRARIES := sherpa-onnx-c-api
+LOCAL_SHARED_LIBRARIES := sherpa-onnx-c-api onnxruntime
 LOCAL_LDLIBS := -llog
 LOCAL_LDFLAGS := -Wl,-z,max-page-size=16384
 include $(BUILD_SHARED_LIBRARY)

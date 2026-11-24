@@ -327,6 +327,7 @@ val prepareBundledSeparationModels by tasks.registering {
         val catalog = groovy.json.JsonSlurper().parse(catalogFile) as Map<*, *>
         val models = catalog["models"] as List<Map<String, Any>>
         for (model in models) {
+            if (model["bundled"] == false) continue
             for (file in model["files"] as List<Map<String, Any>>) {
                 val source = File(modelRootValue, "${model["relativeDirectory"]}/${file["path"]}")
                 check(source.isFile && source.length() == (file["bytes"] as Number).toLong()) { "内置模型规范文件缺失或大小不匹配：${model["id"]}" }
@@ -366,7 +367,6 @@ val buildNativeAudio by tasks.registering(Exec::class) {
 val collectNativeAudio by tasks.registering(Sync::class) {
     dependsOn(buildNativeAudio)
     from(layout.buildDirectory.dir("generated/native-libs"))
-    from("src/main/jniLibs") { include("**/libonnxruntime.so") }
     into(layout.buildDirectory.dir("generated/packaged-native-libs"))
 }
 tasks.named("preBuild").configure { dependsOn(collectNativeAudio) }

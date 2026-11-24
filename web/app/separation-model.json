@@ -47,6 +47,28 @@
           "sha256": "e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4"
         }
       ]
+    },
+    {
+      "id": "demucs-htdemucs-onnx",
+      "name": "Demucs HTDemucs",
+      "description": "HTDemucs · 首次生成下载约 166 MB",
+      "kind": "demucs",
+      "purpose": "在手机上分离人声与伴奏",
+      "version": "d05c269d0178d2a7",
+      "license": "MIT",
+      "engine": "ONNX Runtime",
+      "bundled": false,
+      "relativeDirectory": "demucs-htdemucs-onnx/d54ed9eb60e258ea82131c6ee14578628816456a",
+      "url": "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx",
+      "bytes": 165612636,
+      "sha256": "d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a",
+      "files": [
+        {
+          "path": "htdemucs_fp16weights.onnx",
+          "bytes": 165612636,
+          "sha256": "d05c269d0178d2a72ad484b10b11dd370193fc923201c3b27a99f848745db70a"
+        }
+      ]
     }
   ]
 }

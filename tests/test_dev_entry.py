@@ -63,8 +63,8 @@ class DevEntryTests(unittest.TestCase):
         status, body = self.request('/app/separation-model.json')
         self.assertEqual(status, 200)
         catalog = json.loads(body)
-        self.assertEqual({m['kind'] for m in catalog['models']}, {'spleeter', 'uvr'})
-        self.assertEqual(len(catalog['models']), 2)
+        self.assertEqual({m['kind'] for m in catalog['models']}, {'spleeter', 'uvr', 'demucs'})
+        self.assertEqual(len(catalog['models']), 3)
         self.assertEqual(self.request('/app/private.json')[0], 404)
 
     def test_completed_sample_requires_all_verified_files(self):

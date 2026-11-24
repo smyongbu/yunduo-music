@@ -613,7 +613,7 @@
   function renderModelChoices(choices,error){
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
-    const busy=['queued','installing','decoding','generating','verifying'].includes(separationState?.task?.status);
+    const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(separationState?.task?.status);
     const signature=models.map(model=>model.id).join(',');
     if(choices.dataset.models!==signature){choices.dataset.models=signature;choices.querySelectorAll('label').forEach(label=>label.remove());
     models.forEach(model=>{const label=document.createElement('label');const radio=document.createElement('input');radio.type='radio';radio.name='separation-model';radio.value=model.id;radio.checked=model.id===selectedModel;radio.disabled=busy;
@@ -689,7 +689,7 @@
       begin.textContent=state.status==='ready'?'模拟生成完成':previewActive?'加入生成队列':'开始生成';
       pause.hidden=true;return;
     }
-    const task=separationState?.task||{};const busy=['queued','installing','decoding','generating','verifying'].includes(task.status);
+    const task=separationState?.task||{};const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(task.status);
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
     modelText.textContent='当前模型：'+(models.find(model=>model.id===selectedModel)?.name||'正在读取…');

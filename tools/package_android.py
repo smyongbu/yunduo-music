@@ -58,6 +58,8 @@ def main():
             assert apk.testzip() is None, 'APK损坏'
             catalog = json.loads(apk.read('assets/app/separation-model.json'))
             for model in catalog['models']:
+                if not model.get('bundled', True):
+                    continue
                 for item in model['files']:
                     name = f'assets/separation-models/{model["id"]}/{model["version"]}/{item["path"]}'
                     data = apk.read(name)
