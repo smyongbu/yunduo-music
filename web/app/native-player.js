@@ -268,7 +268,7 @@
   const lyricButtons=lyricControl.querySelectorAll('[data-lyric-style]');
   const stageSettings=document.createElement('button');
   stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
-  setUiIcon(stageSettings,'settings');
+  setUiIcon(stageSettings,'sing-settings');
   lyricControl.replaceWith(stageSettings);
   stageSettings.onclick=()=>{
     const body=openTool('演唱设置');
