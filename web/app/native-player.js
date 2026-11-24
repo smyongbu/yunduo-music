@@ -363,7 +363,12 @@
   renderLibrary = function(){
     appRoot.querySelectorAll('[data-category]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.category===libraryCategory)));
     const collection=['album','artist','genre','folder','playlist'].includes(category())&&!filter;
-    $('#collectionToolbar').hidden=!collection&&!filter;$('#collectionBack').hidden=!filter;$('.view-switch').hidden=!collection;
+    const quickPlaylist=category()==='songs' && filter?.type==='playlist';
+    const songsTab=$('[data-category="songs"]');
+    songsTab.toggleAttribute('data-user-text',quickPlaylist);
+    const tabName=quickPlaylist?(listRows.find(list=>list.id===filter.id)?.name||filter.name):'歌曲';
+    if(songsTab.textContent!==tabName)songsTab.textContent=tabName;
+    $('#collectionToolbar').hidden=quickPlaylist||(!collection&&!filter);$('#collectionBack').hidden=!filter;$('.view-switch').hidden=!collection;
     $('#collectionList').hidden=!collection;$('#libraryList').hidden=collection;$('.library-heading').hidden=collection;
     $('#newPlaylist').hidden=category()!=='playlist'||!!filter;$('#batchToolbar').hidden=!editMode||collection;
     $('#libraryList').replaceChildren();$('#collectionList').replaceChildren();$('#libraryEmpty').hidden=true;
