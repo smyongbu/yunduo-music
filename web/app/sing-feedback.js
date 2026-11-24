@@ -63,6 +63,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('戴上耳机，开始跟唱后可听到处理后的人声');};
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
+  let contour = [];
   let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;
   const cache = new Map();
   const results = new Map();
@@ -100,7 +101,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     controller?.abort();
     controller = new AbortController();
     url = next;
-    ref = []; voice = []; line = -1;
+    ref = []; contour = []; voice = []; line = -1;
     view.hidden = !url;
     page.classList.toggle('scoring-stage',Boolean(url));
     settings.hidden=true;
@@ -109,7 +110,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     status.textContent = '正在提取原唱旋律';
     draw();
     try {
-      if (cache.has(url)) ref = cache.get(url);
+      if (cache.has(url)) ({frames: ref, contour} = cache.get(url));
       else {
         const response = await fetch(url, {signal:controller.signal});
         if (!response.ok) throw Error();
@@ -123,7 +124,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
           worker.terminate(); worker = null;
           cache.set(url, data);
           if (cache.size > 3) cache.delete(cache.keys().next().value);
-          ref = data; ready();
+          ({frames: ref, contour} = data); ready();
         };
         worker.onerror = () => { if(id===generation) status.textContent='原唱旋律分析失败'; };
         worker.postMessage({samples, rate:buffer.sampleRate}, [samples.buffer]);
@@ -148,11 +149,11 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const end = Math.ceil((left + 6) / step);
     const x = i => w * (i * step - left) / 6;
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
-    function stroke(frames,color) {
+    function stroke(frames,color,pitches) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
       let connected=false;
       for(let i=start;i<=end;i++){
-        const hz=frames[i]?.[0];
+        const hz=pitches ? pitches[i] : frames[i]?.[0];
         if(hz){if(connected)ctx.lineTo(x(i),y(hz));else ctx.moveTo(x(i),y(hz));}
         connected=!!hz;
       }
@@ -169,7 +170,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(playheadX,0);ctx.lineTo(playheadX,h*.72);ctx.stroke();
     ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
     for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
-    ctx.stroke();stroke(ref,'#aaa9c4');stroke(voice,'#9391ff');
+    ctx.stroke();stroke(ref,'#aaa9c4',contour);stroke(voice,'#9391ff');
     const hz=stream && !audio.paused && voice[last]?.[0];
     ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
     ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();

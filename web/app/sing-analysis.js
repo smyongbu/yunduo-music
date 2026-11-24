@@ -11,6 +11,33 @@ export function measure(samples, detector, rate) {
 }
 export { PitchDetector };
 
+// 仅整理原唱参考线。两侧音高接近且中间仍有声音时，修补短暂漏检或孤立的倍频／分频尖峰。
+export function refinePitchContour(frames, candidates) {
+  const contour = candidates.slice();
+  const distance = (a, b) => Math.abs(12 * Math.log2(a / b));
+  const maxMissing = Math.round(0.15 / step);
+  for (let left = 0; left < contour.length - 2; left++) {
+    const anchor = contour[left];
+    if (!anchor) continue;
+    for (let right = left + 1; right < contour.length && right <= left + maxMissing + 1; right++) {
+      const hz = contour[right];
+      if (hz && distance(anchor, hz) <= 2) {
+        for (let i = left + 1; i < right; i++)
+          contour[i] = anchor * Math.pow(hz / anchor, (i - left) / (right - left));
+        left = right - 1;
+        break;
+      }
+      if (frames[right][1] < 0.005) break;
+      if (hz) {
+        const ratio = Math.max(hz / anchor, anchor / hz);
+        const harmonic = Math.round(ratio);
+        if (harmonic < 2 || harmonic > 5 || distance(ratio, harmonic) > 1.5) break;
+      }
+    }
+  }
+  return contour;
+}
+
 // Compare voiced frames after estimating entry delay. Keep timing error in its own score.
 export function scoreLine(reference, voice, start, end) {
   const indices = [];
