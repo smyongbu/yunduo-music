@@ -12,6 +12,7 @@
   let guideLevel = 0;
   let guideUrl = '';
   let practice;
+  let pitchModel = localStorage.getItem('karaoke-pitch-model') === 'crepe' ? 'crepe' : 'rmvpe';
   function setGuideSource(url) {
     practice?.source(url || '');
     guideAudio.pause();
@@ -84,8 +85,9 @@
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   const heart=button('',()=>perform('favorite',{id:activeId})); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
 
-  // 普通播放页沿用 APlayer 的顶部曲目信息、中央封面和底部控制布局。
-  $('.music-header > span').replaceWith($('.music-info'));
+  // 封面和歌词共用进度条上方的曲目信息。
+  $('.music-header > span').remove();
+  $('.music-progress').before($('.music-info'));
   $('.music-transport').append(heart);
   $('#musicBack').setAttribute('aria-label','返回曲库');
   $('#musicBack').replaceChildren(uiIcon('back'));
@@ -222,6 +224,24 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
+      const group=document.createElement('div');
+      group.className='lyric-style-control';
+      group.setAttribute('role','group');
+      group.setAttribute('aria-label','原唱音准线');
+      const choices=document.createElement('div');
+      group.append('原唱音准线',choices);
+      for(const [id,name] of [['rmvpe','RMVPE'],['crepe','CREPE Full']]){
+        const choice=button(name,()=>{
+          if(id===pitchModel)return;
+          if(practice && !practice.selectModel(id)){toast('请先结束本次跟唱再切换音准模型');return;}
+          pitchModel=id;
+          localStorage.setItem('karaoke-pitch-model',id);
+          for(const item of choices.children)item.setAttribute('aria-pressed',String(item===choice));
+        });
+        choice.setAttribute('aria-pressed',String(id===pitchModel));
+        choices.append(choice);
+      }
+      body.append(group);
       const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
       const valueBox=document.createElement('span');
       valueBox.className='delay-value';
@@ -1143,7 +1163,7 @@
     button.textContent='跟唱评分';
     button.setAttribute('aria-label','跟唱评分');
     import(new URL('sing-feedback.js',document.currentScript.src)).then(({setup})=>{
-      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,
+      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,model:pitchModel,
         lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
       practice.source(guideUrl);
       button.onclick=practice.toggle;
