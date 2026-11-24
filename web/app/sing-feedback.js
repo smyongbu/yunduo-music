@@ -141,8 +141,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       canvas.width = Math.round(w*scale); canvas.height = Math.round(h*scale);
     }
     ctx.setTransform(scale,0,0,scale,0,0); ctx.clearRect(0,0,w,h);
-    const pos = audio.currentTime, start = Math.max(0,Math.floor((pos-3)/step)), end = Math.ceil((pos+3)/step);
-    const x = i => w*(0.5+(i*step-pos)/6);
+    const pos = audio.currentTime;
+    const playheadX = w * .4;
+    const left = pos - 2.4;
+    const start = Math.max(0, Math.floor(left / step));
+    const end = Math.ceil((left + 6) / step);
+    const x = i => w * (i * step - left) / 6;
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
     function stroke(frames,color) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
@@ -162,13 +166,13 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff16';ctx.setLineDash([2,6]);
     ctx.beginPath();
     for(let i=Math.ceil(start/10)*10;i<=end;i+=10){ctx.moveTo(x(i),0);ctx.lineTo(x(i),h*.72);}
-    ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/2,h*.72);ctx.stroke();
+    ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(playheadX,0);ctx.lineTo(playheadX,h*.72);ctx.stroke();
     ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
     for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
     ctx.stroke();stroke(ref,'#aaa9c4');stroke(voice,'#9391ff');
     const hz=stream && !audio.paused && voice[last]?.[0];
     ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
-    ctx.beginPath();ctx.arc(w/2,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
+    ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
     ctx.strokeStyle='#f9f8ff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
   }
   function finishLine(index,end) {
@@ -229,7 +233,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
             last=i;
           }
         }
-        draw();frame=requestAnimationFrame(tick);
+        frame=requestAnimationFrame(tick);
       }
       mic.getAudioTracks()[0].onended=()=>{if(id===take){stop();status.textContent='麦克风已断开';}};
       tick();
@@ -237,8 +241,18 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;first=Math.ceil(audio.currentTime/step);last=-1;}});
   audio.addEventListener('ended',()=>{if(stream){finishLine(line,last+1);stop(true);}});
-  audio.addEventListener('timeupdate',()=>{if(!stream)draw();});
-  new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}else draw();}).observe(page,{attributes:true,attributeFilter:['hidden']});
+  let renderFrame = 0;
+  function renderTimeline() {
+    cancelAnimationFrame(renderFrame);
+    draw();
+    if(!audio.paused && !audio.ended && !page.hidden && !view.hidden)
+      renderFrame=requestAnimationFrame(renderTimeline);
+  }
+  for(const event of ['playing','pause','seeked','ended'])
+    audio.addEventListener(event,renderTimeline);
+  new ResizeObserver(renderTimeline).observe(canvas);
+  window.addEventListener('pagehide',()=>cancelAnimationFrame(renderFrame));
+  new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
   return {source,toggle};
