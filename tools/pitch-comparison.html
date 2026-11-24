@@ -23,8 +23,8 @@
   <header><h1>原唱音准线对比</h1><button id="bookmark" disabled>回到 1:33</button></header>
   <p id="summary" role="status">正在读取分析结果…</p>
   <audio controls preload="metadata" aria-label="分离人声试听"></audio>
-  <section id="charts" aria-label="三种方法在同一时间的音高"></section>
-  <footer>三行使用相同的时间和音高刻度。竖线对应正在听的位置，空白表示该方法没有给出音高。</footer>
+  <section id="charts" aria-label="两种模型在同一时间的音高"></section>
+  <footer>两行使用相同的时间和音高刻度。竖线对应正在听的位置，空白表示该模型没有给出音高。</footer>
 </main>
 <script type="module">
 const player = document.querySelector('audio');
@@ -89,7 +89,7 @@ try {
   if (!response.ok) throw Error();
   const {title, audio, tracks} = await response.json();
   summary.textContent = title + ' · 分离人声 · 6 秒对照窗口';
-  for (const track of tracks) {
+  for (const track of tracks.filter(track => ['RMVPE', 'CREPE Full'].includes(track.name))) {
     const article = document.createElement('article');
     article.innerHTML = '<div class="row-head"><h2></h2><output></output></div><canvas></canvas>';
     article.querySelector('h2').textContent = track.name;

@@ -8,6 +8,10 @@ import json
 import logging
 import mimetypes
 import re
+if __name__ == '__main__':
+    from pitch_reference import reference
+else:
+    from tools.pitch_reference import reference
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -61,6 +65,26 @@ class Handler(BaseHTTPRequestHandler):
                 data, mime = (ROOT / 'tools/pitch-comparison.html').read_bytes(), 'text/html'
             elif route == '/dev-local/pitch-comparison.json':
                 data, mime = PITCH_COMPARISON.read_bytes(), 'application/json'
+            elif match := re.fullmatch(r'(/dev-local/[0-9]+[.](?:mp3|wav)|/dev-fixtures/completed/vocals.wav)/pitch/(rmvpe|crepe)[.]json', route):
+                if self.headers.get('X-Karaoke-Pitch') != '1':
+                    self.send_error(403)
+                    return
+                stem, model = match.groups()
+                if stem.startswith('/dev-local/'):
+                    songs = json.loads((ROOT / 'tools/dev-media/local/songs.json').read_text(encoding='utf-8'))
+                    if not any((s.get('accompaniment') or {}).get('vocalsUrl') == stem for s in songs):
+                        self.send_error(404)
+                        return
+                    source = ROOT / 'tools/dev-media/local' / Path(stem).name
+                else:
+                    completed_sample()
+                    source = DEV_MEDIA / 'vocals.wav'
+                data, mime = reference(source, model), 'application/json'
+                if data is None:
+                    self.send_response(202)
+                    self.send_header('Cache-Control', 'no-store')
+                    self.end_headers()
+                    return
             elif re.fullmatch(r'/dev-local/[0-9]+[.](?:mp3|wav)', route):
                 data, mime = (ROOT / 'tools/dev-media/local' / route.rsplit('/',1)[1]).read_bytes(), ('audio/wav' if route.endswith('.wav') else 'audio/mpeg')
             elif route == '/dev-fixtures/completed-song.json':

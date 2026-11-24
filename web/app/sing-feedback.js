@@ -1,7 +1,7 @@
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
 
-export function setup({audio, page, panel, button, lyrics, offset, notify}) {
+export function setup({audio, page, panel, button, lyrics, offset, notify, model}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
@@ -63,8 +63,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('戴上耳机，开始跟唱后可听到处理后的人声');};
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
-  let contour = [];
-  let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;
+  let reference = null;
+  let stream, context, controller, starting = false, first = 0, last = -1, line = -1;
   const cache = new Map();
   const results = new Map();
   function stop(savePreview=false) {
@@ -92,48 +92,60 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     button.textContent = '跟唱评分';
     button.setAttribute('aria-pressed','false');
   }
-  async function source(next) {
+  function source(next) {
     comparison.clear();
-    if (next === url) { stop(); voice=[]; return; }
-    const id = ++generation;
     stop();
-    worker?.terminate();
-    controller?.abort();
-    controller = new AbortController();
+    voice=[]; line=-1; results.clear();
+    if (next === url && (reference || controller)) {
+      if (reference) status.textContent = '等待跟唱';
+      draw();
+      return;
+    }
     url = next;
-    ref = []; contour = []; voice = []; line = -1;
     view.hidden = !url;
     page.classList.toggle('scoring-stage',Boolean(url));
     settings.hidden=true;
     tune.setAttribute('aria-expanded','false');
-    if (!url) return;
-    status.textContent = '正在提取原唱旋律';
-    draw();
-    try {
-      if (cache.has(url)) ({frames: ref, contour} = cache.get(url));
-      else {
-        const response = await fetch(url, {signal:controller.signal});
-        if (!response.ok) throw Error();
-        const offline = new OfflineAudioContext(1, 1, 16000);
-        const buffer = await offline.decodeAudioData(await response.arrayBuffer());
-        if (generation !== id) return;
-        const samples = buffer.getChannelData(0).slice();
-        worker = new Worker(new URL('./sing-reference.js', import.meta.url), {type:'module'});
-        worker.onmessage = ({data}) => {
-          if (id !== generation) return;
-          worker.terminate(); worker = null;
-          cache.set(url, data);
-          if (cache.size > 3) cache.delete(cache.keys().next().value);
-          ({frames: ref, contour} = data); ready();
-        };
-        worker.onerror = () => { if(id===generation) status.textContent='原唱旋律分析失败'; };
-        worker.postMessage({samples, rate:buffer.sampleRate}, [samples.buffer]);
-        return;
-      }
-      ready();
-    } catch { if (generation === id) status.textContent = '原唱人声读取失败'; }
+    loadReference();
   }
-  function ready() { status.textContent = '等待跟唱'; draw(); }
+  async function loadReference() {
+    const id = ++generation;
+    controller?.abort();
+    controller = null;
+    reference = null; ref = [];
+    if (!url) return;
+    const key = url + '/pitch/' + model + '.json';
+    const name = model === 'rmvpe' ? 'RMVPE' : 'CREPE Full';
+    status.textContent = '正在准备 ' + name + ' 音准线';
+    draw();
+    controller = new AbortController();
+    const signal = controller.signal;
+    try {
+      let data = cache.get(key);
+      while (!data) {
+        const response = await fetch(key, {signal, headers:{'X-Karaoke-Pitch':'1'}});
+        if (response.status === 202) {
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          if (id !== generation) return;
+          continue;
+        }
+        if (!response.ok) throw Error();
+        data = await response.json();
+        if (id !== generation) return;
+        if (data.model !== model || !(data.hop > 0) || !data.samples?.length || !data.rms?.length) throw Error();
+        cache.set(key, data);
+        if (cache.size > 6) cache.delete(cache.keys().next().value);
+      }
+      reference = data;
+      ref = data.rms.map((level,i) => [data.samples[Math.round(i*step/data.hop)] || 0,level]);
+      status.textContent = '等待跟唱';
+      draw();
+    } catch {
+      if (generation === id) status.textContent = name + ' 音准线加载失败';
+    } finally {
+      if (generation === id) controller = null;
+    }
+  }
   function draw() {
     if (view.hidden || page.hidden) return;
     const w = canvas.clientWidth, h = canvas.clientHeight, scale = devicePixelRatio;
@@ -149,12 +161,14 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const end = Math.ceil((left + 6) / step);
     const x = i => w * (i * step - left) / 6;
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
-    function stroke(frames,color,pitches) {
+    function stroke(frames,color,track) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
       let connected=false;
-      for(let i=start;i<=end;i++){
-        const hz=pitches ? pitches[i] : frames[i]?.[0];
-        if(hz){if(connected)ctx.lineTo(x(i),y(hz));else ctx.moveTo(x(i),y(hz));}
+      const hop = track?.hop ?? step;
+      for(let i=Math.max(0,Math.floor(left/hop));i<=Math.ceil((left+6)/hop);i++){
+        const hz=track ? track.samples[i] : frames[i]?.[0];
+        const px=w*(i*hop-left)/6;
+        if(hz){if(connected)ctx.lineTo(px,y(hz));else ctx.moveTo(px,y(hz));}
         connected=!!hz;
       }
       ctx.stroke();
@@ -170,7 +184,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(playheadX,0);ctx.lineTo(playheadX,h*.72);ctx.stroke();
     ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
     for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
-    ctx.stroke();stroke(ref,'#aaa9c4',contour);stroke(voice,'#9391ff');
+    ctx.stroke();stroke(ref,'#aaa9c4',reference);stroke(voice,'#9391ff');
     const hz=stream && !audio.paused && voice[last]?.[0];
     ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
     ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
@@ -187,7 +201,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   }
   async function toggle() {
     if(starting || stream){stop(Boolean(stream&&!starting)); return;}
-    if(!ref.length){notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
+    if(!ref.length){if(url && !controller)loadReference();notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
     const id=++take;
     results.clear();
     starting=true;button.textContent='取消跟唱';
@@ -256,5 +270,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
-  return {source,toggle};
+  function selectModel(next) {
+    if (starting || stream) return false;
+    model=next;
+    voice=[]; line=-1; results.clear();
+    loadReference();
+    return true;
+  }
+  return {source,toggle,selectModel};
 }
