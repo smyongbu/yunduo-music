@@ -1,6 +1,28 @@
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
 
+function referenceNotes(samples, hop) {
+  const pitches = samples.map(hz => hz > 0 ? Math.round(69 + 12 * Math.log2(hz / 440)) : null);
+  const notes = [];
+  for (let frame = 0; frame < pitches.length; frame++) {
+    let note = pitches[frame];
+    if (note === null) continue;
+    // 平滑连续有声帧中的短抖动，保留停顿。
+    if (pitches[frame - 1] != null && pitches[frame + 1] != null) {
+      note = [pitches[frame - 1], note, pitches[frame + 1]].sort((a, b) => a - b)[1];
+    }
+    const previous = notes.at(-1);
+    if (previous?.note === note && previous.end === frame) {
+      previous.end = frame + 1;
+    } else {
+      notes.push({note, start: frame, end: frame + 1});
+    }
+  }
+  return notes.map(({note, start, end}) => ({
+    hz: 440 * 2 ** ((note - 69) / 12), start: start * hop, end: end * hop,
+  }));
+}
+
 export function setup({audio, page, panel, button, lyrics, offset, notify, model}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
@@ -64,6 +86,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;
+  let notes = [];
   let stream, context, controller, starting = false, first = 0, last = -1, line = -1;
   const cache = new Map();
   const results = new Map();
@@ -112,7 +135,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
     const id = ++generation;
     controller?.abort();
     controller = null;
-    reference = null; ref = [];
+    reference = null; ref = []; notes = [];
     if (!url) return;
     const key = url + '/pitch/' + model + '.json';
     const name = model === 'rmvpe' ? 'RMVPE' : 'CREPE Full';
@@ -137,6 +160,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
         if (cache.size > 6) cache.delete(cache.keys().next().value);
       }
       reference = data;
+      notes = referenceNotes(data.samples, data.hop);
       ref = data.rms.map((level,i) => [data.samples[Math.round(i*step/data.hop)] || 0,level]);
       status.textContent = '等待跟唱';
       draw();
@@ -163,15 +187,29 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
     function stroke(frames,color,track) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
-      let connected=false;
-      const hop = track?.hop ?? step;
-      for(let i=Math.max(0,Math.floor(left/hop));i<=Math.ceil((left+6)/hop);i++){
-        const hz=track ? track.samples[i] : frames[i]?.[0];
-        const px=w*(i*hop-left)/6;
-        if(hz){if(connected)ctx.lineTo(px,y(hz));else ctx.moveTo(px,y(hz));}
-        connected=!!hz;
+      if (track) {
+        ctx.fillStyle = color;
+        for (const note of notes) {
+          if (note.end <= left) continue;
+          if (note.start >= left + 6) break;
+          const from = Math.max(0, w * (note.start - left) / 6);
+          const to = Math.min(w, w * (note.end - left) / 6);
+          const inset = Math.min(.75, (to - from) / 4);
+          ctx.roundRect(from + inset, y(note.hz) - 2, to - from - 2 * inset, 4, 2);
+        }
+        ctx.fill();
+      } else {
+        let connected = false;
+        for (let i = start; i <= end; i++) {
+          const hz = frames[i]?.[0];
+          if (hz) {
+            if (connected) ctx.lineTo(x(i), y(hz));
+            else ctx.moveTo(x(i), y(hz));
+          }
+          connected = Boolean(hz);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
       const barStride = Math.max(1, Math.ceil(5 / (w * step / 6)));
       const barWidth = Math.min(3, w * step * barStride / 9);
       const middle = h * .85;
