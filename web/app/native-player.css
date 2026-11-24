@@ -478,3 +478,6 @@
 #phoneApp .song-rail i{display:block;position:relative;height:100%;width:var(--song-progress);background:#bcb6ff;border-radius:inherit}
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#ebe9ff}
 #phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
+
+#phoneApp .latency-popover input[type=range]{width:100px;accent-color:#bcb6ff}
+#phoneApp #toolBody .lyric-style-control{justify-content:space-between}

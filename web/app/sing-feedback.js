@@ -13,7 +13,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   retry.className='stage-tool retry'; retry.textContent='重唱';
   const settings=document.createElement('label');
   settings.className='latency-popover'; settings.hidden=true;
-  settings.innerHTML='延迟补偿 <input type="number" min="0" max="800" step="10" aria-label="延迟补偿毫秒"> ms';
+  settings.innerHTML='本人人声 <input type="range" min="0" max="100" value="0" aria-label="本人人声音量"><output>0%</output>';
   bar.append(tune,retry,settings);
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
@@ -25,11 +25,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   });
   retry.onclick=()=>{audio.currentTime=0;results.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
-  const status = view.querySelector('output'), delayInput = settings.querySelector('input');
-  delayInput.value = localStorage.getItem('sing-delay-ms') || '0';
-  delayInput.onchange = () => {
-    delayInput.value = Math.max(0, Math.min(800, Number(delayInput.value) || 0));
-    localStorage.setItem('sing-delay-ms', delayInput.value);
+  const status = view.querySelector('output');
+  const voiceVolume=settings.querySelector('input');
+  let monitor, delayMs=0;
+  voiceVolume.oninput=()=>{
+    settings.querySelector('output').textContent=voiceVolume.value+'%';
+    if(monitor)monitor.gain.setTargetAtTime(Number(voiceVolume.value)/100,context.currentTime,.015);
   };
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;
@@ -49,6 +50,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
     context?.close().catch(() => {});
+    monitor=null;
     context = null;
     button.textContent = '跟唱评分';
     button.setAttribute('aria-pressed','false');
@@ -152,7 +154,11 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       if(id!==take){mic.getTracks().forEach(t=>t.stop());return;}
       stream=mic; context=new AudioContext();
       const analyser=context.createAnalyser(); analyser.fftSize=2048;
-      context.createMediaStreamSource(mic).connect(analyser);
+      const source=context.createMediaStreamSource(mic);
+      source.connect(analyser);
+      monitor=context.createGain();
+      monitor.gain.value=Number(voiceVolume.value)/100;
+      source.connect(monitor).connect(context.destination);
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
@@ -161,7 +167,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       function tick(){
         if(id!==take)return;
         if(!audio.paused && !audio.seeking){
-          const t=audio.currentTime-(Number(delayInput.value)/1000+samples.length/(2*context.sampleRate))*audio.playbackRate;
+          delayMs=Number(localStorage.getItem('sing-delay-ms'))||0;
+          const t=audio.currentTime-(delayMs/1000+samples.length/(2*context.sampleRate))*audio.playbackRate;
           const i=Math.round(t/step);
           if(i>=0 && i!==last){
             analyser.getFloatTimeDomainData(samples);

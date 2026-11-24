@@ -189,6 +189,21 @@
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
   const lyricStyle=$('#lyricStyle');
+  const lyricControl=lyricStyle.closest('label');
+  const stageSettings=document.createElement('button');
+  stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
+  setUiIcon(stageSettings,'settings');
+  lyricControl.replaceWith(stageSettings);
+  stageSettings.onclick=()=>{
+    const body=openTool('演唱设置');
+    body.append(lyricControl);
+    if (!native) {
+      const delay=input(body,'校准麦克风延迟（毫秒）',localStorage.getItem('sing-delay-ms')||'0','number');
+      delay.min=0;delay.max=800;delay.step=10;
+      delay.oninput=()=>{if(delay.value && delay.validity.valid)localStorage.setItem('sing-delay-ms',delay.value);};
+      delay.onchange=()=>{delay.value=Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10));localStorage.setItem('sing-delay-ms',delay.value);};
+    }
+  };
   lyricStyle.value=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
   let wheelDistance=0,wheelIdle=0,touchY=null;
