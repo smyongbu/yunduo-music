@@ -173,6 +173,7 @@
     ['#seek','#musicSeek'].forEach(s=>{const el=$(s);el.max=duration||1;if(document.activeElement!==el)el.value=position;el.setAttribute('aria-valuetext',time(position)+' / '+time(duration));});
     if(elapsedClock.textContent!==time(position))elapsedClock.textContent=time(position);
     if(totalClock.textContent!==time(duration))totalClock.textContent=time(duration);
+    $('#musicSeek').style.setProperty('--elapsed',(duration?Math.min(100,position/duration*100):0)+'%');
     $('#musicElapsed').textContent=time(position);$('.music-times span:last-child').textContent=time(duration);
     $('.song-seek-card').style.setProperty('--song-progress',(duration?position/duration*100:0)+'%');
     ['#musicPlay','#miniPlay','#singPlay'].forEach(s=>{setUiIcon($(s), playing ? 'pause' : 'play');$(s).setAttribute('aria-label',playing?'暂停':'播放')});

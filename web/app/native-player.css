@@ -582,7 +582,17 @@
 #phoneApp #musicPage .music-progress{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:0 2px;font-variant-numeric:tabular-nums}
 #phoneApp #musicPage .music-times{display:contents}
 #phoneApp #musicElapsed{order:-1}
-#phoneApp #musicPage #musicSeek{width:100%;min-width:0;height:48px;margin:0}
+#phoneApp #musicPage #musicSeek{
+  appearance:none;width:100%;min-width:0;height:48px;margin:0;padding:0;
+  border:0;background:transparent;cursor:pointer;
+  --rail:linear-gradient(to right,var(--player-accent,#00e887) var(--elapsed,0%),#8884 var(--elapsed,0%));
+}
+#phoneApp #musicSeek::-webkit-slider-runnable-track{height:1.5px;border:0;background:var(--rail)}
+#phoneApp #musicSeek::-webkit-slider-thumb{appearance:none;width:3px;height:6px;margin-top:-2.25px;border:0;border-radius:1px;background:var(--player-accent,#00e887)}
+#phoneApp #musicSeek::-moz-range-track{height:1.5px;background:var(--rail)}
+#phoneApp #musicSeek::-moz-range-thumb{width:3px;height:6px;border:0;border-radius:1px;background:var(--player-accent,#00e887)}
+#phoneApp #musicPage .music-times span{font-size:11px;line-height:1;font-variant-numeric:tabular-nums;opacity:.8}
+
 #phoneApp #musicPage .music-transport{margin:8px -12px 18px}
 #phoneApp #musicPage #musicPlay{width:54px;height:54px}
 #phoneApp #musicPage .source-next{width:92%;align-self:center;text-align:center;background:#8a828f1a;border-radius:4px;min-height:48px;padding:10px}
