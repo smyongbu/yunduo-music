@@ -65,7 +65,6 @@
 #phoneApp {
  .source-next{width:100%;background:transparent;color:#a6aaa8;text-align:left;font-size:12px;padding:12px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .source-next[hidden]{display:none}
- &[data-player-bottom="2"] .source-next{cursor:pointer}
  .settings-page .tool-field{gap:12px;min-height:56px}
  .settings-page select{max-width:100%;background:#202022;color:#f5f5f5;border:1px solid #454545;border-radius:8px;padding:10px;font:inherit}
 }
@@ -568,7 +567,6 @@
 #phoneApp #musicPage .music-progress{margin:8px 8px 0}
 #phoneApp #musicPage .music-transport{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;align-items:center;gap:0;margin:8px 0}
 #phoneApp #musicPage #musicFavorite{position:static;width:48px;height:48px}
-#phoneApp #musicPage .music-volume{margin:6px 8px 0}
 #phoneApp #musicPage{padding:5px 16px 4%;background-color:var(--player-surface,#232328)}
 #phoneApp #musicPage .music-header{margin:0;min-height:52px}
 #phoneApp #musicPage #musicBack svg{transform:rotate(-90deg)}
@@ -609,19 +607,10 @@
 #phoneApp #musicPage .music-progress{grid-row:5}
 #phoneApp #musicPage .music-transport{grid-row:6;margin:0 -3.9%}
 #phoneApp #musicPage #musicPlay{width:clamp(48px,13.4cqw,58px);height:auto;aspect-ratio:1}
-#phoneApp #musicPage :is(#sourceNext,.music-volume){grid-row:7;justify-self:center;margin:0;width:90%}
+#phoneApp[data-player-bottom="0"] #musicPage{--music-footer-height:max(48px,7%)}
+#phoneApp #musicPage #sourceNext{grid-row:7;justify-self:center;margin:0;width:90%}
 #phoneApp #musicPage #sourceNext{background:linear-gradient(#89828f22,#89828f22) center/100% 78% no-repeat}
 
-#phoneApp #musicPage .music-volume{width:100%;box-sizing:border-box;padding:0 18px;display:flex;align-items:center;gap:clamp(12px,7%,40px)}
-#phoneApp #musicPage .music-volume:is([hidden]),#musicPage .music-volume :is(label,output){display:none}
-#musicPage .music-volume button{display:grid;place-items:center;width:48px;height:48px;padding:0;background:transparent;border:0;color:var(--accent,#00d898);opacity:.55}
-#musicPage .music-volume svg{width:21px;height:21px}
-#musicPage #musicVolume{appearance:none;flex:1;min-width:0;height:32px;background:transparent;margin:0;padding:0;border:0}
-#musicVolume::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--accent,#00d898) var(--volume),#7776 var(--volume))}
-#musicVolume::-webkit-slider-thumb{appearance:none;width:2px;height:6px;margin-top:-2px;border:0;border-radius:1px;background:var(--accent,#00d898)}
-#musicVolume::-moz-range-track{height:2px;background:#7776}
-#musicVolume::-moz-range-progress{height:2px;background:var(--accent,#00d898)}
-#musicVolume::-moz-range-thumb{width:2px;height:6px;border:0;background:var(--accent,#00d898)}
 
 #phoneApp #musicPage #musicLyricPanel{position:relative;overflow:auto;overscroll-behavior:contain;touch-action:pan-x;padding-inline:12px;mask-image:linear-gradient(transparent,#000 10%,#000 86%,transparent)}
 #musicLyricPanel:has(button)::before,#musicLyricPanel:has(button)::after{content:"";display:block;height:40%}
@@ -633,7 +622,7 @@
 /* 普通播放页的封面与同步歌词摘句。 */
 #phoneApp #musicPage:not([hidden]){
   padding:0 6% 2%;
-  grid-template-rows: minmax(48px,8%) minmax(0,1fr) auto minmax(24px,7%) 48px minmax(56px,10%) minmax(48px,7%);
+  grid-template-rows: minmax(48px,8%) minmax(0,1fr) auto minmax(24px,7%) 48px minmax(56px,10%) var(--music-footer-height,0px);
 }
 #phoneApp #musicPage .music-info{grid-row:3;position:relative;padding-right:52px;margin:8px 0 0}
 #phoneApp #musicPage .music-info h1{font-size:clamp(23px,6.6cqw,32px);font-weight:520;line-height:1.3}

@@ -52,7 +52,7 @@
   let browserHistories = saved.history || [];
   let visibleIds = [], persistedMode = saved.karaoke !== false;
   const playlistSort=saved.playlistSort||{};
-  let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,playerBackdrop:1,bottom:2,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
+  let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,playerBackdrop:1,bottom:3,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
   const playbackPrefs={...saved.playbackPrefs};
 
   const songScrubber=document.createElement('div');
@@ -468,7 +468,6 @@
     ['#musicNext','#nextSong','#miniNext'].forEach(id=>$(id).onclick=()=>perform('next'));
     ['#musicPrevious','#previousSong'].forEach(id=>$(id).onclick=()=>perform('previous'));
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));
-    $('#musicVolume').oninput=e=>{$('#musicVolumeValue').textContent=e.target.value+'%';perform('volume',{value:Number(e.target.value)/100})};
     $('#musicRepeat').onclick=()=>perform('mode');setUiIcon($('#musicQueue'),'list');
     $('#musicQueue').onclick=async()=>{
       const songs=await perform('queue');
@@ -816,7 +815,7 @@
       const copy=document.createElement('span'),name=document.createElement('strong'),desc=document.createElement('small');name.textContent=title;desc.textContent=description;copy.append(name,desc);row.append(art,copy);
     });
   }
-  let wakeLock,visualSong='',settingsPaintPending=false,bottomShowVolume=false;
+  let wakeLock,visualSong='',settingsPaintPending=false;
   const fontBases=new WeakMap(),languageText=new WeakMap();
   const sourceRecords=saved.sourceRecords||{};
   async function savePlayback(name,value,options){
@@ -827,10 +826,10 @@
     // 色彩入口已移除，统一恢复应用黑绿主题，避免旧配置持续覆盖界面。
     webSettings.darkTheme='always_on';webSettings.blackTheme=true;webSettings.primaryColor='#00e887';webSettings.secondaryColor='#00e887';
     const dark=webSettings.darkTheme==='always_on'||(webSettings.darkTheme==='follow_system'&&matchMedia('(prefers-color-scheme: dark)').matches);appRoot.dataset.uiTheme=dark?(webSettings.blackTheme?'black':'dark'):'light';appRoot.style.setProperty('--player-accent',webSettings.primaryColor);appRoot.style.setProperty('--player-secondary',webSettings.secondaryColor);const gesture=document.querySelector('.android-gesture-bar');if(gesture)gesture.style.backgroundColor=webSettings.coloredNaviBar?webSettings.primaryColor:'';
+    if(webSettings.bottom!==0)webSettings.bottom=3;
     appRoot.dataset.playerBackground=String(webSettings.playerBackdrop);appRoot.dataset.playerBottom=String(webSettings.bottom);
     appRoot.style.setProperty('--cover-speed',(300/webSettings.animationSpeed)+'ms');
-    $('.music-volume').hidden=webSettings.bottom===0||webSettings.bottom===3||(webSettings.bottom===2&&!bottomShowVolume);
-    $('#sourceNext').hidden=webSettings.bottom===1||webSettings.bottom===3||(webSettings.bottom===2&&bottomShowVolume);
+    sourceNext.hidden=webSettings.bottom!==0;
     if(!native&&'wakeLock' in navigator){if(playbackPrefs['屏幕常亮']&&!document.hidden&&!wakeLock)navigator.wakeLock.request('screen').then(lock=>{wakeLock=lock;lock.addEventListener('release',()=>wakeLock=null)}).catch(()=>{});else if(!playbackPrefs['屏幕常亮']&&wakeLock){wakeLock.release();wakeLock=null}}
     paintSettings();
   }
@@ -857,32 +856,11 @@
       });
     });
   }
-  const sourceNext=document.createElement('button');sourceNext.id='sourceNext';sourceNext.className='source-next';sourceNext.onclick=()=>{if(webSettings.bottom===2){bottomShowVolume=true;applyWebSettings();scheduleVolumeDismiss()}else perform('next')};$('.music-volume').before(sourceNext);
-  const volumeRow=$('.music-volume'), volumeSlider=$('#musicVolume');
-  volumeSlider.setAttribute('aria-label','播放音量');
-  let volumeTimer;
-  function scheduleVolumeDismiss(){
-    clearTimeout(volumeTimer);
-    if(webSettings.bottom===2 && bottomShowVolume){
-      volumeTimer=setTimeout(()=>{bottomShowVolume=false;applyWebSettings()},3000);
-    }
-  }
-  function paintVolume(){
-    volumeSlider.style.setProperty('--volume',volumeSlider.value+'%');
-    scheduleVolumeDismiss();
-  }
-  for(const [step,label] of [[-5,'减小音量'],[5,'增大音量']]){
-    const button=document.createElement('button');
-    button.type='button';
-    button.setAttribute('aria-label',label);
-    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h4l5-4v14l-5-4H3z M15 9q3 3 0 6'+(step>0?' M18 6q6 6 0 12':'')+'"/></svg>';
-    button.onclick=()=>{volumeSlider.value=Number(volumeSlider.value)+step;volumeSlider.dispatchEvent(new Event('input'))};
-    if(step<0)volumeRow.prepend(button);else volumeRow.append(button);
-  }
-  volumeSlider.addEventListener('input',paintVolume);
-  volumeSlider.addEventListener('pointerdown',()=>clearTimeout(volumeTimer));
-  volumeSlider.addEventListener('pointerup',scheduleVolumeDismiss);
-  paintVolume();
+  const sourceNext=document.createElement('button');
+  sourceNext.id='sourceNext';
+  sourceNext.className='source-next';
+  sourceNext.onclick=()=>perform('next');
+  $('.music-volume').replaceWith(sourceNext);
   new MutationObserver(paintSettings).observe(appRoot,{childList:true,subtree:true});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(webSettings.darkTheme==='follow_system')applyWebSettings()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyWebSettings()});
@@ -924,7 +902,7 @@
       '界面字体大小':['fontScale','range'],'忽略音频焦点':['ignoreFocus','boolean'],
       '打开文件夹或播放列表时':['sourceAction',['仅打开','询问是否继续播放','自动继续播放']],
       '播放界面背景':['playerBackdrop',['主题背景','封面背景']],
-      '底部功能栏':['bottom',['仅显示下一首','仅显示音量','点击切换','关闭']],
+      '底部功能栏':['bottom',[[0,'仅显示下一首'],[3,'关闭']]],
       '封面动画':['animation',[['classic','经典'],['parallax_push','视差推进'],['card_squeeze','卡片挤压'],['page_turn','翻页'],['slice_stagger','错落切片'],['dissolve_zoom','溶解缩放']]],
       '忽略系统媒体库封面':['ignoreMediaStore','boolean'],'封面下载来源':['coverSource',['Last.fm','网易云音乐']],
       '通知栏背景':['notifyBackground',[[true,'使用系统颜色'],[false,'使用黑色背景']]]
