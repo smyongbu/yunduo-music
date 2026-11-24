@@ -629,3 +629,54 @@
 #musicLyricPanel[data-style=apple]:has(button)::after{height:82%}
 
 #phoneApp #musicLyricPanel[data-style=apple]{--apple-lyric-size:clamp(23px,6.2cqw,26px)}
+
+/* 普通播放页的唱盘、唱臂及同步歌词摘句。 */
+#phoneApp #musicPage:not([hidden]){
+  padding:0 6% 2%;
+  grid-template-rows: minmax(48px,8%) minmax(0,1fr) auto minmax(24px,7%) 48px minmax(56px,10%) minmax(48px,7%);
+}
+#phoneApp #musicPage .record-deck{
+  grid-row:2;position:relative;align-self:stretch;margin:0 -6.82%;
+  container-type:size;overflow:hidden;isolation:isolate;
+}
+#phoneApp #musicPage .record-deck[hidden]{display:none}
+#phoneApp #musicPage .record-deck .music-cover{
+  --disc:min(98cqw,95cqh);
+  position:absolute;top:50%;left:37%;translate:-50% -50%;
+  width:var(--disc);height:var(--disc);min-height:0;margin:0;
+  display:grid;place-items:center;border-radius:50%;overflow:hidden;
+  background:repeating-radial-gradient(circle,transparent 0 2px,#ffc8ae16 2.5px,transparent 3.5px),
+    conic-gradient(from -28deg,#351821,#904958 17%,#4a202f 30%,#250f19 47%,#783642 69%,#ab5a66 78%,#351821);
+  box-shadow:inset 0 0 0 2px #d9a5aa36,inset 0 0 18px #200b18bb,0 10px 25px #0006;
+}
+#phoneApp #musicPage .record-deck .music-cover img{
+  width:53%;height:53%;border-radius:50%;object-fit:cover;box-shadow:0 0 0 4px #250f1a88;
+  animation:record-turn 32s linear infinite;animation-play-state:paused;
+}
+#phoneApp #musicPage .record-deck.spinning img{animation-play-state:running}
+@keyframes record-turn{to{transform:rotate(1turn)}}
+#phoneApp #musicPage .record-arm{
+  position:absolute;width:9%;height:min(65cqh,61cqw);right:7%;top:10%;
+  border-right:4px solid #bba2a1;border-bottom-right-radius:85% 25%;
+  filter:drop-shadow(2px 3px 3px #0009);transform-origin:100% 4%;
+  transform:rotate(-6deg);transition:transform .65s ease;
+}
+#phoneApp #musicPage .spinning .record-arm{transform:rotate(13deg)}
+.record-arm::before,.record-arm::after{content:"";position:absolute}
+.record-arm::before{right:-12px;top:0;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 43% 38%,#dbc2bb,#925c67 54%,#392731 58%,#a07c80 74%,#4c3840 80%)}
+.record-arm::after{right:29%;bottom:-4%;width:10px;height:16%;border-radius:3px;background:linear-gradient(90deg,#815660,#d2a4a6 45%,#997079);transform:rotate(28deg)}
+@media(prefers-reduced-motion:reduce){#phoneApp #musicPage .record-deck img{animation:none}#phoneApp #musicPage .record-arm{transition:none}}
+#phoneApp #musicPage .music-info{grid-row:3;position:relative;padding-right:52px;margin:8px 0 0}
+#phoneApp #musicPage .music-info h1{font-size:clamp(23px,6.6cqw,32px);font-weight:520;line-height:1.3}
+#phoneApp #musicPage .music-info #musicFavorite{position:absolute;right:0;top:0}
+#phoneApp #musicPage .record-lyric{grid-row:4;min-width:0;min-height:48px;text-align:left;font-size:14px;background:none;color:inherit;opacity:.76;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#phoneApp #musicPage:has(.record-deck[hidden]) .record-lyric{visibility:hidden}
+#phoneApp #musicPage .music-progress{grid-template-columns:1fr 1fr;grid-template-rows:32px 16px;gap:0;align-self:end;margin:0}
+#phoneApp #musicPage #musicSeek{grid-area:1/1/3/3;align-self:start;height:48px;--rail:linear-gradient(to right,#eee var(--elapsed,0%),#9996 var(--elapsed,0%))}
+#phoneApp #musicPage .music-times span{grid-row:2;pointer-events:none}
+#phoneApp #musicPage #musicElapsed{grid-column:1;justify-self:start}
+#phoneApp #musicPage .music-times span:last-child{grid-column:2;justify-self:end}
+#phoneApp #musicSeek::-webkit-slider-thumb{width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#faf7f5}
+#phoneApp #musicPage #musicPlay{background:#c76c79;color:#201317;width:clamp(50px,15cqw,65px)}
+#phoneApp #musicPage #musicQueue{display:grid;place-items:center;width:48px;height:48px}
+#phoneApp #musicPage .music-views button[aria-pressed=true]::after{width:12px;border-radius:4px}
