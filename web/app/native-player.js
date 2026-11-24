@@ -71,10 +71,29 @@
   const folderTab = document.createElement('button');
   folderTab.dataset.category = 'folder'; folderTab.role = 'tab'; folderTab.textContent = '文件夹';
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
-  const lyricsButton = button('歌词', () => { lyricVisible = !lyricVisible; $('#musicLyricPanel').hidden = !lyricVisible; $('.music-cover').hidden = lyricVisible; lyricsButton.setAttribute('aria-pressed', String(lyricVisible)); });
+  function showMusicView(showLyrics){
+    lyricVisible=showLyrics;
+    lyricPanel.hidden=!showLyrics;
+    $('.music-cover').hidden=showLyrics;
+    lyricsButton.setAttribute('aria-pressed',String(showLyrics));
+    coverButton.setAttribute('aria-pressed',String(!showLyrics));
+  }
+  const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   const heart=button('',()=>perform('favorite',{id:activeId})); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
+
+  // 普通播放页沿用 APlayer 的顶部曲目信息、中央封面和底部控制布局。
+  $('.music-header > span').replaceWith($('.music-info'));
+  $('.music-transport').append(heart);
+  $('#musicBack').setAttribute('aria-label','返回曲库');
+  $('#musicBack').replaceChildren(uiIcon('back'));
+  const musicViews=document.createElement('div');
+  musicViews.className='music-views';
+  const coverButton=button('封面',()=>showMusicView(false));
+  coverButton.setAttribute('aria-pressed','true');
+  musicViews.append(coverButton,lyricsButton);
+  lyricPanel.after(musicViews);
 
   function readSaved(){try{return JSON.parse(localStorage.getItem('karaoke-player-v1')||'{}')}catch{return {}}}
   function save(){try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:activeId,position:fileAudio.currentTime,queue:queue.map(t=>t.id),playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}catch{toast('浏览器未允许保存设置')}}

@@ -554,3 +554,18 @@
 #phoneApp #musicTools[data-title="导入音乐"] :is(.import-entry,.import-scan-options .tool-action)>.ui-icon{
   position:absolute;left:15px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:#49bc91;fill:currentColor
 }
+#phoneApp #musicPage{padding:12px 16px 18px;gap:0}
+#phoneApp #musicPage .music-header{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;margin:0 0 16px}
+#phoneApp #musicPage .music-info{text-align:center;padding:0;min-width:0}
+#phoneApp #musicPage .music-info h1{font-weight:550;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#phoneApp #musicPage .music-info p{display:inline;margin:0;font-size:13px;color:var(--player-text,#aaa);opacity:.72}
+#phoneApp #musicPage #musicAlbum:not(:empty)::before{content:" · "}
+#phoneApp #musicPage .music-cover{flex:none;width:min(100%,49cqh);min-height:0;aspect-ratio:1;border-radius:6px;align-self:center;margin: auto 0 0}
+#phoneApp #musicPage #musicLyricPanel{flex:none;align-self:center;width:100%;height:min(100cqw - 32px,49cqh);min-height:0;max-height:none;margin:auto 0 0}
+#phoneApp .music-views{display:flex;justify-content:center;gap:8px;margin:4px 0 auto}
+#phoneApp .music-views button{min-width:48px;min-height:48px;background:transparent;color:inherit;opacity:.55}
+#phoneApp .music-views button[aria-pressed=true]{opacity:1;color:var(--player-accent);text-decoration:underline;text-underline-offset:6px}
+#phoneApp #musicPage .music-progress{margin:8px 8px 0}
+#phoneApp #musicPage .music-transport{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;align-items:center;gap:0;margin:8px 0}
+#phoneApp #musicPage #musicFavorite{position:static;width:48px;height:48px}
+#phoneApp #musicPage .music-volume{margin:6px 8px 0}
