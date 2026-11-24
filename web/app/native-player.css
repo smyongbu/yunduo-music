@@ -638,3 +638,73 @@
 #phoneApp #musicPage #musicPlay{background:#c76c79;color:#201317;width:clamp(50px,15cqw,65px)}
 #phoneApp #musicPage #musicQueue{display:grid;place-items:center;width:48px;height:48px}
 #phoneApp #musicPage .music-views button[aria-pressed=true]::after{width:12px;border-radius:4px}
+
+/* 普通听歌的全屏歌词视图。 */
+#phoneApp #musicPage .lyric-cover{display:none}
+#phoneApp #musicPage.lyrics-view:not([hidden]){
+  --lyric-blue:#529bff;
+  --dock-size:clamp(48px,13.5cqw,60px);
+  grid-template-rows:minmax(48px,7.5%) auto minmax(0,1fr) auto;
+  row-gap:0;padding:0 5.2% clamp(10px,2.1cqh,20px);
+  overflow:clip;isolation:isolate;position:relative;
+}
+#phoneApp[data-player-background="1"] #musicPage.lyrics-view{
+  background:radial-gradient(ellipse at 95% 27%,#082e60 0,transparent 59%),
+    radial-gradient(ellipse at 14% 86%,#082b59 0,transparent 61%),#10151d;
+}
+#phoneApp[data-player-background="1"] #musicPage.lyrics-view::before{opacity:.09;filter:blur(58px) saturate(.6)}
+#phoneApp[data-player-background="1"] #musicPage.lyrics-view::after{background:linear-gradient(125deg,#080a0d55,transparent 58%,#090c1299)}
+#phoneApp #musicPage.lyrics-view .music-info{
+  grid-area:2/1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  grid-template-rows:auto auto;align-items:center;column-gap:9px;
+  margin:0 1.4% 5px;padding:0;text-align:left;
+}
+#phoneApp #musicPage.lyrics-view .lyric-cover{
+  grid-area:1/1/3/2;display:grid;place-items:center;overflow:hidden;
+  width:clamp(44px,14.6cqw,64px);aspect-ratio:1;border-radius:5px;background:#27374e;color:#bbcee3;
+}
+#phoneApp .lyric-cover img{display:block;width:100%;height:100%;object-fit:cover}
+#phoneApp #musicPage.lyrics-view #musicTitle{
+  grid-area:1/2;align-self:end;margin:0;font-size:calc(clamp(18px,4.9cqw,24px)*var(--lyric-font-scale,1));line-height:1.4;font-weight:620;
+}
+#phoneApp #musicPage.lyrics-view #musicArtist{
+  grid-area:2/2;align-self:start;color:#c5ccda;opacity:.78;font-size:calc(14px*var(--lyric-font-scale,1));
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#phoneApp #musicPage.lyrics-view .music-info #musicFavorite{grid-area:1/3/3/4;position:static;color:#c2c9d4}
+#phoneApp #musicPage.lyrics-view #musicFavorite[aria-pressed=true]{color:#ff8094}
+#phoneApp #musicPage.lyrics-view :is(#musicAlbum,.record-lyric,.music-progress,#sourceNext){display:none}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel{
+  grid-area:3/1;place-self:stretch;box-sizing:border-box;width:100%;height:100%;max-height:none;
+  margin:0;padding:0 1.4%;overflow-anchor:none;text-align:left;
+  mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%);
+}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel::before{height:calc(19% - 1.5em)}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel::after{height:81%}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel button{
+  display:block;width:100%;min-height:48px;box-sizing:border-box;padding:.55em 0;
+  font-size:calc(clamp(21px,6.25cqw,30px)*var(--lyric-font-scale,1));line-height:1.32;font-weight:600;
+  color:rgba(209,222,241,.42);text-align:left;overflow-wrap:anywhere;white-space:normal;
+}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel .current{color:#f5f7fb}
+@property --lyric-fill{syntax:'<percentage>';inherits:false;initial-value:0%}
+#phoneApp #musicPage.lyrics-view #musicLyricPanel .current span{
+  color:transparent;background:linear-gradient(to right,var(--lyric-blue) var(--lyric-fill),#f5f7fb var(--lyric-fill));
+  background-clip:text;-webkit-background-clip:text;transition:--lyric-fill .16s linear;
+}
+#phoneApp #musicPage.lyrics-view .music-transport{
+  grid-area:4/1;position:relative;isolation:isolate;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr)) 8px var(--dock-size);
+  justify-items:center;align-items:center;margin:6px 0 0;height:var(--dock-size);
+}
+#phoneApp #musicPage.lyrics-view .music-transport::before{
+  content:"";grid-area:1/1/2/5;position:absolute;inset:0;border-radius:100px;
+  background:rgba(163,187,221,.12);pointer-events:none;z-index:-1;
+}
+#phoneApp #musicPage.lyrics-view .music-transport button{grid-row:1;width:100%;height:100%;color:#eaf0f8}
+#phoneApp #musicPage.lyrics-view #musicRepeat{grid-column:1}
+#phoneApp #musicPage.lyrics-view #musicPrevious{grid-column:2}
+#phoneApp #musicPage.lyrics-view #musicNext{grid-column:3}
+#phoneApp #musicPage.lyrics-view #musicQueue{grid-column:4}
+#phoneApp #musicPage.lyrics-view #musicPlay{grid-column:6;width:var(--dock-size);height:var(--dock-size);border-radius:50%;background:rgba(163,187,221,.14);color:white}
+@media(prefers-reduced-motion:reduce){#phoneApp #musicPage.lyrics-view #musicLyricPanel .current span{transition:none}}

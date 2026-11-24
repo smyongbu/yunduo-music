@@ -74,6 +74,7 @@
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
   function showMusicView(showLyrics){
     lyricVisible=showLyrics;
+    $('#musicPage').classList.toggle('lyrics-view',showLyrics);
     lyricPanel.hidden=!showLyrics;
     $('.music-cover').hidden=showLyrics;
     lyricsButton.setAttribute('aria-pressed',String(showLyrics));
@@ -85,7 +86,10 @@
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   const heart=button('',()=>perform('favorite',{id:activeId})); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
 
-  // 封面和歌词共用进度条上方的曲目信息。
+  const lyricCover=document.createElement('div');
+  lyricCover.className='lyric-cover';
+  lyricCover.setAttribute('aria-hidden','true');
+  $('.music-info').prepend(lyricCover);
   $('.music-header > span').remove();
   $('.music-progress').before($('.music-info'));
   const excerpt=button('',()=>showMusicView(true));
@@ -190,7 +194,7 @@
     $('.now-song-info p').textContent=song?.sourceSongId?(song.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲';
     $('#singStatus').textContent=(playing?'播放中':'已暂停')+' · '+time(position)+' / '+time(duration);
     renderKaraoke(data,position);
-    const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}
+    const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover(lyricCover,song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}
     if(filter&&song?.id&&visibleIds.includes(song.id))sourceRecords[filter.type+':'+filter.id]={id:song.id,position};
     if(filter&&Date.now()-(applyState.lastSave||0)>5000){applyState.lastSave=Date.now();save()}
     const next=queue[(queue.findIndex(t=>t.id===song?.id)+1)%Math.max(1,queue.length)];sourceNext.textContent=next?'下一首 · '+next.title:'下一首';
@@ -204,19 +208,55 @@
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
     if(!current||!lyricPanel.clientHeight)return;
-    const distance=current.getBoundingClientRect().top-lyricPanel.getBoundingClientRect().top;
-    const anchor=lyricPanel.dataset.style==='apple'?.18:.43;
-    lyricPanel.scrollTo({top:lyricPanel.scrollTop+distance+current.getBoundingClientRect().height/2-lyricPanel.clientHeight*anchor,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
+    const top=current.offsetTop+current.offsetHeight/2-lyricPanel.clientHeight*.19;
+    lyricPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
   function renderLyrics(lines,position){
-    const currentLine=lines.findLast(line=>Number(line.time)+lyricOffset<=position);
-    const lyric=currentLine?.text||'';
+    const clock=position-lyricOffset;
+    const index=lines.findLastIndex(line=>Number(line.time)<=clock);
+    const lyric=lines[index]?.text||'';
     if(excerpt.textContent!==lyric)excerpt.textContent=lyric;
     excerpt.hidden=!lyric;
-    const root=$('#musicLyricPanel');const key=JSON.stringify(lines);
-    if(root.dataset.lines!==key){root.dataset.lines=key;root.replaceChildren();if(!lines.length){root.textContent='暂无歌词，可在更多中导入 LRC';return}lines.forEach(line=>{const b=button(line.text,()=>perform('seek',{seconds:line.time+lyricOffset}));b.dataset.time=line.time;if(line.words?.length){b.replaceChildren();line.words.forEach(word=>{const span=document.createElement('span');span.textContent=word.text;span.dataset.time=word.time;b.append(span)})}if(line.translation){const small=document.createElement('small');small.textContent=line.translation;b.append(small)}root.append(b)});}
-    const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});const changed=index>=0&&!children[index].classList.contains('current');children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.classList.toggle('upcoming',i===index+1);b.classList.toggle('pending',i>index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
-    if(changed&&lyricVisible)centerMusicLyric('smooth');
+
+    const key=JSON.stringify(lines);
+    if(lyricPanel.dataset.lines!==key){
+      lyricPanel.dataset.lines=key;
+      lyricPanel.replaceChildren();
+      if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
+      for(const line of lines){
+        const row=button('',()=>perform('seek',{seconds:Math.max(0,Number(line.time)+lyricOffset)}));
+        const segments=line.words?.length?line.words:[line];
+        for(const segment of segments){
+          const span=document.createElement('span');
+          span.textContent=segment.text;
+          span.dataset.time=segment.time;
+          row.append(span);
+        }
+        if(line.translation){
+          const small=document.createElement('small');
+          small.textContent=line.translation;
+          row.append(small);
+        }
+        lyricPanel.append(row);
+      }
+    }
+    const row=lyricPanel.children[index];
+    const previous=lyricPanel.querySelector('.current');
+    if(previous!==row){
+      previous?.classList.remove('current');
+      row?.classList.add('current');
+      if(row&&lyricVisible)centerMusicLyric('smooth');
+    }
+    if(!row)return;
+    // 逐词歌词使用各词时间戳；普通 LRC 用相邻行的时间估算行内进度。
+    const end=Number(lines[index+1]?.time??player.duration);
+    const spans=row.querySelectorAll('span[data-time]');
+    spans.forEach((span,i)=>{
+      const start=Number(span.dataset.time);
+      const until=spans[i+1]?Number(spans[i+1].dataset.time):end;
+      const fraction=until>start?(clock-start)/(until-start):Number(clock>=start);
+      span.style.setProperty('--lyric-fill',(100*Math.max(0,Math.min(1,fraction))).toFixed(2)+'%');
+    });
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
   const lyricControl=$('.lyric-style-control');
@@ -313,7 +353,6 @@
   function applyLyricStyle(){
     const root=$('.lyrics');
     root.dataset.style=lyricStyle;
-    lyricPanel.dataset.style=lyricStyle;
     for(const button of lyricButtons)button.setAttribute('aria-pressed',String(button.dataset.lyricStyle===lyricStyle));
     delete root.dataset.current;
     if(player.song)renderKaraoke(player,Number(player.position)||0);
@@ -847,7 +886,7 @@
       }
       appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
-        if(el.matches('.lyrics[data-style=apple] p,#musicLyricPanel button')) {
+        if(el.matches('.lyrics[data-style=apple] p,#musicLyricPanel button,#musicTitle,#musicArtist,#musicAlbum')) {
           el.style.removeProperty('font-size');
           return;
         }
