@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>晴天 · 人声与伴奏对比</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15171d;color:#eef1f7;font:16px system-ui,sans-serif;color-scheme:dark}
+main{max-width:790px;margin:auto;padding:44px 18px}
+h1{font-size:clamp(24px,5vw,36px);margin:0 0 8px}
+p{color:#b3bdcd;line-height:1.6}
+.player{margin:24px 0;padding:16px;background:#232733;border-radius:14px}
+audio{display:block;width:100%}
+#status{margin:10px 0 0;min-height:26px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(64px,100px));gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff20}
+strong{font-size:15px}
+button{min-height:48px;padding:6px;border:1px solid #535a6a;border-radius:8px;background:#232733;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#d6d0ff;color:#231b4d;border-color:#d6d0ff}
+#original{padding-inline:16px}
+</style>
+<main>
+<h1>晴天 · 人声与伴奏对比</h1>
+<p>周杰伦 · 原曲 01:30–01:46。切换音轨时保留试听进度，所有音轨使用相同增益。</p>
+<section class="player" aria-label="试听播放器">
+<audio controls preload="auto" src="separation-comparison/original.wav"></audio>
+<p id="status" role="status">原曲</p>
+</section>
+<button id="original" data-track="original" aria-pressed="true">原曲</button>
+<section aria-label="模型输出">
+<div class="row"><strong>Spleeter 双轨</strong><button data-track="spleeter-vocals" aria-label="Spleeter 人声">人声</button><button data-track="spleeter-accompaniment" aria-label="Spleeter 伴奏">伴奏</button></div>
+<div class="row"><strong>UVR-MDX Voc FT</strong><button data-track="uvr-vocals" aria-label="UVR-MDX 人声">人声</button><button data-track="uvr-accompaniment" aria-label="UVR-MDX 伴奏">伴奏</button></div>
+<div class="row"><strong>Demucs htdemucs</strong><button data-track="demucs-vocals" aria-label="Demucs 人声">人声</button><button data-track="demucs-accompaniment" aria-label="Demucs 伴奏">伴奏</button></div>
+</section>
+</main>
+<script>
+const audio = document.querySelector('audio');
+const status = document.querySelector('#status');
+const tracks = document.querySelectorAll('[data-track]');
+let active = 'original';
+let pending = null;
+function startPlayback() {
+  audio.play().catch(error => {
+    if (error.name !== 'AbortError') status.textContent = '无法自动播放，请按播放器的播放键。';
+  });
+}
+for (const button of tracks) {
+  button.setAttribute('aria-pressed', String(button.dataset.track === active));
+  button.onclick = () => {
+    if (button.dataset.track === active) {
+      if (audio.paused) {
+        if (audio.ended) audio.currentTime = 0;
+        startPlayback();
+      } else audio.pause();
+      return;
+    }
+    pending = pending ?? {time: audio.ended ? 0 : audio.currentTime};
+    active = button.dataset.track;
+    for (const track of tracks) {
+      track.setAttribute('aria-pressed', String(track === button));
+    }
+    status.textContent = button.getAttribute('aria-label') || button.textContent;
+    audio.src = 'separation-comparison/' + active + '.wav';
+  };
+}
+audio.addEventListener('loadedmetadata', () => {
+  if (!pending) return;
+  audio.currentTime = Math.min(pending.time, audio.duration);
+  pending = null;
+  startPlayback();
+});
+audio.addEventListener('error', () => {
+  pending = null;
+  status.textContent = '这条音轨加载失败。';
+});
+</script>
+</html>

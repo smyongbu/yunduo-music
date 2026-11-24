@@ -60,6 +60,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route in ("/", "/打开预览.html"):
                 data, mime = shell(), "text/html"
+            elif route == '/dev-local/separation-comparison.html':
+                data, mime = (ROOT / 'tools/separation-comparison.html').read_bytes(), 'text/html'
+            elif re.fullmatch(r'/dev-local/separation-comparison/(?:original|(?:spleeter|uvr|demucs)-(?:vocals|accompaniment))[.]wav', route):
+                data, mime = (ROOT / 'tools/dev-media/local/separation-comparison' / Path(route).name).read_bytes(), 'audio/wav'
             elif route == '/dev-local/songs.json':
                 data, mime = (ROOT / 'tools/dev-media/local/songs.json').read_bytes(), 'application/json'
             elif route in ('/dev-local/pitch-comparison.html', '/dev-local/waveform-comparison.html'):

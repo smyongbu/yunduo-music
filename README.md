@@ -220,3 +220,8 @@ Get-Content ../../../waveform-comparison.js -Raw | node node_modules/esbuild/bin
 ffmpeg -ss 90 -i ../4.mp3 -t 6 -ar 44100 -ac 1 clip.wav
 audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --waveform-color aaa9c4 --background-color 20232e
 ```
+
+
+### 人声与伴奏试听对比
+
+开发服务的 `/dev-local/separation-comparison.html` 可在同一进度试听 Spleeter、UVR-MDX 和 Demucs。生成素材使用 `tools/prepare_separation_comparison.py`，需要 Demucs 4.0.1、PyTorch 与 torchaudio 2.5.1、sherpa-onnx 2.0.1 和 soundfile。传入共享模型仓库、从原曲 01:25 开始的 26 秒 44.1 kHz 双声道 WAV，以及输出目录 `tools/dev-media/local/separation-comparison`。脚本取分离结果中间 16 秒供试听。
