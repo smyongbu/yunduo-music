@@ -764,3 +764,27 @@
 #phoneApp .queue-track button:not(.queue-song){order:2;color:#818189}
 #phoneApp .queue-track button:not(.queue-song)>.ui-icon{width:16px;height:16px}
 #phoneApp .queue-track .queue-heart[aria-pressed=true]{color:#cf717a}
+
+#phoneApp #miniPlayer :is(#miniPlay, #miniNext, #miniQueue) {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  line-height: 1;
+}
+#phoneApp #miniPlayer #miniPlay {
+  color: #09291e;
+  background: radial-gradient(circle, var(--player-accent, #00e887) 0 16px, transparent 17px);
+}
+#phoneApp #miniPlayer :is(#miniPlay, #miniNext, #miniQueue) .ui-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+#phoneApp #miniPlayer #miniPlay use[href$="#play"] { transform: translateX(1px); }
+#phoneApp #miniPlayer :is(#miniPlay, #miniNext, #miniQueue):active { background-color: #ffffff18; }
