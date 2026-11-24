@@ -4,10 +4,28 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
-  view.innerHTML = '<header><strong>跟唱</strong><output aria-live="polite"></output></header><canvas aria-label="上方为音准，下方为节奏。灰色为原唱，绿色为本人"></canvas><footer><span>原唱 · <b>本人</b></span><label>延迟补偿 <input type="number" min="0" max="800" step="10" aria-label="延迟补偿毫秒"> ms</label></footer>';
+  view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference">原唱<i></i></span><output aria-live="polite"></output></header>
+    <div class="score-lanes"><canvas aria-label="音准和节奏对照，紫色为本人，灰色为原唱"></canvas><span>音准</span><span>节奏</span></div>`;
   panel.after(view);
+  const bar=page.querySelector('.playback-bar');
+  const tune=document.createElement('button'), retry=document.createElement('button');
+  tune.className='stage-tool tune'; tune.textContent='调音'; tune.setAttribute('aria-expanded','false');
+  retry.className='stage-tool retry'; retry.textContent='重唱';
+  const settings=document.createElement('label');
+  settings.className='latency-popover'; settings.hidden=true;
+  settings.innerHTML='延迟补偿 <input type="number" min="0" max="800" step="10" aria-label="延迟补偿毫秒"> ms';
+  bar.append(tune,retry,settings);
+  tune.onclick=()=>{
+    settings.hidden=!settings.hidden;
+    tune.setAttribute('aria-expanded',String(!settings.hidden));
+    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('input').focus();}
+  };
+  page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
+    settings.hidden=true;tune.setAttribute('aria-expanded','false');
+  });
+  retry.onclick=()=>{audio.currentTime=0;results.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
-  const status = view.querySelector('output'), delayInput = view.querySelector('input');
+  const status = view.querySelector('output'), delayInput = settings.querySelector('input');
   delayInput.value = localStorage.getItem('sing-delay-ms') || '0';
   delayInput.onchange = () => {
     delayInput.value = Math.max(0, Math.min(800, Number(delayInput.value) || 0));
@@ -45,6 +63,9 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     url = next;
     ref = []; voice = []; line = -1;
     view.hidden = !url;
+    page.classList.toggle('scoring-stage',Boolean(url));
+    settings.hidden=true;
+    tune.setAttribute('aria-expanded','false');
     if (!url) return;
     status.textContent = '正在提取原唱旋律';
     draw();
@@ -92,17 +113,24 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
         if(hz){if(connected)ctx.lineTo(x(i),y(hz));else ctx.moveTo(x(i),y(hz));}
         connected=!!hz;
       }
-      ctx.stroke();ctx.beginPath();
-      for(let i=start;i<=end;i++){
-        const height=Math.min(h*.12,(frames[i]?.[1]||0)*h*.9);
-        ctx.moveTo(x(i),h*.85-height);ctx.lineTo(x(i),h*.85+height);
-      }
       ctx.stroke();
+      const height=i=>Math.min(h*.10,(frames[i]?.[1]||0)*h*.72);
+      ctx.fillStyle=color; ctx.beginPath();ctx.moveTo(x(start),h*.85);
+      for(let i=start;i<=end;i++)ctx.lineTo(x(i),h*.85-height(i));
+      for(let i=end;i>=start;i--)ctx.lineTo(x(i),h*.85+height(i));
+      ctx.closePath();ctx.fill();
     }
-    ctx.strokeStyle='#818c913d';ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/2,h);ctx.moveTo(0,h*.73);ctx.lineTo(w,h*.73);ctx.stroke();
-    stroke(ref,'#929da2');stroke(voice,'#00d994');
+    ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#d6d8ff22';ctx.setLineDash([3,5]);
+    ctx.beginPath();
+    for(let i=Math.ceil(start/10)*10;i<=end;i+=10){ctx.moveTo(x(i),0);ctx.lineTo(x(i),h*.72);}
+    ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(w/2,0);ctx.lineTo(w/2,h*.72);ctx.stroke();
+    ctx.setLineDash([]);ctx.strokeStyle='#e3ddff2b';ctx.beginPath();
+    for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
+    ctx.stroke();stroke(ref,'#aaa9c4');stroke(voice,'#9391ff');
     const hz=stream && !audio.paused && voice[last]?.[0];
-    if(hz){ctx.fillStyle='#00d994';ctx.beginPath();ctx.arc(w/2,y(hz),4,0,2*Math.PI);ctx.fill();}
+    ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
+    ctx.beginPath();ctx.arc(w/2,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
+    ctx.strokeStyle='#f9f8ff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
   }
   function finishLine(index,end) {
     const entry=lyrics()[index];

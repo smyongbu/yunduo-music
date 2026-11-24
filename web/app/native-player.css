@@ -435,13 +435,42 @@
 
 #phoneApp #homePage{scrollbar-width:none}
 #phoneApp #homePage::-webkit-scrollbar,#phoneApp #homePage>.lyrics::-webkit-scrollbar{display:none}
-#phoneApp #homePage>.sing-feedback{flex:none;margin:0 16px 4px;padding:8px 0;color:inherit}
-#phoneApp .sing-feedback[hidden]{display:none}
-#phoneApp .sing-feedback header,#phoneApp .sing-feedback footer{display:flex;align-items:center;justify-content:space-between;margin:0;padding:0;background:none;text-align:left}
-#phoneApp .sing-feedback header{font-size:13px}
-#phoneApp .sing-feedback output,#phoneApp .sing-feedback footer{font-size:11px}
-#phoneApp .sing-feedback canvas{display:block;width:100%;height:clamp(58px,9vh,90px)}
-#phoneApp .sing-feedback input{width:48px;height:28px;color:inherit;background:transparent;border:1px solid #818c9166;border-radius:6px;text-align:center}
-#phoneApp .sing-feedback footer span{color:#adb7b8}
 
-#phoneApp .sing-feedback footer b{color:#00d994;font-weight:500}
+#phoneApp .stage-tool,#phoneApp .latency-popover,#phoneApp .sing-feedback[hidden]{display:none}
+#phoneApp #homePage.scoring-stage{
+  --stage-inset:clamp(14px,4.5cqw,22px);
+  padding-inline:var(--stage-inset);color:#f4f3ff;background:#191a43;
+}
+#phoneApp #homePage.scoring-stage::before{opacity:.22;filter:blur(42px) saturate(.55)}
+#phoneApp #homePage.scoring-stage::after{background:radial-gradient(ellipse at 75% 50%,#9e95c42b,transparent 62%),linear-gradient(155deg,#191b51e8,#393851c9 52%,#1b1b46f5)}
+#phoneApp #homePage.scoring-stage .song-progress-fill{background:#a29bff}
+#phoneApp #homePage.scoring-stage .song-seek-card{margin-bottom:clamp(8px,2vh,24px)}
+#phoneApp #homePage>.sing-feedback{flex:none;margin:0 calc(-1 * var(--stage-inset)) 4px}
+#phoneApp .sing-feedback header{display:flex;align-items:center;gap:10px;margin:0;padding:6px var(--stage-inset);color:#dedced;font-size:12px;min-height:28px}
+#phoneApp .voice-key{display:inline-flex;align-items:center;gap:4px}
+#phoneApp .voice-key i{width:8px;height:8px;border-radius:2px;background:#9391ff}
+#phoneApp .voice-key.reference i{background:#aaa9c4}
+#phoneApp .sing-feedback output{margin-left:auto;font-size:11px;color:#cccadf}
+#phoneApp .score-lanes{position:relative;border-block:1px solid #e6ddff33;background:linear-gradient(90deg,#18183348,#8481ab17,#18183348)}
+#phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16vh,152px)}
+#phoneApp .score-lanes span{position:absolute;right:9px;top:5px;color:#d0ccdf;font-size:10px;pointer-events:none}
+#phoneApp .score-lanes span:last-child{top:74%}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p{text-align:center;transform-origin:center}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p.current{color:#fff;font-weight:550;transform:scale(1.18)}
+@media(prefers-reduced-motion:reduce){#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p{transition:none}}
+#phoneApp #homePage.scoring-stage .playback-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 1.25fr repeat(2,minmax(0,1fr));align-items:center;position:relative;gap:0}
+#phoneApp #homePage.scoring-stage .playback-bar .mode{display:contents}
+#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool){min-height:48px;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;background:none;border:0;padding:0;color:#e3dfed;font-size:11px}
+#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool)::before{content:"";width:22px;height:22px;background:center/contain no-repeat var(--stage-icon)}
+#phoneApp .scoring-stage [data-mode="原唱"]{order:1}
+#phoneApp .scoring-stage .tune{order:2}
+#phoneApp #homePage.scoring-stage #singPlay{order:3;justify-self:center;width:clamp(52px,15cqw,66px);height:auto;aspect-ratio:1;border:1px solid #dad7ff55;background:linear-gradient(145deg,#8884c566,#c6beff33);color:#fff;border-radius:50%}
+#phoneApp .scoring-stage .retry{order:4}
+#phoneApp .scoring-stage #recordButton{order:5}
+#phoneApp .scoring-stage .latency-popover:not([hidden]){position:absolute;z-index:4;bottom:calc(100% + 6px);left:8%;display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #ffffff29;border-radius:14px;background:#302f50;color:#fff;font-size:13px}
+#phoneApp .latency-popover input{width:56px;min-height:42px;color:inherit;background:#ffffff12;border:0;border-radius:6px;text-align:center}
+#phoneApp .scoring-stage [data-mode="原唱"]{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 5v11a3 3 0 1 1-2-2.8V6l6 2' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage .tune{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7h7m4 0h7M3 17h11m4 0h3 M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage .retry{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5v6h6 M4 10a8 8 0 1 1 2 8' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage #recordButton{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
