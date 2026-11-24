@@ -647,6 +647,23 @@
     const scanHint=document.createElement('small');
     scanHint.textContent='选择文件夹，扫描其中的歌曲';
     scan.append(scanHint);
+    const size=input(body,'忽略小于以下大小的音频（KB）',String(playbackPrefs['扫描最小大小KB']??0),'range');
+    size.min='0';
+    size.max='102400';
+    size.step='1';
+    const sizeValue=document.createElement('output');
+    size.after(sizeValue);
+    const updateSize=()=>{sizeValue.textContent=Number(size.value)===0?'不限制':size.value+' KB'};
+    size.oninput=updateSize;
+    updateSize();
+    size.onchange=async()=>{
+      const value=Number(size.value);
+      if(!Number.isInteger(value)||value<0||value>102400)return toast('请输入0到102400之间的整数');
+      await savePlayback('扫描最小大小KB',value,true);
+    };
+    if(native)perform('playbackOptions').then(data=>{
+      if(data&&size.isConnected){size.value=String(data['扫描最小大小KB']??0);updateSize();}
+    });
     const heading=document.createElement('h3');
     heading.textContent='导入其他歌曲';
     body.append(heading);
@@ -671,23 +688,7 @@
     body.append(options);
     action(options,'黑名单',()=>settingEntry(body,'黑名单'));
     action(options,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});
-    const size=input(options,'忽略小于以下大小的音频（KB）',String(playbackPrefs['扫描最小大小KB']??0),'range');
-    size.min='0';
-    size.max='102400';
-    size.step='1';
-    const sizeValue=document.createElement('output');
-    size.after(sizeValue);
-    const updateSize=()=>{sizeValue.textContent=Number(size.value)===0?'不限制':size.value+' KB'};
-    size.oninput=updateSize;
-    updateSize();
-    size.onchange=async()=>{
-      const value=Number(size.value);
-      if(!Number.isInteger(value)||value<0||value>102400)return toast('请输入0到102400之间的整数');
-      await savePlayback('扫描最小大小KB',value,true);
-    };
-    if(native)perform('playbackOptions').then(data=>{
-      if(data&&options.isConnected){size.value=String(data['扫描最小大小KB']??0);updateSize();}
-    });
+
   }
   function importOtherSongs(){
     const body=openTool('导入音乐');
