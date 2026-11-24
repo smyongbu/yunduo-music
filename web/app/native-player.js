@@ -651,7 +651,7 @@
     heading.textContent='导入其他歌曲';
     body.append(heading);
     renderImportChoices(body);
-    action(body,'导入歌单',()=>{
+    const playlistImport=action(body,'导入歌单',()=>{
       const page=settingsPage('导入歌单');
       action(page,'选择歌单文件',()=>pickFiles('.m3u,.m3u8,.json',importPlaylist));
       action(page,'导出歌单',()=>{
@@ -659,6 +659,9 @@
         listRows.forEach(list=>action(exportPage,list.name,()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>tracks.find(t=>t.id===id)?.path||id).join('\n'))));
       });
     });
+    const playlistImportHint=document.createElement('small');
+    playlistImportHint.textContent='选择歌单文件，用曲库里已有的歌曲创建歌单';
+    playlistImport.append(playlistImportHint);
 
     const options=document.createElement('section');
     options.className='import-scan-options';
@@ -720,11 +723,14 @@
       row.append(radio,copy);
       group.append(row);
     });
-    action(body,'选择歌曲',()=>{
+    const songImport=action(body,'导入歌曲',()=>{
       if(native)return perform('importAudio',{mode:selectedMode});
       if(selectedMode!=='copy')return toast('请在安卓应用中使用此导入方式');
       pickFiles('audio/*',importFiles,true);
     });
+    const songImportHint=document.createElement('small');
+    songImportHint.textContent='选择音频文件，把歌曲添加到曲库';
+    songImport.append(songImportHint);
 
   }
   function appSettings(){
