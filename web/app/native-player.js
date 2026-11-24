@@ -969,7 +969,7 @@
       }
       appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
-        if(el.matches('.lyrics[data-style=apple] p,#musicLyricPanel button,#musicTitle,#musicArtist,#musicAlbum')) {
+        if(el.matches('#homePage.scoring-stage .mode button,#homePage .stage-tool,.lyrics[data-style=apple] p,#musicLyricPanel button,#musicTitle,#musicArtist,#musicAlbum')) {
           el.style.removeProperty('font-size');
           return;
         }

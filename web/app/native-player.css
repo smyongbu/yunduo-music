@@ -442,8 +442,12 @@
 @media(prefers-reduced-motion:reduce){#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{transition:none}}
 #phoneApp #homePage.scoring-stage .playback-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 1.25fr repeat(2,minmax(0,1fr));align-items:center;position:relative;gap:0}
 #phoneApp #homePage.scoring-stage .playback-bar .mode{display:contents}
-#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool){min-height:48px;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;background:none;border:0;padding:0;color:#e3dfed;font-size:11px}
-#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool)::before{content:"";width:22px;height:22px;background:center/contain no-repeat var(--stage-icon)}
+#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool){
+  display:grid;grid-template-rows:24px auto;place-content:center;justify-items:center;gap:4px;
+  width:100%;min-width:0;min-height:48px;margin:0;padding:0;border:0;background:none;
+  font-family:inherit;font-size:calc(12px * var(--lyric-font-scale,1));font-weight:500;line-height:1.25;color:#e3e4e9;
+}
+#phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool)::before{content:"";width:24px;height:24px;background:currentColor;-webkit-mask:var(--stage-icon) center/contain no-repeat;mask:var(--stage-icon) center/contain no-repeat}
 #phoneApp .scoring-stage [data-mode="原唱"]{order:1}
 #phoneApp .scoring-stage .tune{order:2}
 #phoneApp #homePage.scoring-stage #singPlay{
@@ -476,10 +480,10 @@
 }
 #phoneApp .latency-popover label>input[type=range]{flex:1;min-width:0;width:100%;height:48px;margin:0;accent-color:#bcb6ff;cursor:pointer}
 #phoneApp .latency-popover label>output{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-#phoneApp .scoring-stage [data-mode="原唱"]{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 5v11a3 3 0 1 1-2-2.8V6l6 2' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-#phoneApp .scoring-stage .tune{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 7h7m4 0h7M3 17h11m4 0h3 M14 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-#phoneApp .scoring-stage .retry{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5v6h6 M4 10a8 8 0 1 1 2 8' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-#phoneApp .scoring-stage #recordButton{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage [data-mode="原唱"]{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 6.5a3.5 3.5 0 0 1 7 0V11a3.5 3.5 0 0 1-7 0z M5.5 10.5v.5a6.5 6.5 0 0 0 13 0v-.5 M12 17.5V21 M9 21h6' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage .tune{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4v7m0 4v5 M12 4v2m0 4v10 M19 4v10m0 4v2 M3 11h4v4H3z M10 6h4v4h-4z M17 14h4v4h-4z' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage .retry{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4.5v5h5 M4.4 9.2a8.1 8.1 0 1 1 .6 7.1' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#phoneApp .scoring-stage #recordButton{--stage-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.8h12a2.2 2.2 0 0 1 2.2 2.2v12a2.2 2.2 0 0 1-2.2 2.2H6A2.2 2.2 0 0 1 3.8 18V6A2.2 2.2 0 0 1 6 3.8z M8 15v-3m4 3V8m4 7v-5' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 
 /* 歌曲信息与时间在上，进度轨道横跨页头。 */
 #phoneApp #homePage .song-seek-card{
