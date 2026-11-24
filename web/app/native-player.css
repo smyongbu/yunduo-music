@@ -386,8 +386,8 @@
 
 /* 演唱背景延伸至整屏，歌名、歌词和控制区共享左右边距。 */
 #phoneApp #homePage{position:relative;isolation:isolate;background:#111917;overflow-x:hidden;overflow-y:auto}
-#phoneApp #homePage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/cover;filter:blur(32px) saturate(.7);opacity:.53}
-#phoneApp #homePage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(168deg,#101c19a8,#0d171766 46%,#091010f0)}
+#phoneApp #homePage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/cover;filter:blur(55px) saturate(1.15);opacity:.85;background-size:155% 155%}
+#phoneApp #homePage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed)}
 #phoneApp #homePage .pitch-panel[hidden]{display:none}
 #phoneApp #homePage .song-seek-card{display:flex;gap:12px;align-items:center;background:transparent;border-radius:0;padding:0 0 8px;margin:5px 0 10px;height:58px}
 #phoneApp #homePage .song-progress-fill{top:auto;bottom:0;height:2px;background:#69d6ac}
@@ -401,12 +401,6 @@
 #phoneApp #homePage .sing-controls .mode button{background:#ffffff0e;border:1px solid #ffffff22;border-radius:30px;color:#edece5;min-height:48px}
 #phoneApp #homePage .sing-controls .mode button[aria-pressed=true]{background:#365246}
 
-#phoneApp #homePage:has(.lyrics[data-style=apple])::before{
-  opacity:.85;filter:blur(55px) saturate(1.35);background-size:155% 155%;
-}
-#phoneApp #homePage:has(.lyrics[data-style=apple])::after{
-  background:linear-gradient(155deg,#17312e85,#29392d69 48%,#26221bed);
-}
 #phoneApp #homePage>.lyrics[data-style=apple]{
   padding:16px 8px 0;mask-image:linear-gradient(transparent,#000 8%,#000 83%,transparent);
 }
@@ -430,10 +424,8 @@
 #phoneApp .stage-tool,#phoneApp .latency-popover,#phoneApp .sing-feedback[hidden]{display:none}
 #phoneApp #homePage.scoring-stage{
   --stage-inset:clamp(14px,4.5cqw,22px);
-  padding-inline:var(--stage-inset);color:#f4f3ff;background:#191a43;
+  padding-inline:var(--stage-inset);color:#f4f3ff;
 }
-#phoneApp #homePage.scoring-stage::before{opacity:.22;filter:blur(42px) saturate(.55)}
-#phoneApp #homePage.scoring-stage::after{background:radial-gradient(ellipse at 75% 50%,#9e95c42b,transparent 62%),linear-gradient(155deg,#191b51e8,#393851c9 52%,#1b1b46f5)}
 #phoneApp #homePage.scoring-stage .song-progress-fill{background:#a29bff}
 #phoneApp #homePage.scoring-stage .song-seek-card{margin-bottom:clamp(8px,2vh,24px)}
 #phoneApp #homePage>.sing-feedback{flex:none;margin:0 calc(-1 * var(--stage-inset)) 4px}
