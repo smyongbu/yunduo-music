@@ -505,63 +505,9 @@
     let songs=await perform('queue');
     if(!Array.isArray(songs))return;
     const body=openTool('播放队列');
-    const tabs=document.createElement('div');
-    tabs.className='queue-tabs';
-    const toolbar=document.createElement('div');
-    toolbar.className='queue-toolbar';
-    const mode=button('',()=>perform('mode'));
-    mode.className='queue-mode';
-    const saveQueue=iconButton('保存到歌单','save',()=>{
-      const picker=openTool('保存到歌单');
-      listRows.forEach(p=>action(picker,p.name,async()=>{
-        const ids=Array.from(new Set([...p.songs,...songs.map(s=>s.id)]));
-        if(await perform('playlistSave',{id:p.id,name:p.name,songs:ids})!==null){
-          toast('已保存到「'+p.name+'」');await openPlaybackQueue();
-        }
-      }));
-      if(!listRows.length)info(picker,'暂无歌单');
-    });
-    const addSong=iconButton('添加歌曲','add',()=>{
-      const picker=openTool('添加歌曲');
-      const search=input(picker,'搜索歌名或歌手','','search');
-      const choices=document.createElement('div');
-      picker.append(choices);
-      const existing=new Set(songs.map(s=>s.id));
-      function showChoices(){
-        choices.replaceChildren();
-        const query=search.value.trim().toLowerCase();
-        for(const song of tracks){
-          if(existing.has(song.id)||![song.title,song.artist].some(s=>s?.toLowerCase().includes(query)))continue;
-          const add=action(choices,[song.title,song.artist].filter(Boolean).join(' - '),async()=>{
-            add.disabled=true;
-            if(await perform('enqueue',{id:song.id})!==null)await openPlaybackQueue();
-            else add.disabled=false;
-          });
-        }
-        if(!choices.childElementCount)info(choices,query?'没有可添加的匹配歌曲':'曲库歌曲均已加入队列');
-      }
-      search.oninput=showChoices;showChoices();
-    });
-    const clear=iconButton('清空队列','trash',()=>{
-      const confirm=openTool('清空播放队列');
-      const accept=action(confirm,'确认清空 '+songs.length+' 首歌曲',async()=>{
-        accept.disabled=true;
-        for(const song of songs){
-          if(await perform('queueRemove',{id:song.id})===null)break;
-        }
-        await openPlaybackQueue();
-      });
-      action(confirm,'取消',openPlaybackQueue);
-    });
-    toolbar.append(mode,saveQueue,addSong,clear);
     const list=document.createElement('div');
     list.className='queue-tracks';
-    body.append(tabs,toolbar,list);
-    const history=browserHistories.slice().sort((a,b)=>b.at-a.at)
-      .map(h=>tracks.find(t=>t.id===h.id)).filter(Boolean);
-    const playlists=listRows.filter(p=>sourceRecords['playlist:'+p.id]);
-    const pages=[['正在播放',()=>songs],['已播歌曲',()=>history],['已播歌单',()=>playlists]];
-    let selected=0;
+    body.append(list);
     function iconButton(label,icon,fn){
       const b=button('',fn);
       b.setAttribute('aria-label',label);
@@ -569,51 +515,33 @@
       return b;
     }
     function render(){
-      tabs.replaceChildren();
-      pages.forEach(([name,items],index)=>{
-        const tab=button(name,()=>{selected=index;list.scrollTop=0;render()});
-        const count=document.createElement('small');
-        count.textContent=items().length;
-        tab.append(count);
-        tab.setAttribute('aria-pressed',String(selected===index));
-        tabs.append(tab);
-      });
-      toolbar.hidden=selected!==0;
-      saveQueue.disabled=clear.disabled=!songs.length;
       list.replaceChildren();
-      if(selected===2){
-        playlists.forEach(p=>list.append(button(p.name,()=>{
-          sheet.close();filter={type:'playlist',id:p.id,name:p.name};libraryScope='all';libraryCategory='songs';navigate('library');
-        })));
-      }else{
-        const items=pages[selected][1]();
-        for(const song of items){
-          const row=document.createElement('div');
-          row.className='queue-track';
-          row.dataset.songId=song.id;
-          const title=button(song.title,async()=>{
-            if(await perform('play',{id:song.id,queue:items.map(t=>t.id)})!==null)sheet.close();
-          });
-          title.className='queue-song';
-          title.dataset.userText='';
-          const artist=document.createElement('span');
-          artist.textContent=song.artist?' - '+song.artist:'';
-          title.append(artist);
-          const favorite=iconButton('收藏 '+song.title,'heart',async()=>{
-            favorite.disabled=true;
-            try{await perform('favorite',{id:song.id});paintQueueState()}finally{favorite.disabled=false}
-          });
-          favorite.className='queue-heart';
-          row.append(title,favorite);
-          if(selected===0)row.append(iconButton('移出队列 '+song.title,'close',async()=>{
-            if(await perform('queueRemove',{id:song.id})===null)return;
-            songs=songs.filter(t=>t.id!==song.id);
-            render();
-          }));
-          list.append(row);
-        }
+      for(const song of songs){
+        const row=document.createElement('div');
+        row.className='queue-track';
+        row.dataset.songId=song.id;
+        const title=button(song.title,async()=>{
+          if(await perform('play',{id:song.id,queue:songs.map(t=>t.id)})!==null)sheet.close();
+        });
+        title.className='queue-song';
+        title.dataset.userText='';
+        const artist=document.createElement('span');
+        artist.textContent=song.artist?' - '+song.artist:'';
+        title.append(artist);
+        const favorite=iconButton('收藏 '+song.title,'heart',async()=>{
+          favorite.disabled=true;
+          try{await perform('favorite',{id:song.id});paintQueueState()}finally{favorite.disabled=false}
+        });
+        favorite.className='queue-heart';
+        row.append(title,favorite);
+        row.append(iconButton('移出队列 '+song.title,'close',async()=>{
+          if(await perform('queueRemove',{id:song.id})===null)return;
+          songs=songs.filter(t=>t.id!==song.id);
+          render();
+        }));
+        list.append(row);
       }
-      if(!list.childElementCount)info(list,['队列为空','暂无播放历史','暂无已播歌单'][selected]);
+      if(!list.childElementCount)info(list,'队列为空');
       paintQueueState();
     }
     render();
@@ -621,14 +549,6 @@
   }
   function paintQueueState(){
     if(!sheet.open||sheet.dataset.title!=='播放队列')return;
-    const mode=sheet.querySelector('.queue-mode');
-    if(!mode)return;
-    const source=$('#musicRepeat');
-    const name=source.getAttribute('aria-label');
-    if(mode.dataset.mode!==name){
-      mode.replaceChildren(source.querySelector('svg').cloneNode(true),name);
-      mode.dataset.mode=name;
-    }
     const favorites=listRows.find(p=>p.id==='1')?.songs||[];
     for(const row of sheet.querySelectorAll('.queue-track')){
       const current=row.dataset.songId===String(activeId);
