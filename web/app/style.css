@@ -159,7 +159,7 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .library-song .song-more{padding:0;width:36px;min-height:48px;background:transparent;color:#e6e6e6;font-size:27px;border-radius:50%}
  .library-group-title{font-size:15px;color:var(--player-accent, #00e887);padding:22px 0 8px}
  .library-page>.hint{font-size:11px;color:#76767a;margin-top:24px}
- .mini-player{position:absolute;left:0;right:0;bottom:70px;height:74px;z-index:3;background:#181818f5;display:flex;align-items:center;padding:8px 16px;gap:8px;border-radius:18px 18px 0 0;border-bottom:1px solid #ffffff08}
+ .mini-player{position:absolute;left:0;right:0;bottom:70px;height:74px;z-index:3;background:#181818f5;display:flex;align-items:center;padding:8px 16px;gap:8px;border-bottom:1px solid #ffffff08}
  .mini-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:transparent;text-align:left;padding:0}
  .mini-open>span:last-child{min-width:0;flex:1}
  .mini-open strong{display:block;font-size:14px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -201,7 +201,7 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .library-heading{margin-top:10px}
  .mini-cover,.mini-cover[data-art]{border-radius:9px;background:#314943;color:#bad5c8}
  .mini-cover[data-art="1"]{background:#57454c}.mini-cover[data-art="2"]{background:#354554}.mini-cover[data-art="3"]{background:#554d36}.mini-cover[data-art="4"]{background:#54414b}
- .mini-player{border-radius:18px 18px 0 0;background:#181818;border:0}
+ .mini-player{background:#181818;border:0}
  .search-box{border-radius:26px}.pill,.primary,.model-option,.volume-popover{border-radius:16px}.source,.track,.now-song{border-radius:22px}dialog{border-radius:26px}
  .disc{background:#303033}.disc div{background:#45454a}.disc div::after{background:#171719}
  .flat-back{background:transparent;color:#b7b7bc;font-size:13px;padding:0;margin-bottom:12px}
