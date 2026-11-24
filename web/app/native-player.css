@@ -545,3 +545,12 @@
 #phoneApp #musicTools .scan-size-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 8px}
 #phoneApp .scan-size-field output{white-space:nowrap;font-variant-numeric:tabular-nums}
 #phoneApp .scan-size-field input[type=range]{grid-column:1/-1;min-width:0;min-height:48px}
+#phoneApp #musicTools[data-title="导入音乐"] :is(.import-entry,.import-scan-options .tool-action){
+  position:relative;padding:12px 16px 12px 50px;background:transparent;color:inherit;border:0;
+  border-bottom:1px solid #80998c40;border-radius:0
+}
+#phoneApp #musicTools[data-title="导入音乐"] .import-entry{background:#608d7415;border-radius:10px}
+#phoneApp #musicTools[data-title="导入音乐"] .import-scan-options .tool-action{min-height:50px}
+#phoneApp #musicTools[data-title="导入音乐"] :is(.import-entry,.import-scan-options .tool-action)>.ui-icon{
+  position:absolute;left:15px;top:50%;transform:translateY(-50%);width:22px;height:22px;color:#49bc91;fill:currentColor
+}

@@ -680,6 +680,7 @@
     const playlistImportHint=document.createElement('small');
     playlistImportHint.textContent='选择歌单文件，用曲库里已有的歌曲创建歌单';
     playlistImport.append(playlistImportHint);
+    playlistImport.prepend(uiIcon("playlist-picker"));playlistImport.classList.add("import-entry");
 
     const options=document.createElement('section');
     options.className='import-scan-options';
@@ -687,8 +688,8 @@
     title.textContent='扫描设置';
     options.append(title);
     body.append(options);
-    action(options,'黑名单',()=>settingEntry(body,'黑名单'));
-    action(options,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}});
+    action(options,'黑名单',()=>settingEntry(body,'黑名单')).prepend(uiIcon('filter'));
+    action(options,'恢复已移除歌曲',async()=>{if(await saveWebSetting('hiddenIds',[])){deletedSongs.clear();if(native)await perform('library');renderLibrary();toast('已恢复曲库隐藏歌曲')}}).prepend(uiIcon('history'));
 
   }
   function importOtherSongs(){
@@ -733,6 +734,7 @@
     const songImportHint=document.createElement('small');
     songImportHint.textContent='选择音频文件，把歌曲添加到曲库';
     songImport.append(songImportHint);
+    songImport.prepend(uiIcon("note"));songImport.classList.add("import-entry");
 
   }
   function appSettings(){
