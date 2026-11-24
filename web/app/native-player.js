@@ -186,7 +186,11 @@
     $('#musicSeek').style.setProperty('--elapsed',(duration?Math.min(100,position/duration*100):0)+'%');
     $('#musicElapsed').textContent=time(position);$('.music-times span:last-child').textContent=time(duration);
     $('.song-seek-card').style.setProperty('--song-progress',(duration?position/duration*100:0)+'%');
-    ['#musicPlay','#miniPlay','#singPlay'].forEach(s=>{setUiIcon($(s), playing ? 'pause' : 'play');$(s).setAttribute('aria-label',playing?'暂停':'播放')});
+    ['#musicPlay','#miniPlay','#singPlay'].forEach(selector=>{
+      const icon=playing?'pause':'play';
+      setUiIcon($(selector),selector==='#singPlay'?'sing-'+icon:icon);
+      $(selector).setAttribute('aria-label',playing?'暂停':'播放');
+    });
     syncPlaybackMode();
     setUiIcon($('#musicRepeat'), modeIcons[native?data.mode-1:data.mode] || 'repeat');$('#musicRepeat').setAttribute('aria-label',['列表循环','随机播放','单曲循环'][native?data.mode-1:data.mode]||'列表循环');
     setUiIcon($('#musicFavorite'), data.favorite ? 'favorite' : 'heart');$('#musicFavorite').setAttribute('aria-pressed',String(!!data.favorite));

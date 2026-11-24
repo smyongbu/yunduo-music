@@ -95,4 +95,11 @@
     </g>
   </symbol>
   <symbol id="trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M9 3h6M6 9l1 11h10l1-11M10 10v6m4-6v6"/></g></symbol>
+  <symbol id="sing-play" viewBox="0 0 24 24">
+    <path d="M7.5 6.5 Q7.5 3.7 10 5.1 L18 10.1 Q21 12 18 13.9 L10 18.9 Q7.5 20.3 7.5 17.5 Z"/>
+  </symbol>
+  <symbol id="sing-pause" viewBox="0 0 24 24">
+    <rect x="5" y="4" width="5" height="16" rx="2.5"/>
+    <rect x="14" y="4" width="5" height="16" rx="2.5"/>
+  </symbol>
 </svg>
