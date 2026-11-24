@@ -172,17 +172,24 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
         connected=!!hz;
       }
       ctx.stroke();
-      // 压缩响度峰值，让连续的强音也保留起伏和上下留白。
-      const height = i => {
-        const level = Math.max(0, frames[i]?.[1] || 0);
-        return h * .065 * level / (level + .22);
-      };
+      const barStride = Math.max(1, Math.ceil(5 / (w * step / 6)));
+      const barWidth = Math.min(3, w * step * barStride / 9);
+      const middle = h * .85;
       ctx.save();
-      ctx.globalAlpha = track ? .38 : .66;
-      ctx.fillStyle=color; ctx.beginPath();ctx.moveTo(x(start),h*.85);
-      for(let i=start;i<=end;i++)ctx.lineTo(x(i),h*.85-height(i));
-      for(let i=end;i>=start;i--)ctx.lineTo(x(i),h*.85+height(i));
-      ctx.closePath();ctx.fill();ctx.restore();
+      ctx.globalAlpha = track ? .38 : .78;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = Math.floor(start / barStride) * barStride; i <= end; i += barStride) {
+        let level = 0;
+        for (let j = i; j < i + barStride; j++) {
+          level = Math.max(level, frames[j]?.[1] || 0);
+        }
+        const height = h * .065 * level / (level + .22);
+        if (height < .5) continue;
+        ctx.roundRect(x(i) - barWidth / 2, middle - height, barWidth, 2 * height, barWidth / 2);
+      }
+      ctx.fill();
+      ctx.restore();
     }
     ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff16';ctx.setLineDash([2,6]);
     ctx.beginPath();
