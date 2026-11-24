@@ -382,11 +382,6 @@
 #phoneApp #homePage>.lyrics p{flex:none;margin:0;overflow-wrap:anywhere}
 #phoneApp #homePage>.lyrics[data-style=standard] p{padding:8px 2px;font-size:17px;line-height:1.6;color:#999e9c}
 #phoneApp #homePage>.lyrics[data-style=standard] p.current{font-weight:650;color:#65e7af}
-#phoneApp #homePage>.lyrics[data-style=ktv]{justify-content:center;gap:24px;padding:16px;overflow:auto}
-#phoneApp #homePage>.lyrics[data-style=ktv] p{display:none;font-weight:750;line-height:1.45}
-#phoneApp #homePage>.lyrics[data-style=ktv] p.current{display:block;text-align:left;font-size:clamp(24px,7.3cqw,34px);color:#ebf3ef}
-#phoneApp #homePage>.lyrics[data-style=ktv] p.upcoming{display:block;text-align:right;font-size:clamp(19px,5.7cqw,27px);color:#a2aca7}
-#phoneApp #homePage>.lyrics[data-style=ktv] .current span{background:linear-gradient(90deg,#52f1b3 var(--fill,0%),#ebf3ef var(--fill,0%));background-clip:text;-webkit-background-clip:text;color:transparent}
 
 
 /* 演唱背景延伸至整屏，歌名、歌词和控制区共享左右边距。 */
@@ -403,10 +398,6 @@
 #phoneApp #homePage>.lyrics[data-style]{mask-image:linear-gradient(transparent,#000 10%,#000 88%,transparent);padding-inline:2px}
 #phoneApp #homePage>.lyrics[data-style=standard] p{font-size:19px;line-height:1.55;padding:12px 6px;color:#b9c2bc;text-wrap:balance}
 #phoneApp #homePage>.lyrics[data-style=standard] p.current{color:#adf1ce;font-weight:700}
-#phoneApp #homePage>.lyrics[data-style=ktv]{gap:18px;mask-image:none;align-items:stretch}
-#phoneApp #homePage:has(.sing-art img)>.lyrics[data-style=ktv]:has(p)::before{content:"";width:clamp(84px,19cqh,158px);aspect-ratio:1;align-self:flex-start;background:var(--stage-art) center/cover;border-radius:8px;margin-bottom:8px;box-shadow:0 6px 20px #0004;flex-shrink:0}
-#phoneApp #homePage>.lyrics[data-style=ktv] p{text-wrap:balance}
-#phoneApp #homePage>.lyrics[data-style=ktv] p.upcoming{text-align:left;color:#bdc5bf;font-size:clamp(17px,5cqw,23px)}
 #phoneApp #homePage .sing-controls .mode button{background:#ffffff0e;border:1px solid #ffffff22;border-radius:30px;color:#edece5;min-height:48px}
 #phoneApp #homePage .sing-controls .mode button[aria-pressed=true]{background:#365246}
 

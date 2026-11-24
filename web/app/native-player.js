@@ -189,7 +189,7 @@
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
   const lyricStyle=$('#lyricStyle');
-  lyricStyle.value=localStorage.getItem('karaoke-lyric-style')||'standard';
+  lyricStyle.value=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
   let wheelDistance=0,wheelIdle=0,touchY=null;
   function stepLyric(direction){
@@ -245,7 +245,6 @@
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'伴奏'].filter(Boolean).join(' · ')+(recording?' · 录音中 '+time(session.seconds):'');
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
-    const ktv=root.dataset.style==='ktv';
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
       root.dataset.lines=key;
       root.dataset.layout=root.dataset.style;
@@ -255,14 +254,7 @@
       for(const line of lines){
         const row=document.createElement('p');
         row.dataset.time=line.time;
-        if(ktv){
-          const tokens=line.words?.length?line.words.map(word=>word.text):Array.from(line.text);
-          for(const token of tokens){
-            const span=document.createElement('span');
-            span.textContent=token;
-            row.append(span);
-          }
-        }else row.textContent=line.text;
+        row.textContent=line.text;
         root.append(row);
       }
     }
@@ -279,22 +271,11 @@
           rows[i].classList.toggle('pending',i>index);
         }
       }
-      if(!ktv && rows[index]){
+      if(rows[index]){
         const apple=root.dataset.style==='apple';
         const top=apple?rows[index].offsetTop-root.clientHeight*.18:
           rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
         root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
-      }
-    }
-    if(ktv && index>=0){
-      const line=lines[index],tokens=rows[index].children;
-      const start=Number(line.time),end=Number(lines[index+1]?.time??data.duration);
-      const interval=Math.max(.01,end-start)/Math.max(1,tokens.length);
-      for(let i=0;i<tokens.length;i++){
-        const from=Number(line.words?.[i]?.time??(start+i*interval));
-        const until=Number(line.words?.[i+1]?.time??(line.words?.length?end:from+interval));
-        const fill=Math.max(0,Math.min(1,(position-lyricOffset-from)/Math.max(.01,until-from)));
-        tokens[i].style.setProperty('--fill',fill*100+'%');
       }
     }
     $('.pitch-panel').hidden=!recording&&!session.reference?.length&&!session.pitches?.length;
