@@ -198,7 +198,11 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
-      const delay=input(body,'校准麦克风延迟（毫秒）',localStorage.getItem('sing-delay-ms')||'0','number');
+      const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
+      const valueBox=document.createElement('span');
+      valueBox.className='delay-value';
+      delay.before(valueBox);
+      valueBox.append(delay,'毫秒');
       delay.min=0;delay.max=800;delay.step=10;
       delay.oninput=()=>{if(delay.value && delay.validity.valid)localStorage.setItem('sing-delay-ms',delay.value);};
       delay.onchange=()=>{delay.value=Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10));localStorage.setItem('sing-delay-ms',delay.value);};

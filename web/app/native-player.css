@@ -488,3 +488,16 @@
 #phoneApp .latency-popover select{background:#25253d;color:white;border-radius:6px;padding:6px}
 #phoneApp .latency-popover input[type=checkbox]{width:18px;min-height:18px;accent-color:#bcb6ff}
 #phoneApp .latency-popover label:last-child{justify-content:flex-start}
+#musicTools[data-title="演唱设置"] #toolBody{display:grid;gap:0}
+#musicTools[data-title="演唱设置"] #toolBody>label{
+  display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;
+  justify-content:stretch;gap:12px;width:100%;margin:0;padding:7px 0;
+  font-size:14px;color:inherit;line-height:1.4
+}
+#musicTools[data-title="演唱设置"] #toolBody>label+label{border-top:1px solid #8883}
+#musicTools[data-title="演唱设置"] :is(.delay-value,#lyricStyle){
+  box-sizing:border-box;width:100%;min-height:48px;border:1px solid #8885;border-radius:9px;
+  background:#80808812;color:inherit;padding:0 10px;font:inherit
+}
+#musicTools[data-title="演唱设置"] .delay-value{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}
+#musicTools[data-title="演唱设置"] .delay-value input[type=number]{width:0;flex:1;min-width:0;height:46px;padding:0;border:0;background:transparent;color:inherit;font-size:14px}
