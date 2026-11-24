@@ -652,7 +652,8 @@
     size.max='102400';
     size.step='1';
     const sizeValue=document.createElement('output');
-    size.after(sizeValue);
+    size.parentElement.classList.add('scan-size-field');
+    size.before(sizeValue);
     const updateSize=()=>{sizeValue.textContent=Number(size.value)===0?'不限制':size.value+' KB'};
     size.oninput=updateSize;
     updateSize();
