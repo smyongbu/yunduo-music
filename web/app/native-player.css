@@ -482,3 +482,9 @@
 #phoneApp .song-rail i{position:relative;width:var(--song-progress);background:#dedaff}
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#f4f1ff}
 #phoneApp .song-rail:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
+
+#phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;width:min(260px,92%);gap:6px;padding:14px}
+#phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+#phoneApp .latency-popover select{background:#25253d;color:white;border-radius:6px;padding:6px}
+#phoneApp .latency-popover input[type=checkbox]{width:18px;min-height:18px;accent-color:#bcb6ff}
+#phoneApp .latency-popover label:last-child{justify-content:flex-start}

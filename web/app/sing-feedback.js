@@ -11,14 +11,17 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const tune=document.createElement('button'), retry=document.createElement('button');
   tune.className='stage-tool tune'; tune.textContent='调音'; tune.setAttribute('aria-expanded','false');
   retry.className='stage-tool retry'; retry.textContent='重唱';
-  const settings=document.createElement('label');
+  const settings=document.createElement('section');
   settings.className='latency-popover'; settings.hidden=true;
-  settings.innerHTML='本人人声 <input type="range" min="0" max="100" value="0" aria-label="本人人声音量"><output>0%</output>';
+  settings.innerHTML=`<strong>人声美化</strong>
+    <label>音色<select aria-label="人声音色"><option value="natural">自然</option><option value="warm">温暖</option><option value="bright">明亮</option></select></label>
+    <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
+    <label><input type="checkbox" aria-label="耳机试听">耳机试听</label>`;
   bar.append(tune,retry,settings);
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
     tune.setAttribute('aria-expanded',String(!settings.hidden));
-    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('input').focus();}
+    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('select').focus();}
   };
   page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
     settings.hidden=true;tune.setAttribute('aria-expanded','false');
@@ -26,12 +29,24 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   retry.onclick=()=>{audio.currentTime=0;results.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const status = view.querySelector('output');
-  const voiceVolume=settings.querySelector('input');
-  let monitor, delayMs=0;
-  voiceVolume.oninput=()=>{
-    settings.querySelector('output').textContent=voiceVolume.value+'%';
-    if(monitor)monitor.gain.setTargetAtTime(Number(voiceVolume.value)/100,context.currentTime,.015);
-  };
+  const tone=settings.querySelector('select'), room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
+  tone.value=localStorage.getItem('sing-tone') || 'natural';
+  if(!tone.value)tone.value='natural';
+  room.value=localStorage.getItem('sing-reverb') || '0';
+  let monitor, warmth, clarity, wet, delayMs=0;
+  function updateEffects(){
+    settings.querySelector('output').textContent=room.value+'%';
+    if(!monitor)return;
+    const now=context.currentTime;
+    warmth.gain.setTargetAtTime(tone.value==='warm'?4:tone.value==='bright'?-2:0,now,.025);
+    clarity.gain.setTargetAtTime(tone.value==='bright'?4:tone.value==='warm'?-2:0,now,.025);
+    wet.gain.setTargetAtTime(Number(room.value)/100*.65,now,.025);
+    monitor.gain.setTargetAtTime(listen.checked ? .65 : 0,now,.025);
+  }
+  tone.onchange=()=>{localStorage.setItem('sing-tone',tone.value);updateEffects();};
+  room.oninput=()=>{localStorage.setItem('sing-reverb',room.value);updateEffects();};
+  listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('开始跟唱后可用耳机试听');};
+  updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;
   const cache = new Map();
@@ -156,9 +171,20 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       const analyser=context.createAnalyser(); analyser.fftSize=2048;
       const source=context.createMediaStreamSource(mic);
       source.connect(analyser);
-      monitor=context.createGain();
-      monitor.gain.value=Number(voiceVolume.value)/100;
-      source.connect(monitor).connect(context.destination);
+      warmth=context.createBiquadFilter();warmth.type='lowshelf';warmth.frequency.value=300;
+      clarity=context.createBiquadFilter();clarity.type='highshelf';clarity.frequency.value=3000;
+      const reverb=context.createConvolver();
+      const impulse=context.createBuffer(2,Math.round(context.sampleRate*1.25),context.sampleRate);
+      for(let ch=0;ch<2;ch++){
+        const channel=impulse.getChannelData(ch);
+        for(let i=0;i<channel.length;i++)channel[i]=(Math.random()*2-1)*Math.pow(1-i/channel.length,3);
+      }
+      reverb.buffer=impulse;
+      wet=context.createGain();monitor=context.createGain();monitor.gain.value=0;
+      source.connect(warmth).connect(clarity).connect(monitor);
+      clarity.connect(reverb).connect(wet).connect(monitor);
+      monitor.connect(context.destination);
+      updateEffects();
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
