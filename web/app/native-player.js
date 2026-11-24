@@ -408,7 +408,6 @@
     $('#libraryFilter').onclick=()=>{const b=openTool('筛选歌曲');[['all','全部歌曲'],['history','播放历史'],['recent','最近新增']].forEach(([scope,label])=>action(b,label,()=>{libraryScope=scope;filter=null;sheet.close();renderLibrary()}))};
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
-    const modeChange=$('#drawerKaraokeToggle').onclick;$('#drawerKaraokeToggle').onclick=()=>{modeChange();save()};
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
     const recordings=button('录音作品',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
     const exitItem=appRoot.querySelector('[data-drawer="exit"]');exitItem.onclick=()=>{closeLibraryDrawer();perform(native?'exit':'pause')};
@@ -550,7 +549,7 @@
   function quickSettings(){
     const body=openTool('简单设置');
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
-    karaoke.onchange=()=>{if(karaoke.checked===listenOnly)$('#drawerKaraokeToggle').click();karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
+    karaoke.onchange=()=>{if(karaoke.checked===listenOnly){setKaraokeMode(karaoke.checked);save()}karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const models=document.createElement('section');
     models.className='quick-models';
     const summary=document.createElement('h3');

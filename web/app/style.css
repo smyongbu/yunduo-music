@@ -251,8 +251,6 @@ body:has(>#phoneApp){margin:0;height:100dvh}
 #phoneApp{
  .mode-switch{margin-left:auto;width:36px;height:22px;border-radius:20px;background:#55555b;position:relative;flex-shrink:0}
  .mode-switch:after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff}
- #drawerKaraokeToggle[aria-checked=true] .mode-switch{background:var(--player-accent, #00e887)}
- #drawerKaraokeToggle[aria-checked=true] .mode-switch:after{left:17px;background:#092819}
 }
 
 /* 音乐播放页独立于K歌页，只共享播放状态。 */

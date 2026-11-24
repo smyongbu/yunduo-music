@@ -277,7 +277,6 @@ function closeLibraryDrawer(){
  $('#libraryMenu').setAttribute('aria-expanded','false');$('#libraryMenu').focus({preventScroll:true});
 }
 function openLibraryDrawer(){
- $('#drawerKaraokeToggle').setAttribute('aria-checked',String(!listenOnly));
  $('#drawerSong').textContent=$('#singTitle').textContent;
  $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
  $('#libraryDrawer').hidden=false;$('#drawerBackdrop').hidden=false;
@@ -302,8 +301,7 @@ $('#libraryDrawer').addEventListener('keydown',e=>{
  if(e.key==='Tab'){const buttons=Array.from($('#libraryDrawer').querySelectorAll('button'));const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
 });
 
-$('#drawerKaraokeToggle').onclick=()=>{
- const enable=listenOnly;
+function setKaraokeMode(enable){
  listenOnly=!enable;editMode=false;checkedSongs.clear();
  appRoot.classList.toggle('listen-only',listenOnly);appRoot.classList.remove('edit-mode');
  $('#karaokeMode').checked=enable;$('#listenOnly').checked=!enable;$('#editMode').checked=false;
@@ -312,8 +310,6 @@ $('#drawerKaraokeToggle').onclick=()=>{
 
  if(listenOnly&&recording)$('#recordButton').click();
  renderLibrary();
- $('#drawerKaraokeToggle').setAttribute('aria-checked',String(enable));
- $('#drawerKaraokeToggle').focus({preventScroll:true});
 };
 
 function syncMusicPlayer(){
