@@ -498,3 +498,5 @@
 }
 #musicTools[data-title="演唱设置"] .delay-value{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}
 #musicTools[data-title="演唱设置"] .delay-value input[type=number]{width:0;flex:1;min-width:0;height:46px;padding:0;border:0;background:transparent;color:inherit;font-size:14px}
+
+#musicTools .delay-slider{width:100%;min-width:0;height:48px;margin:0;accent-color:var(--player-accent,#00e887)}

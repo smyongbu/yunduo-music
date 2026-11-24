@@ -200,8 +200,22 @@
       delay.before(valueBox);
       valueBox.append(delay,'毫秒');
       delay.min=0;delay.max=800;delay.step=10;
-      delay.oninput=()=>{if(delay.value && delay.validity.valid)localStorage.setItem('sing-delay-ms',delay.value);};
-      delay.onchange=()=>{delay.value=Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10));localStorage.setItem('sing-delay-ms',delay.value);};
+      const slider=document.createElement('input');
+      slider.type='range';slider.min=delay.min;slider.max=delay.max;slider.step=delay.step;
+      slider.value=delay.value;
+      slider.className='delay-slider';
+      slider.setAttribute('aria-label','麦克风延迟校准（毫秒）');
+      body.append(slider);
+      function saveDelay(value){
+        delay.value=slider.value=value;
+        slider.setAttribute('aria-valuetext',value+' 毫秒');
+        localStorage.setItem('sing-delay-ms',value);
+      }
+      slider.setAttribute('aria-valuetext',slider.value+' 毫秒');
+      slider.oninput=()=>saveDelay(slider.value);
+      delay.oninput=()=>{if(delay.value && delay.validity.valid)saveDelay(delay.value);};
+      delay.onchange=()=>saveDelay(Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10)));
+
     }
   };
   lyricStyle.value=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
