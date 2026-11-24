@@ -341,16 +341,19 @@ class ComposeActivity : BaseMusicActivity() {
         }
         emit("library", data); return data
     }
-    private suspend fun playKaraoke(original:Song,kind:String,position:Long){
+    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original)){
         require(kind in setOf("original","accompaniment")){"音轨类型无效"}
         val service=MusicServiceRemote.service?:error("播放服务尚未就绪")
-        val song=if(kind=="original")original else {
-            val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
-            Song.Remote(original.title,original.album,original.artist,original.duration,Uri.fromFile(file).toString(),file.length(),original.year,original.genre,original.track,original.dateModified,"","")
+        val items=order.map { item ->
+            val song=if(kind=="original")item else {
+                val file=withContext(Dispatchers.IO){separation.accompaniment(item)}
+                Song.Remote(item.title,item.album,item.artist,item.duration,Uri.fromFile(file).toString(),file.length(),item.year,item.genre,item.track,item.dateModified,"","")
+            }
+            generatedSources[song.id]=item.id;karaokeTracks[song.id]=kind
+            if(song.isRemote())remoteSongs[song.id.toString()]=song
+            song
         }
-        generatedSources[song.id]=original.id;karaokeTracks[song.id]=kind
-        if(song.isRemote())remoteSongs[song.id.toString()]=song
-        service.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))
+        service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
         if(position>0)service.playback.seek(position)
         if(separation.result(original).optString("status")=="ready")withContext(Dispatchers.IO){karaoke.prepareReference(separation.vocals(original))}
     }
@@ -385,7 +388,10 @@ class ComposeActivity : BaseMusicActivity() {
                         "separationPause" -> { separation.pause(); true }
                         "separationModelSelect" -> separation.selectModel(args.getString("modelId"))
                         "separationPlay" -> {
-                            playKaraoke(resolve(args.getString("id")),"accompaniment",0);true
+                            val original=resolve(args.getString("id"))
+                            val ids=args.optJSONArray("queue")
+                            val order=if(ids==null)listOf(original) else (0 until ids.length()).map{resolve(ids.getString(it))}
+                            playKaraoke(original,"accompaniment",0,order.ifEmpty{listOf(original)});true
                         }
                         "karaokeTrack" -> {val current=MusicStateSource.currentPlaybackUiState.song;val wasPlaying=MusicStateSource.currentPlaybackUiState.isPlaying;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;playKaraoke(resolve(id.toString()),args.getString("track"),MusicStateSource.currentProgressState.position);if(!wasPlaying)MusicServiceRemote.service?.playback?.pause();true}
                         "recordStart" -> {val current=MusicStateSource.currentPlaybackUiState.song;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;val original=resolve(id.toString());if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){recordingPermissionSong=original.id.toString();microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);JSONObject().put("pending",true)}else{startRecording(original);true}}

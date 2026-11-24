@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   section.className='dev-test-panel';
   const heading=document.createElement('h2');heading.textContent='功能测试';
   const actions=document.createElement('div');actions.className='size-switch';
-  [['通知栏预览','notification'],['播放队列','queue']].forEach(([title,kind])=>{
+  [['通知栏预览','notification']].forEach(([title,kind])=>{
     const button=document.createElement('button');button.type='button';button.textContent=title;
     button.onclick=()=>window.dispatchEvent(new CustomEvent('karaoke-dev-test',{detail:kind}));
     actions.append(button);
