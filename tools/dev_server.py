@@ -44,6 +44,7 @@ def completed_sample():
 def shell():
     text = (PREVIEW / "打开预览.html").read_text(encoding="utf-8")
     if PITCH_COMPARISON.is_file():
+        text = text.replace('</head>', '<meta name="waveform-comparison" content="/dev-local/waveform-comparison.html"></head>', 1)
         text = text.replace('</head>', '<meta name="pitch-comparison" content="/dev-local/pitch-comparison.html"></head>', 1)
     text = text.replace('</head>', '<link rel="stylesheet" href="app/native-player.css"><link rel="stylesheet" href="app/preview-shell.css"><script src="app/preview-shell.js"></script></head>')
     text = text.replace('</body>', '<script src="app/translations.js"></script><script src="app/native-player.js"></script></body>')
@@ -61,8 +62,8 @@ class Handler(BaseHTTPRequestHandler):
                 data, mime = shell(), "text/html"
             elif route == '/dev-local/songs.json':
                 data, mime = (ROOT / 'tools/dev-media/local/songs.json').read_bytes(), 'application/json'
-            elif route == '/dev-local/pitch-comparison.html':
-                data, mime = (ROOT / 'tools/pitch-comparison.html').read_bytes(), 'text/html'
+            elif route in ('/dev-local/pitch-comparison.html', '/dev-local/waveform-comparison.html'):
+                data, mime = (ROOT / 'tools' / Path(route).name).read_bytes(), 'text/html'
             elif route == '/dev-local/pitch-comparison.json':
                 data, mime = PITCH_COMPARISON.read_bytes(), 'application/json'
             elif match := re.fullmatch(r'(/dev-local/[0-9]+[.](?:mp3|wav)|/dev-fixtures/completed/vocals.wav)/pitch/(rmvpe|crepe)[.]json', route):

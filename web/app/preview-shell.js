@@ -39,10 +39,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     button.onclick=()=>window.dispatchEvent(new CustomEvent('karaoke-dev-test',{detail:kind}));
     actions.append(button);
   });
-  const comparison=document.querySelector('meta[name="pitch-comparison"]');
-  if(comparison){
+  for (const [name, title] of [['pitch-comparison','音准线对比'],['waveform-comparison','节奏波形对比']]) {
+    const comparison=document.querySelector('meta[name="'+name+'"]');
+    if(!comparison)continue;
     const button=document.createElement('button');
-    button.type='button';button.textContent='音准线对比';
+    button.type='button';button.textContent=title;
     button.onclick=()=>window.open(comparison.content,'_blank','noopener');
     actions.append(button);
   }
