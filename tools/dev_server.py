@@ -64,6 +64,9 @@ class Handler(BaseHTTPRequestHandler):
                 data, mime = (ROOT / 'tools/dev-media/local/songs.json').read_bytes(), 'application/json'
             elif route in ('/dev-local/pitch-comparison.html', '/dev-local/waveform-comparison.html'):
                 data, mime = (ROOT / 'tools' / Path(route).name).read_bytes(), 'text/html'
+            elif route in ('/dev-local/waveform/clip.wav', '/dev-local/waveform/bbc.png', '/dev-local/waveform/render.js'):
+                asset = ROOT / 'tools/dev-media/local/waveform' / Path(route).name
+                data, mime = asset.read_bytes(), mimetypes.guess_type(asset.name)[0]
             elif route == '/dev-local/pitch-comparison.json':
                 data, mime = PITCH_COMPARISON.read_bytes(), 'application/json'
             elif match := re.fullmatch(r'(/dev-local/[0-9]+[.](?:mp3|wav)|/dev-fixtures/completed/vocals.wav)/pitch/(rmvpe|crepe)[.]json', route):

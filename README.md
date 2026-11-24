@@ -208,3 +208,15 @@ K 歌页右上角「演唱设置 → 原唱音准线」可选择 RMVPE 或 CREPE
 普通播放页用专辑封面作唱片中心，播放时唱片旋转、唱臂落下。唱片下方显示曲名、收藏和当前歌词，点歌词可打开完整歌词页。底部可以定位、切歌、切换播放模式和打开播放队列。
 
 普通播放页默认与 K 歌页共享封面柔焦和深色渐变。没有封面时使用深色底，仍可在「设置 → 播放界面」手动选回主题背景。
+
+
+### 节奏波形对比
+
+开发页的「功能测试 → 节奏波形对比」共用一段分离人声。素材与依赖放在 Git 忽略的 `tools/dev-media/local/waveform` 目录。以下命令在该目录执行，`../4.mp3` 为本地《晴天》分离人声，`audiowaveform` 使用官方 Windows 1.10.2 发行版。
+
+```powershell
+npm install --no-audit --no-fund esbuild@0.28.2 konva@9.3.22 peaks.js@3.4.2 waveform-data@4.5.2 wavesurfer.js@7.12.12
+Get-Content ../../../waveform-comparison.js -Raw | node node_modules/esbuild/bin/esbuild --bundle --format=esm --outfile=render.js
+ffmpeg -ss 90 -i ../4.mp3 -t 6 -ar 44100 -ac 1 clip.wav
+audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --waveform-color aaa9c4 --background-color 20232e
+```

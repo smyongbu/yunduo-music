@@ -1,129 +1,22 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>K 歌节奏波形对比</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#14161d;color:#edf0f7;font:16px system-ui,sans-serif}
-main{max-width:860px;margin:auto;padding:24px 16px}h1{font-size:24px}h2{font-size:15px;margin:0}p{color:#b4bbcc}
-audio,input{width:100%}article{margin:12px 0;padding:14px;background:#20232e;border-radius:12px}
-canvas{display:block;width:100%;height:64px;margin-top:8px}a{color:#dad7ff}output{font-variant-numeric:tabular-nums}
+main{max-width:992px;margin:auto;padding:24px 16px}h1{font-size:24px}h2{font-size:15px;margin:0 0 10px}
+p{color:#b4bbcc}audio{width:100%}article{margin:14px 0;padding:14px;background:#20232e;border-radius:12px}
+.plot{height:96px;position:relative;overflow:hidden}img{width:100%;height:100%;display:block}
+#cursor{position:absolute;inset:0 auto 0 0;width:1px;background:#f4efff;pointer-events:none}
 </style>
 <main>
 <h1>K 歌节奏波形对比</h1>
-<p id="status" role="status">正在读取《晴天》的分离人声…</p>
-<audio controls></audio>
-<label>对照位置 <output></output><input type="range" min="0" step=".01" disabled></label>
-<section id="charts"></section>
+<p id="status" role="status">正在加载同一段分离人声…</p>
+<audio controls src="waveform/clip.wav"></audio>
+<article><h2>wavesurfer.js · 圆角柱状波形</h2><div class="plot" id="wavesurfer"></div></article>
+<article><h2>Peaks.js · Overview 波形</h2><div class="plot" id="peaks"></div></article>
+<article><h2>audiowaveform · 命令行渲染的 PNG</h2><div class="plot"><img id="bbc" src="waveform/bbc.png" alt="audiowaveform 渲染结果"><span id="cursor"></span></div></article>
 </main>
-<script type="module">
-const audio = document.querySelector('audio');
-const seek = document.querySelector('input');
-const time = document.querySelector('output');
-const status = document.querySelector('#status');
-const charts = document.querySelector('#charts');
-const variants = [
-  ['当前 K 歌节奏波形', '', 'area'],
-  ['wavesurfer.js · 圆角细柱', 'katspaugh/wavesurfer.js', 'bars'],
-  ['Peaks.js · 双边轮廓', 'bbc/peaks.js', 'outline'],
-  ['audiowaveform · 峰值细线', 'bbc/audiowaveform', 'stems'],
-];
-const hop = .025;
-let levels = [];
-const rows = variants.map(([name, repo, style]) => {
-  const card = document.createElement('article');
-  const title = document.createElement('h2');
-  const label = document.createElement(repo ? 'a' : 'span');
-  label.textContent = name;
-  if (repo) label.href = 'https://github.com/' + repo;
-  title.append(label);
-  const canvas = document.createElement('canvas');
-  canvas.setAttribute('aria-label', name);
-  card.append(title, canvas);
-  charts.append(card);
-  return {canvas, style};
-});
-function draw() {
-  const position = audio.currentTime;
-  seek.value = position;
-  time.value = position.toFixed(2) + ' 秒';
-  for (const {canvas, style} of rows) {
-    const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio;
-    canvas.width = Math.round(w * ratio);
-    canvas.height = Math.round(h * ratio);
-    const ctx = canvas.getContext('2d');
-    ctx.scale(ratio, ratio);
-    const middle = h / 2, cursor = w * .4;
-    const count = Math.floor(w / (style === 'bars' ? 5 : 2));
-    const points = Array.from({length:count}, (_, i) => {
-      const t = position - 2.4 + i / count * 6;
-      const level = levels[Math.floor(t / hop)] || 0;
-      return [i * w / count, h * .38 * level / (level + .22)];
-    });
-    ctx.fillStyle = '#ffffff1e';
-    ctx.fillRect(0, middle, w, 1);
-    ctx.fillStyle = '#aaa9c47a';
-    ctx.strokeStyle = '#aaa9c4';
-    if (style === 'area' || style === 'outline') {
-      ctx.beginPath();
-      for (const [x, height] of points) ctx.lineTo(x, middle - height);
-      for (const [x, height] of points.reverse()) ctx.lineTo(x, middle + height);
-      ctx.closePath();
-      if (style === 'area') ctx.fill();
-      else ctx.stroke();
-    } else {
-      for (const [x, height] of points) {
-        if (height < .5) continue;
-        ctx.fillStyle = x < cursor ? '#a59aff' : '#aaa9c488';
-        ctx.beginPath();
-        ctx.roundRect(x, middle - height, style === 'bars' ? 3 : 1, height * 2, 2);
-        ctx.fill();
-      }
-    }
-    ctx.fillStyle = '#e4e1ff99';
-    ctx.fillRect(cursor, 0, 1, h);
-  }
-}
-let frame;
-function tick() {
-  draw();
-  if (!audio.paused) frame = requestAnimationFrame(tick);
-}
-try {
-  const response = await fetch('pitch-comparison.json');
-  if (!response.ok) throw Error('缺少本地对比素材');
-  const {audio: source} = await response.json();
-  const track = await fetch(source);
-  if (!track.ok) throw Error('分离人声读取失败');
-  const context = new AudioContext();
-  try {
-    const data = await context.decodeAudioData(await track.arrayBuffer());
-    const samples = data.getChannelData(0);
-    const size = Math.round(data.sampleRate * hop);
-    for (let i = 0; i < samples.length; i += size) {
-      const end = Math.min(i + size, samples.length);
-      let sum = 0;
-      for (let j = i; j < end; j++) sum += samples[j] ** 2;
-      levels.push(Math.sqrt(sum / (end - i)));
-    }
-  } finally {
-    await context.close();
-  }
-  audio.addEventListener('loadedmetadata', () => {
-    seek.max = audio.duration;
-    audio.currentTime = Math.min(93, audio.duration);
-    seek.disabled = false;
-    status.textContent = '《晴天》分离人声 · 同一段 6 秒窗口 · 下方三种为项目样式参考';
-  });
-  seek.oninput = () => {audio.currentTime = Number(seek.value); draw();};
-  audio.onplay = () => {cancelAnimationFrame(frame); tick();};
-  audio.onpause = () => {cancelAnimationFrame(frame); draw();};
-  audio.onseeked = draw;
-  audio.onerror = () => {status.textContent = '音频播放失败';};
-  new ResizeObserver(draw).observe(charts);
-  audio.src = source;
-} catch (error) {
-  status.textContent = '无法加载对比数据。' + error.message;
-}
-</script>
+<script type="module" src="waveform/render.js"></script>
 </html>
