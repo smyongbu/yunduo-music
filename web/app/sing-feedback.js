@@ -1,6 +1,8 @@
+import { setupComparison } from './sing-comparison.js';
 import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
 
 export function setup({audio, page, panel, button, lyrics, offset, notify}) {
+  const comparison = setupComparison(page,audio,notify);
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
@@ -51,7 +53,9 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let stream, context, worker, controller, starting = false, first = 0, last = -1, line = -1;
   const cache = new Map();
   const results = new Map();
-  function stop() {
+  function stop(savePreview=false) {
+    comparison.finish(savePreview);
+    if(savePreview)audio.pause();
     if (stream || starting) {
       const scores = [...results.values()];
       const mean = key => Math.round(scores.reduce((sum, item) => sum + item[key], 0) / scores.length);
@@ -71,6 +75,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     button.setAttribute('aria-pressed','false');
   }
   async function source(next) {
+    comparison.clear();
     if (next === url) { stop(); voice=[]; return; }
     const id = ++generation;
     stop();
@@ -159,7 +164,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     if(result)status.textContent='第 '+(index+1)+' 句 · 音准 '+result.pitch+' · 节奏 '+result.rhythm;
   }
   async function toggle() {
-    if(starting || stream){stop(); return;}
+    if(starting || stream){stop(Boolean(stream&&!starting)); return;}
     if(!ref.length){notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
     const id=++take;
     results.clear();
@@ -187,6 +192,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       updateEffects();
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
+      comparison.start(mic);
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
       starting=false;button.textContent='结束跟唱';button.setAttribute('aria-pressed','true');status.textContent='跟唱中';
       voice=[]; first=Math.floor(audio.currentTime/step); last=-1; line=-1;
@@ -211,10 +217,10 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;first=Math.ceil(audio.currentTime/step);last=-1;}});
-  audio.addEventListener('ended',()=>{if(stream)finishLine(line,last+1);stop();});
+  audio.addEventListener('ended',()=>{if(stream){finishLine(line,last+1);stop(true);}});
   audio.addEventListener('timeupdate',()=>{if(!stream)draw();});
-  new MutationObserver(()=>{if(page.hidden){stop();}else draw();}).observe(page,{attributes:true,attributeFilter:['hidden']});
-  window.addEventListener('pagehide',stop);
+  new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}else draw();}).observe(page,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
   return {source,toggle};
 }
