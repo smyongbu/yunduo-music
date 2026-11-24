@@ -202,12 +202,13 @@
     const current=lyricPanel.querySelector('.current');
     if(!current||!lyricPanel.clientHeight)return;
     const distance=current.getBoundingClientRect().top-lyricPanel.getBoundingClientRect().top;
-    lyricPanel.scrollTo({top:lyricPanel.scrollTop+distance-(lyricPanel.clientHeight-current.offsetHeight)/2,behavior});
+    const anchor=lyricPanel.dataset.style==='apple'?.18:.43;
+    lyricPanel.scrollTo({top:lyricPanel.scrollTop+distance+current.getBoundingClientRect().height/2-lyricPanel.clientHeight*anchor,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
   function renderLyrics(lines,position){
     const root=$('#musicLyricPanel');const key=JSON.stringify(lines);
     if(root.dataset.lines!==key){root.dataset.lines=key;root.replaceChildren();if(!lines.length){root.textContent='暂无歌词，可在更多中导入 LRC';return}lines.forEach(line=>{const b=button(line.text,()=>perform('seek',{seconds:line.time+lyricOffset}));b.dataset.time=line.time;if(line.words?.length){b.replaceChildren();line.words.forEach(word=>{const span=document.createElement('span');span.textContent=word.text;span.dataset.time=word.time;b.append(span)})}if(line.translation){const small=document.createElement('small');small.textContent=line.translation;b.append(small)}root.append(b)});}
-    const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});const changed=index>=0&&!children[index].classList.contains('current');children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
+    const children=Array.from(root.querySelectorAll('button'));let index=-1;children.forEach((b,i)=>{if(Number(b.dataset.time)+lyricOffset<=position)index=i});const changed=index>=0&&!children[index].classList.contains('current');children.forEach((b,i)=>{b.classList.toggle('current',i===index);b.classList.toggle('upcoming',i===index+1);b.classList.toggle('pending',i>index);b.querySelectorAll('span[data-time]').forEach(w=>w.classList.toggle('sung',Number(w.dataset.time)+lyricOffset<=position))});
     if(changed&&lyricVisible)centerMusicLyric('smooth');
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
@@ -247,44 +248,47 @@
   };
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
-  let wheelDistance=0,wheelIdle=0,touchY=null;
-  function stepLyric(direction){
-    const lines=player.lyric||[];
-    if(!lines.length||['starting','recording'].includes(player.karaoke?.status))return;
-    const index=Number(singLyrics.dataset.current??-1);
-    const target=Math.max(0,Math.min(lines.length-1,index+direction));
-    if(target!==index)perform('seek',{seconds:Math.max(0,Number(lines[target].time)+lyricOffset)});
+  for(const root of [singLyrics,lyricPanel]){
+    let wheelDistance=0,wheelIdle=0,touchY=null;
+    function stepLyric(direction){
+      const lines=player.lyric||[];
+      if(!lines.length||['starting','recording'].includes(player.karaoke?.status))return;
+      const index=Array.from(root.children).findIndex(row=>row.classList.contains('current'));
+      const target=Math.max(0,Math.min(lines.length-1,index+direction));
+      if(target!==index)perform('seek',{seconds:Math.max(0,Number(lines[target].time)+lyricOffset)});
+    }
+    root.addEventListener('wheel',event=>{
+      if(event.ctrlKey||!player.lyric?.length)return;
+      event.preventDefault();
+      const delta=event.deltaY*(event.deltaMode===1?18:event.deltaMode===2?root.clientHeight:1);
+      if(Math.sign(delta)!==Math.sign(wheelDistance))wheelDistance=0;
+      wheelDistance+=delta;
+      clearTimeout(wheelIdle);
+      wheelIdle=setTimeout(()=>{wheelDistance=0},160);
+      if(Math.abs(wheelDistance)>=48){
+        stepLyric(Math.sign(wheelDistance));
+        wheelDistance=0;
+      }
+    },{passive:false});
+    root.addEventListener('touchstart',event=>{
+      touchY=event.touches.length===1?event.touches[0].clientY:null;
+    },{passive:true});
+    root.addEventListener('touchmove',event=>{
+      if(touchY===null||!player.lyric?.length||event.touches.length!==1)return;
+      event.preventDefault();
+      const y=event.touches[0].clientY;
+      if(Math.abs(touchY-y)>=40){
+        stepLyric(Math.sign(touchY-y));
+        touchY=y;
+      }
+    },{passive:false});
+    root.addEventListener('touchend',()=>{touchY=null});
+    root.addEventListener('touchcancel',()=>{touchY=null});
   }
-  singLyrics.addEventListener('wheel',event=>{
-    if(event.ctrlKey||!player.lyric?.length)return;
-    event.preventDefault();
-    const delta=event.deltaY*(event.deltaMode===1?18:event.deltaMode===2?singLyrics.clientHeight:1);
-    if(Math.sign(delta)!==Math.sign(wheelDistance))wheelDistance=0;
-    wheelDistance+=delta;
-    clearTimeout(wheelIdle);
-    wheelIdle=setTimeout(()=>{wheelDistance=0},160);
-    if(Math.abs(wheelDistance)>=48){
-      stepLyric(Math.sign(wheelDistance));
-      wheelDistance=0;
-    }
-  },{passive:false});
-  singLyrics.addEventListener('touchstart',event=>{
-    touchY=event.touches.length===1?event.touches[0].clientY:null;
-  },{passive:true});
-  singLyrics.addEventListener('touchmove',event=>{
-    if(touchY===null||!player.lyric?.length||event.touches.length!==1)return;
-    event.preventDefault();
-    const y=event.touches[0].clientY;
-    if(Math.abs(touchY-y)>=40){
-      stepLyric(Math.sign(touchY-y));
-      touchY=y;
-    }
-  },{passive:false});
-  singLyrics.addEventListener('touchend',()=>{touchY=null});
-  singLyrics.addEventListener('touchcancel',()=>{touchY=null});
   function applyLyricStyle(){
     const root=$('.lyrics');
     root.dataset.style=lyricStyle;
+    lyricPanel.dataset.style=lyricStyle;
     for(const button of lyricButtons)button.setAttribute('aria-pressed',String(button.dataset.lyricStyle===lyricStyle));
     delete root.dataset.current;
     if(player.song)renderKaraoke(player,Number(player.position)||0);
@@ -805,7 +809,7 @@
       }
       appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
-        if(el.matches('.lyrics[data-style=apple] p')) {
+        if(el.matches('.lyrics[data-style=apple] p,#musicLyricPanel button')) {
           el.style.removeProperty('font-size');
           return;
         }

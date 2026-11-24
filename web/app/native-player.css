@@ -380,8 +380,8 @@
 #phoneApp .sing-heading .flat-back{margin:0}
 #phoneApp #homePage>.lyrics[data-style]{position:relative;justify-content:flex-start;align-items:stretch;gap:0;padding:32px 15px;scrollbar-width:none}
 #phoneApp #homePage>.lyrics p{flex:none;margin:0;overflow-wrap:anywhere}
-#phoneApp #homePage>.lyrics[data-style=standard] p{padding:8px 2px;font-size:17px;line-height:1.6;color:#999e9c}
-#phoneApp #homePage>.lyrics[data-style=standard] p.current{font-weight:650;color:#65e7af}
+#phoneApp #homePage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{padding:8px 2px;font-size:17px;line-height:1.6;color:#999e9c}
+#phoneApp #homePage>.lyrics[data-style=standard] p.current,#phoneApp #musicLyricPanel[data-style=standard] button.current{font-weight:650;color:#65e7af}
 
 
 /* 演唱背景延伸至整屏，歌名、歌词和控制区共享左右边距。 */
@@ -394,8 +394,8 @@
 #phoneApp #homePage .song-seek-card::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:#ffffff22;pointer-events:none}
 #phoneApp #homePage .now-song-info{flex:1;min-width:0}
 #phoneApp #homePage>.lyrics[data-style]{mask-image:linear-gradient(transparent,#000 10%,#000 88%,transparent);padding-inline:2px}
-#phoneApp #homePage>.lyrics[data-style=standard] p{font-size:19px;line-height:1.55;padding:12px 6px;color:#b9c2bc;text-wrap:balance}
-#phoneApp #homePage>.lyrics[data-style=standard] p.current{color:#adf1ce;font-weight:700}
+#phoneApp #homePage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{font-size:19px;line-height:1.55;padding:12px 6px;color:#b9c2bc;text-wrap:balance}
+#phoneApp #homePage>.lyrics[data-style=standard] p.current,#phoneApp #musicLyricPanel[data-style=standard] button.current{color:#adf1ce;font-weight:700}
 #phoneApp #homePage .sing-controls .mode button{background:#ffffff0e;border:1px solid #ffffff22;border-radius:30px;color:#edece5;min-height:48px}
 #phoneApp #homePage .sing-controls .mode button[aria-pressed=true]{background:#365246}
 
@@ -403,17 +403,17 @@
   padding:16px 8px 0;mask-image:linear-gradient(transparent,#000 8%,#000 83%,transparent);
 }
 #phoneApp #homePage>.lyrics[data-style=apple]:has(p)::after{content:"";flex:0 0 72%}
-#phoneApp #homePage>.lyrics[data-style=apple] p{
+#phoneApp #homePage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{
   text-align:left;text-wrap:pretty;font-size:calc(clamp(30px,8.6cqw,38px) * var(--lyric-font-scale,1));line-height:1.23;
   letter-spacing:-.025em;font-weight:400;padding:14px 0;color:white;
   opacity:.42;transform:scale(.62);transform-origin:left center;
   transition:transform 460ms cubic-bezier(.22,.68,.12,1),opacity 360ms ease;
 }
-#phoneApp #homePage>.lyrics[data-style=apple] p.pending{opacity:.47}
-#phoneApp #homePage>.lyrics[data-style=apple] p.upcoming{opacity:.56}
-#phoneApp #homePage>.lyrics[data-style=apple] p.current{opacity:1;transform:scale(1)}
+#phoneApp #homePage>.lyrics[data-style=apple] p.pending,#phoneApp #musicLyricPanel[data-style=apple] button.pending{opacity:.47}
+#phoneApp #homePage>.lyrics[data-style=apple] p.upcoming,#phoneApp #musicLyricPanel[data-style=apple] button.upcoming{opacity:.56}
+#phoneApp #homePage>.lyrics[data-style=apple] p.current,#phoneApp #musicLyricPanel[data-style=apple] button.current{opacity:1;transform:scale(1)}
 @media (prefers-reduced-motion:reduce){
-  #phoneApp #homePage>.lyrics[data-style=apple] p{transition:none}
+  #phoneApp #homePage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{transition:none}
 }
 
 #phoneApp #homePage{scrollbar-width:none}
@@ -436,10 +436,10 @@
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16vh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
-#phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p{text-align:center;transform-origin:center}
-#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
-#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p.current{color:#fff;font-weight:550;transform:scale(1.18)}
-@media(prefers-reduced-motion:reduce){#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p{transition:none}}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{text-align:center;transform-origin:center}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
+#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p.current,#phoneApp #musicLyricPanel[data-style=standard] button.current{color:#fff;font-weight:550;transform:scale(1.18)}
+@media(prefers-reduced-motion:reduce){#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{transition:none}}
 #phoneApp #homePage.scoring-stage .playback-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 1.25fr repeat(2,minmax(0,1fr));align-items:center;position:relative;gap:0}
 #phoneApp #homePage.scoring-stage .playback-bar .mode{display:contents}
 #phoneApp #homePage.scoring-stage :is(.mode button,.stage-tool){min-height:48px;min-width:0;display:grid;justify-items:center;align-content:center;gap:4px;background:none;border:0;padding:0;color:#e3dfed;font-size:11px}
@@ -622,3 +622,8 @@
 #musicVolume::-moz-range-track{height:2px;background:#7776}
 #musicVolume::-moz-range-progress{height:2px;background:var(--accent,#00d898)}
 #musicVolume::-moz-range-thumb{width:2px;height:6px;border:0;background:var(--accent,#00d898)}
+
+#phoneApp #musicPage #musicLyricPanel{position:relative;overflow:auto;overscroll-behavior:contain;touch-action:pan-x;padding-inline:12px;mask-image:linear-gradient(transparent,#000 10%,#000 86%,transparent)}
+#musicLyricPanel:has(button)::before,#musicLyricPanel:has(button)::after{content:"";display:block;height:40%}
+#musicLyricPanel[data-style=apple]:has(button)::before{height:14%}
+#musicLyricPanel[data-style=apple]:has(button)::after{height:82%}
