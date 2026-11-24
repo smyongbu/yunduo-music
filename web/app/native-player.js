@@ -52,7 +52,7 @@
   let browserHistories = saved.history || [];
   let visibleIds = [], persistedMode = saved.karaoke !== false;
   const playlistSort=saved.playlistSort||{};
-  let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,background:0,bottom:2,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
+  let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,playerBackdrop:1,bottom:2,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
   const playbackPrefs={...saved.playbackPrefs};
 
   const songScrubber=document.createElement('div');
@@ -191,10 +191,8 @@
     if(filter&&song?.id&&visibleIds.includes(song.id))sourceRecords[filter.type+':'+filter.id]={id:song.id,position};
     if(filter&&Date.now()-(applyState.lastSave||0)>5000){applyState.lastSave=Date.now();save()}
     const next=queue[(queue.findIndex(t=>t.id===song?.id)+1)%Math.max(1,queue.length)];sourceNext.textContent=next?'下一首 · '+next.title:'下一首';
-    const stage=$('#homePage');
     const stageArt=song?.cover?'url('+JSON.stringify(song.cover)+')':'none';
-    if(stage.style.getPropertyValue('--stage-art')!==stageArt)stage.style.setProperty('--stage-art',stageArt);
-    const coverUrl=song?.cover||'';$('.music-page').style.setProperty('--playing-cover',coverUrl?'url('+JSON.stringify(coverUrl)+')':'none');
+    if(appRoot.style.getPropertyValue('--stage-art')!==stageArt)appRoot.style.setProperty('--stage-art',stageArt);
     if(visualSong&&visualSong!==song?.id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const effects={classic:[{opacity:0},{opacity:1}],parallax_push:[{transform:'translateX(8%)',opacity:.3},{transform:'translateX(0)',opacity:1}],card_squeeze:[{transform:'scale(.88)',opacity:.3},{transform:'scale(1)',opacity:1}],page_turn:[{transform:'perspective(800px) rotateY(-35deg)',opacity:.3},{transform:'perspective(800px) rotateY(0)',opacity:1}],slice_stagger:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],dissolve_zoom:[{transform:'scale(1.1)',opacity:0},{transform:'scale(1)',opacity:1}]};$('.music-cover').animate(effects[webSettings.animation]||effects.classic,{duration:300/webSettings.animationSpeed,easing:'ease-out'});
     }visualSong=song?.id||'';
@@ -808,7 +806,7 @@
     // 色彩入口已移除，统一恢复应用黑绿主题，避免旧配置持续覆盖界面。
     webSettings.darkTheme='always_on';webSettings.blackTheme=true;webSettings.primaryColor='#00e887';webSettings.secondaryColor='#00e887';
     const dark=webSettings.darkTheme==='always_on'||(webSettings.darkTheme==='follow_system'&&matchMedia('(prefers-color-scheme: dark)').matches);appRoot.dataset.uiTheme=dark?(webSettings.blackTheme?'black':'dark'):'light';appRoot.style.setProperty('--player-accent',webSettings.primaryColor);appRoot.style.setProperty('--player-secondary',webSettings.secondaryColor);const gesture=document.querySelector('.android-gesture-bar');if(gesture)gesture.style.backgroundColor=webSettings.coloredNaviBar?webSettings.primaryColor:'';
-    appRoot.dataset.playerBackground=String(webSettings.background);appRoot.dataset.playerBottom=String(webSettings.bottom);
+    appRoot.dataset.playerBackground=String(webSettings.playerBackdrop);appRoot.dataset.playerBottom=String(webSettings.bottom);
     appRoot.style.setProperty('--cover-speed',(300/webSettings.animationSpeed)+'ms');
     $('.music-volume').hidden=webSettings.bottom===0||webSettings.bottom===3||(webSettings.bottom===2&&!bottomShowVolume);
     $('#sourceNext').hidden=webSettings.bottom===1||webSettings.bottom===3||(webSettings.bottom===2&&bottomShowVolume);
@@ -904,7 +902,7 @@
       '语言':['language',['跟随系统','简体中文','繁體中文','English','日本語']],
       '界面字体大小':['fontScale','range'],'忽略音频焦点':['ignoreFocus','boolean'],
       '打开文件夹或播放列表时':['sourceAction',['仅打开','询问是否继续播放','自动继续播放']],
-      '播放界面背景':['background',['主题背景','封面背景']],
+      '播放界面背景':['playerBackdrop',['主题背景','封面背景']],
       '底部功能栏':['bottom',['仅显示下一首','仅显示音量','点击切换','关闭']],
       '封面动画':['animation',[['classic','经典'],['parallax_push','视差推进'],['card_squeeze','卡片挤压'],['page_turn','翻页'],['slice_stagger','错落切片'],['dissolve_zoom','溶解缩放']]],
       '忽略系统媒体库封面':['ignoreMediaStore','boolean'],'封面下载来源':['coverSource',['Last.fm','网易云音乐']],
