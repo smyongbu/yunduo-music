@@ -611,3 +611,14 @@
 #phoneApp #musicPage #musicPlay{width:clamp(48px,13.4cqw,58px);height:auto;aspect-ratio:1}
 #phoneApp #musicPage :is(#sourceNext,.music-volume){grid-row:6;justify-self:center;margin:0;width:90%}
 #phoneApp #musicPage #sourceNext{background:linear-gradient(#89828f22,#89828f22) center/100% 78% no-repeat}
+
+#phoneApp #musicPage .music-volume{width:100%;box-sizing:border-box;padding:0 18px;display:flex;align-items:center;gap:clamp(12px,7%,40px)}
+#phoneApp #musicPage .music-volume:is([hidden]),#musicPage .music-volume :is(label,output){display:none}
+#musicPage .music-volume button{display:grid;place-items:center;width:48px;height:48px;padding:0;background:transparent;border:0;color:var(--accent,#00d898);opacity:.55}
+#musicPage .music-volume svg{width:21px;height:21px}
+#musicPage #musicVolume{appearance:none;flex:1;min-width:0;height:32px;background:transparent;margin:0;padding:0;border:0}
+#musicVolume::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--accent,#00d898) var(--volume),#7776 var(--volume))}
+#musicVolume::-webkit-slider-thumb{appearance:none;width:2px;height:6px;margin-top:-2px;border:0;border-radius:1px;background:var(--accent,#00d898)}
+#musicVolume::-moz-range-track{height:2px;background:#7776}
+#musicVolume::-moz-range-progress{height:2px;background:var(--accent,#00d898)}
+#musicVolume::-moz-range-thumb{width:2px;height:6px;border:0;background:var(--accent,#00d898)}

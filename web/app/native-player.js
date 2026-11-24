@@ -806,8 +806,32 @@
       });
     });
   }
-  const sourceNext=document.createElement('button');sourceNext.id='sourceNext';sourceNext.className='source-next';sourceNext.onclick=()=>{if(webSettings.bottom===2){bottomShowVolume=true;applyWebSettings()}else perform('next')};$('.music-volume').before(sourceNext);
-  $('.music-volume').addEventListener('click',e=>{if(webSettings.bottom===2&&e.target.tagName!=='INPUT'){bottomShowVolume=false;applyWebSettings()}});
+  const sourceNext=document.createElement('button');sourceNext.id='sourceNext';sourceNext.className='source-next';sourceNext.onclick=()=>{if(webSettings.bottom===2){bottomShowVolume=true;applyWebSettings();scheduleVolumeDismiss()}else perform('next')};$('.music-volume').before(sourceNext);
+  const volumeRow=$('.music-volume'), volumeSlider=$('#musicVolume');
+  volumeSlider.setAttribute('aria-label','播放音量');
+  let volumeTimer;
+  function scheduleVolumeDismiss(){
+    clearTimeout(volumeTimer);
+    if(webSettings.bottom===2 && bottomShowVolume){
+      volumeTimer=setTimeout(()=>{bottomShowVolume=false;applyWebSettings()},3000);
+    }
+  }
+  function paintVolume(){
+    volumeSlider.style.setProperty('--volume',volumeSlider.value+'%');
+    scheduleVolumeDismiss();
+  }
+  for(const [step,label] of [[-5,'减小音量'],[5,'增大音量']]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.setAttribute('aria-label',label);
+    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h4l5-4v14l-5-4H3z M15 9q3 3 0 6'+(step>0?' M18 6q6 6 0 12':'')+'"/></svg>';
+    button.onclick=()=>{volumeSlider.value=Number(volumeSlider.value)+step;volumeSlider.dispatchEvent(new Event('input'))};
+    if(step<0)volumeRow.prepend(button);else volumeRow.append(button);
+  }
+  volumeSlider.addEventListener('input',paintVolume);
+  volumeSlider.addEventListener('pointerdown',()=>clearTimeout(volumeTimer));
+  volumeSlider.addEventListener('pointerup',scheduleVolumeDismiss);
+  paintVolume();
   new MutationObserver(paintSettings).observe(appRoot,{childList:true,subtree:true});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(webSettings.darkTheme==='follow_system')applyWebSettings()});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyWebSettings()});
