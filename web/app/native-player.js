@@ -75,7 +75,7 @@
   function showMusicView(showLyrics){
     lyricVisible=showLyrics;
     lyricPanel.hidden=!showLyrics;
-    deck.hidden=showLyrics;
+    $('.music-cover').hidden=showLyrics;
     lyricsButton.setAttribute('aria-pressed',String(showLyrics));
     if(showLyrics) centerMusicLyric('instant');
     coverButton.setAttribute('aria-pressed',String(!showLyrics));
@@ -88,14 +88,6 @@
   // 封面和歌词共用进度条上方的曲目信息。
   $('.music-header > span').remove();
   $('.music-progress').before($('.music-info'));
-  const deck=document.createElement('div');
-  deck.className='record-deck';
-  const artwork=$('.music-cover');
-  artwork.before(deck);
-  const arm=document.createElement('div');
-  arm.className='record-arm';
-  arm.setAttribute('aria-hidden','true');
-  deck.append(artwork,arm);
   const excerpt=button('',()=>showMusicView(true));
   excerpt.className='record-lyric';
   excerpt.hidden=true;
@@ -178,7 +170,7 @@
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
     syncCurrentSong();
-    playing=!!data.playing; deck.classList.toggle('spinning',playing); clearInterval(playTimer);
+    playing=!!data.playing; clearInterval(playTimer);
     if(data.separation)updateSeparation(data.separation);
     const duration=Math.max(0,Number(data.duration||song?.duration)||0),position=Math.max(0,Number(data.position)||0);
     if(song?.title){$('#singTitle').textContent=song.title;$('#miniTitle').textContent=song.title;$('#musicTitle').textContent=song.title;$('#drawerSong').textContent=song.title;}
