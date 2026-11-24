@@ -570,6 +570,11 @@
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));
     $('#musicRepeat').onclick=()=>perform('mode');setUiIcon($('#musicQueue'),'list');
     $('#musicQueue').onclick=openPlaybackQueue;
+    const miniQueue=button('',openPlaybackQueue);
+    miniQueue.id='miniQueue';
+    miniQueue.setAttribute('aria-label','播放列表');
+    setUiIcon(miniQueue,'list');
+    $('#miniPlayer').append(miniQueue);
     $('#musicMore').onclick=playerTools;
     $('#shuffleSongs').onclick=()=>perform('mode');
     $('#librarySort').onclick=()=>{const body=openTool('歌曲排序');['title','artist','album','duration','modified'].forEach((key,i)=>action(body,['歌名','歌手','专辑','时长','修改时间'][i],()=>{sortKey=key;if(filter?.type==='playlist')playlistSort[filter.id]={key,direction:sortDirection};save();sheet.close();renderLibrary()}));action(body,sortDirection===1?'改为降序':'改为升序',()=>{sortDirection*=-1;if(filter?.type==='playlist')playlistSort[filter.id]={key:sortKey,direction:sortDirection};save();sheet.close();renderLibrary()})};

@@ -79,6 +79,7 @@
  .setting-category small,.library-page .hint{color:var(--player-muted)}
  .settings-page select{background:var(--player-surface)}
  .mini-player{background:var(--player-surface)}
+ #miniQueue{display:grid;place-items:center;padding:0;background:transparent}
  .settings-page input[type="color"]{width:52px;min-height:38px;border:1px solid var(--player-muted);padding:3px;background:transparent}
  .primary,.mini-player button,.music-transport #musicPlay{accent-color:var(--player-secondary,var(--player-accent));}
  .music-transport #musicPlay{background:var(--player-secondary,var(--player-accent))}
@@ -341,7 +342,7 @@
 #phoneApp .drawer-cover .ui-icon {width:54px;height:54px}
 #phoneApp .music-cover .ui-icon {width:80px;height:80px}
 #phoneApp .collection-art .ui-icon {width:36px;height:36px}
-#phoneApp :is(.song-more,.icon-button,#miniPlay,#miniNext,#drawerClose,.view-switch button,.music-transport button,.flat-back,#newPlaylist) {min-width:48px;min-height:48px}
+#phoneApp :is(.song-more,.icon-button,#miniPlay,#miniNext,#miniQueue,#drawerClose,.view-switch button,.music-transport button,.flat-back,#newPlaylist) {min-width:48px;min-height:48px}
 
 #phoneApp #libraryList{margin-inline:calc(-1 * var(--library-inset,20px))}
 #phoneApp #libraryList .library-song{padding-inline:var(--library-inset,20px)}
