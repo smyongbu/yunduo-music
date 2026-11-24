@@ -21,7 +21,7 @@ interface PlayListRepository {
   fun allPlayLists(): Flow<List<PlayList>>
   fun observePlayList(id: Long): Flow<PlayList?>
   suspend fun addSongsToPlayList(audioIds: List<Long>, playListName: String): Int
-  suspend fun insertPlayList(name: String): Long
+  suspend fun insertPlayList(name: String, audioIds: List<Long> = emptyList()): Long
   suspend fun updatePlayList(playList: PlayList): Int
   suspend fun deletePlayList(id: Long): Int
   suspend fun isFavorite(id: Long): Boolean
@@ -70,8 +70,8 @@ class PlayListRepoImpl @Inject constructor(
     return count
   }
 
-  override suspend fun insertPlayList(name: String) =
-    playListDao.insert(PlayList(0, name, ArrayList(), Date().time))
+  override suspend fun insertPlayList(name: String, audioIds: List<Long>) =
+    playListDao.insert(PlayList(0, name, ArrayList(audioIds), Date().time))
 
   override suspend fun updatePlayList(playList: PlayList) = playListDao.update(playList)
 
