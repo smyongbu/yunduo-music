@@ -743,7 +743,7 @@
   border-radius: 100px;
   background: rgba(163, 187, 221, .12);
 }
-#phoneApp #musicPage.lyrics-view .music-transport button {
+#phoneApp #musicPage.lyrics-view .music-transport :is(#musicRepeat, #musicPrevious, #musicNext, #musicQueue, #musicPlay) {
   grid-row: 1;
   display: grid;
   place-items: center;
@@ -756,7 +756,7 @@
   background: transparent;
   color: #eaf0f8;
 }
-#phoneApp #musicPage.lyrics-view .music-transport button .ui-icon {
+#phoneApp #musicPage.lyrics-view .music-transport :is(#musicRepeat, #musicPrevious, #musicNext, #musicQueue, #musicPlay) .ui-icon {
   display: block;
   width: 24px;
   height: 24px;
