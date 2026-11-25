@@ -937,3 +937,32 @@
   border-radius: 0;
 }
 #phoneApp #miniMeta { color: #c6ccd0; }
+
+/* 侧栏与面板直接跟随可见状态，返回或反复点按时可中断。 */
+@media (prefers-reduced-motion: no-preference) {
+  #phoneApp #libraryDrawer,
+  #phoneApp #drawerBackdrop,
+  #phoneApp .phone-dialog-layer,
+  #phoneApp .phone-dialog-layer dialog {
+    transition: opacity 180ms ease-out, translate 240ms cubic-bezier(.22,.75,.18,1),
+                display 240ms allow-discrete;
+  }
+  #phoneApp #libraryDrawer[hidden],
+  #phoneApp #drawerBackdrop[hidden],
+  #phoneApp .phone-dialog-layer[hidden],
+  #phoneApp .phone-dialog-layer dialog:not([open]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #phoneApp #libraryDrawer[hidden] { translate: -100% 0; }
+  #phoneApp .phone-dialog-layer dialog:not([open]) { translate: var(--panel-offset, 0 14px); }
+  #phoneApp .settings-page { --panel-offset: 18px 0; }
+  #phoneApp [data-title="播放队列"] { --panel-offset: 0 28px; }
+
+  @starting-style {
+    #phoneApp #libraryDrawer:not([hidden]) { translate: -100% 0; opacity: 0; }
+    #phoneApp #drawerBackdrop:not([hidden]),
+    #phoneApp .phone-dialog-layer:not([hidden]) { opacity: 0; }
+    #phoneApp .phone-dialog-layer dialog[open] { translate: var(--panel-offset, 0 14px); opacity: 0; }
+  }
+}

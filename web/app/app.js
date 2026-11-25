@@ -31,6 +31,21 @@ let visibleSongNames=[];
 const trackVolumes={'伴奏':80,'原唱':80,'原曲':80};
 const readySongs=new Set(['晚风经过']);
 function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3500)}
+// 仅在导航目标改变时播放；同一容器被复用时撤销上一次入场。
+const navigationMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function enterScreen(element, x, y = 0) {
+ if (!element.animate) return;
+ for (const animation of element.getAnimations()) {
+  if (animation.id === 'screen-entry') animation.cancel();
+ }
+ if (navigationMotion.matches) return;
+ element.animate([
+  {translate: x + 'px ' + y + 'px', opacity: .6},
+  {translate: '0px 0px', opacity: 1}
+ ], {id: 'screen-entry', duration: 240, easing: 'cubic-bezier(.22,.75,.18,1)'});
+}
+
+let currentPage;
 function navigate(page){
  if(page==='home'&&listenOnly)page='music';
  closeVolumePopover();
@@ -38,6 +53,12 @@ function navigate(page){
  if(page==='library')renderLibrary();
  if(page==='music')syncMusicPlayer();
  appRoot.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if (currentPage && currentPage !== page) {
+  const destination = $('#' + page + 'Page');
+  if (page === 'songs' || currentPage === 'songs') enterScreen(destination, page === 'library' ? -18 : 18);
+  else enterScreen(destination, 0, page === 'library' ? -12 : 22);
+ }
+ currentPage = page;
  $('main').scrollTo(0,0);
  $(page==='home'?'#singTitle':'#'+page+'Title').focus({preventScroll:true});
 }
@@ -123,7 +144,8 @@ function openPhoneDialog(dialog){
   appRoot.append(layer);layer.append(dialog);
   layer.addEventListener('click',e=>{if(e.target===layer)dialog.close()});
   dialog.addEventListener('close',()=>{
-   layer.hidden=true;
+   if(dialog.open)return;
+   layer.inert=true;layer.hidden=true;
    appRoot.querySelectorAll(':scope > [data-dialog-inert]').forEach(el=>{el.inert=false;el.removeAttribute('data-dialog-inert')});
    dialog._returnFocus?.focus();
   });
@@ -138,7 +160,7 @@ function openPhoneDialog(dialog){
  }
  dialog._returnFocus=document.activeElement;
  appRoot.querySelectorAll(':scope > *').forEach(el=>{if(el!==layer&&!el.inert){el.inert=true;el.dataset.dialogInert=''}});
- layer.hidden=false;dialog.setAttribute('aria-modal','true');dialog.show();
+ layer.inert=false;layer.hidden=false;dialog.setAttribute('aria-modal','true');dialog.show();
  dialog.querySelector('button,input,select,textarea')?.focus();
 }
 
@@ -272,14 +294,14 @@ Array.from(appRoot.querySelectorAll('[data-song]')).forEach((b,i)=>b.dataset.gen
 renderLibrary();
 
 function closeLibraryDrawer(){
- $('#libraryDrawer').hidden=true;$('#drawerBackdrop').hidden=true;
+ $('#libraryDrawer').inert=true;$('#libraryDrawer').hidden=true;$('#drawerBackdrop').hidden=true;
  $('main').inert=false;$('#miniPlayer').inert=false;
  $('#libraryMenu').setAttribute('aria-expanded','false');$('#libraryMenu').focus({preventScroll:true});
 }
 function openLibraryDrawer(){
  $('#drawerSong').textContent=$('#singTitle').textContent;
  $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
- $('#libraryDrawer').hidden=false;$('#drawerBackdrop').hidden=false;
+ $('#libraryDrawer').inert=false;$('#libraryDrawer').hidden=false;$('#drawerBackdrop').hidden=false;
  $('main').inert=true;$('#miniPlayer').inert=true;
  $('#libraryMenu').setAttribute('aria-expanded','true');$('#drawerClose').focus({preventScroll:true});
 }
