@@ -670,7 +670,18 @@
 #phoneApp #musicPage #musicElapsed{grid-column:1;justify-self:start}
 #phoneApp #musicPage .music-times span:last-child{grid-column:2;justify-self:end}
 #phoneApp #musicSeek::-webkit-slider-thumb{width:9px;height:9px;margin-top:-4px;border-radius:50%;background:#faf7f5}
-#phoneApp #musicPage #musicPlay{background:#c76c79;color:#201317;width:clamp(50px,15cqw,65px)}
+#phoneApp #musicPage #musicPlay {
+  width: clamp(50px, 15cqw, 65px);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ffffff16;
+  background: #ffffff14;
+  color: #fff;
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+}
+#phoneApp #musicPage #musicPlay .ui-icon { width: 26px; height: 26px; }
 #phoneApp #musicPage #musicQueue{display:grid;place-items:center;width:48px;height:48px}
 #phoneApp #musicPage .music-views button[aria-pressed=true]::after{width:12px;border-radius:4px}
 

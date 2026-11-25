@@ -188,7 +188,7 @@
     $('.song-seek-card').style.setProperty('--song-progress',(duration?position/duration*100:0)+'%');
     ['#musicPlay','#miniPlay','#singPlay'].forEach(selector=>{
       const icon=playing?'pause':'play';
-      setUiIcon($(selector),selector==='#singPlay'?'sing-'+icon:icon);
+      setUiIcon($(selector),selector==='#miniPlay'?icon:'sing-'+icon);
       $(selector).setAttribute('aria-label',playing?'暂停':'播放');
     });
     syncPlaybackMode();
@@ -687,7 +687,11 @@
   sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
   let modelCatalog=null,quickModelPane=null;
   let selectedModel=localStorage.getItem('karaoke-separation-model')||'spleeter-2stems-fp16';
-  const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;return data}).catch(()=>null);
+  const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;if(!native)refreshDevAccompaniment();return data}).catch(()=>null);
+  function refreshDevAccompaniment(){
+    tracks.forEach(song=>{if(song.accompanimentByModel)song.accompaniment=song.accompanimentByModel[selectedModel]});
+    renderLibrary();
+  }
   function renderModelChoices(choices,error){
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=separationState?.models||modelCatalog?.models||[];
@@ -696,7 +700,7 @@
     if(choices.dataset.models!==signature){choices.dataset.models=signature;choices.querySelectorAll('label').forEach(label=>label.remove());
     models.forEach(model=>{const label=document.createElement('label');const radio=document.createElement('input');radio.type='radio';radio.name='separation-model';radio.value=model.id;radio.checked=model.id===selectedModel;radio.disabled=busy;
       const text=document.createElement('span');const name=document.createElement('strong');name.textContent=model.name;const detail=document.createElement('small');detail.textContent=model.description||'人声与伴奏分离';text.append(name,detail);label.append(radio,text);choices.append(label);
-      radio.onchange=async()=>{if(!radio.checked)return;error.textContent='';choices.disabled=true;if(native){const data=await perform('separationModelSelect',{modelId:model.id});if(data){updateSeparation(data);await perform('library')}}else{selectedModel=model.id;localStorage.setItem('karaoke-separation-model',selectedModel)}choices.disabled=false;renderModelChoices(choices,error)};
+      radio.onchange=async()=>{if(!radio.checked)return;error.textContent='';choices.disabled=true;if(native){const data=await perform('separationModelSelect',{modelId:model.id});if(data){updateSeparation(data);await perform('library')}}else{selectedModel=model.id;localStorage.setItem('karaoke-separation-model',selectedModel);refreshDevAccompaniment()}choices.disabled=false;renderModelChoices(choices,error)};
     });}
     choices.querySelectorAll('input').forEach(radio=>{radio.checked=radio.value===selectedModel;radio.disabled=busy});
     error.textContent=!models.length?'模型清单暂未就绪，请重新打开设置。':busy?'生成期间暂不能切换模型。':'';
@@ -711,7 +715,14 @@
     const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'进度条预览');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
     const begin=action(body,'开始生成',async()=>{
-      if(!native){toggleProgressPreview();return}
+      if(!native){
+        const current=tracks.find(t=>t.id===song.id);
+        if(current?.accompanimentByModel){
+          if(current.accompaniment?.status==='ready'&&await perform('separationPlay',{id:song.id,queue:accompanimentOrder(song.id)})!==null){sheet.close();navigate('home')}
+          return;
+        }
+        toggleProgressPreview();return;
+      }
       error.textContent='';const current=tracks.find(t=>t.id===song.id);const task=separationState?.task;
       const ready=(current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(task?.songId===song.id&&task?.status==='complete'&&task?.modelId===selectedModel);
       if(ready){if(await perform('separationPlay',{id:song.id,queue:accompanimentOrder(song.id)})!==null){sheet.close();navigate('home')}return}
@@ -756,7 +767,17 @@
   function renderGeneration(){
     const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,track,fill,percent,error,begin,pause}=pane;
     if(!native){
-      const state=(tracks.find(item=>item.id===song.id)||song).accompaniment||{};
+      const current=tracks.find(item=>item.id===song.id)||song;
+      const state=current.accompaniment||{};
+      if(current.accompanimentByModel){
+        const ready=state.status==='ready';
+        modelText.textContent='当前模型：'+(modelCatalog?.models?.find(model=>model.id===selectedModel)?.name||selectedModel);
+        status.textContent=ready?'伴奏已就绪':'此模型的开发音轨尚未生成';
+        status.hidden=false;progress.hidden=true;pause.hidden=true;
+        track.setAttribute('aria-label','伴奏生成进度');
+        begin.disabled=!ready;begin.textContent='开始K歌';
+        return;
+      }
       const started=['generating','queued','ready','paused','failed'].includes(state.status);
       modelText.textContent='当前模型：'+(modelCatalog?.models?.find(model=>model.id===selectedModel)?.name||selectedModel);
       status.textContent=state.status==='queued'?'等待生成 · 第'+state.position+'首':state.status==='generating'?'模拟后台生成中':state.status==='ready'?'模拟生成完成':state.status==='paused'?'模拟任务已暂停':state.status==='failed'?'模拟生成失败':'';
@@ -1173,9 +1194,9 @@
     const current=track(activeId);
     switch(action){
       case 'library':applyLibrary({songs:tracks,playlists:listRows,history:browserHistories});return true;
-      case 'karaokeTrack':{const song=track(activeId),position=fileAudio.currentTime,wasPlaying=!fileAudio.paused,url=args.track==='original'?song?.url:song?.accompaniment?.url;if(!url)throw Error('音轨不可用');fileAudio._sourceSongId=song.id;fileAudio._karaokeTrack=args.track;fileAudio.src=url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(position,fileAudio.duration||position);if(wasPlaying)fileAudio.play().catch(e=>toast(e.message));browserState()},{once:true});return true;}
+      case 'karaokeTrack':{const song=track(activeId),position=fileAudio.currentTime,wasPlaying=!fileAudio.paused,url=args.track==='original'?song?.url:fileAudio._karaokeBackingUrl||song?.accompaniment?.url;if(!url)throw Error('音轨不可用');fileAudio._sourceSongId=song.id;fileAudio._karaokeTrack=args.track;fileAudio.src=url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(position,fileAudio.duration||position);if(wasPlaying)fileAudio.play().catch(e=>toast(e.message));browserState()},{once:true});return true;}
       case 'separationPlay':
-      case 'play':{const song=track(args.id);const accompaniment=action==='separationPlay';const url=accompaniment?song?.accompaniment?.url:song?.url;if(!url)throw Error('请先导入本机音频');setGuideSource(accompaniment?song.accompaniment?.vocalsUrl:null);activeId=song.id;queue=(args.queue||(accompaniment?[song.id]:tracks.map(s=>s.id))).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio._sourceSongId=accompaniment?song.id:null;fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';fileAudio.src=url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
+      case 'play':{const song=track(args.id);const accompaniment=action==='separationPlay';const url=accompaniment?song?.accompaniment?.url:song?.url;if(!url)throw Error('请先导入本机音频');setGuideSource(accompaniment?song.accompaniment?.vocalsUrl:null);activeId=song.id;queue=(args.queue||(accompaniment?[song.id]:tracks.map(s=>s.id))).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio._sourceSongId=accompaniment?song.id:null;fileAudio._karaokeBackingUrl=accompaniment?url:null;fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';fileAudio.src=url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
       case 'toggle':if(!fileAudio.src)throw Error('请先选择一首导入歌曲');if(fileAudio.paused)await fileAudio.play();else fileAudio.pause();return true;
       case 'pause':fileAudio.pause();return true;
       case 'seek':fileAudio.currentTime=Math.max(0,Math.min(fileAudio.duration||0,args.seconds));return true;
@@ -1212,7 +1233,7 @@
     try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,url:URL.createObjectURL(row.file)})})}catch{}
     try{
       const response=await fetch('/dev-local/songs.json');
-      if(response.ok){const songs=await response.json();songs.forEach(song=>{if(!tracks.some(t=>t.id===song.id))tracks.push(song)})}
+      if(response.ok){const songs=await response.json();songs.forEach(song=>{if(!tracks.some(t=>t.id===song.id))tracks.push(song)});refreshDevAccompaniment()}
     }catch{}
     await loadCompletedSample();
     loadPreviewSamples();
