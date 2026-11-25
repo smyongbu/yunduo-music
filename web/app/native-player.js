@@ -878,7 +878,20 @@
     if(!song?.id)return toast('请先选择歌曲');
     const body=openTool('生成伴奏');
     {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title)}
-    const modelText=info(body,'当前模型：正在读取…');
+    const modelList=document.createElement('dl');
+    modelList.className='generation-models';
+    function modelRow(purpose,name,detail){
+      const term=document.createElement('dt');term.textContent=purpose;
+      const description=document.createElement('dd');
+      const model=document.createElement('strong');model.textContent=name;
+      const timing=document.createElement('span');timing.textContent=detail;
+      description.append(model,timing);modelList.append(term,description);
+      return model;
+    }
+    const modelText=modelRow('人声与伴奏','正在读取…',native?'开始生成后分离两条音轨':'开发页仅模拟分离进度');
+    modelRow('原唱参考音高','RMVPE','用于音准线和跟唱评分，进入演唱页后分析');
+    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱设置手动生成歌词或逐字对齐');
+    body.append(modelList);
     const status=info(body,'');status.className='separation-status';status.setAttribute('role','status');
     const progress=document.createElement('div');progress.className='separation-progress';progress.hidden=true;
     const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'进度条预览');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
@@ -935,12 +948,15 @@
   }
   function renderGeneration(){
     const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,track,fill,percent,error,begin,pause}=pane;
+    if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
+    const models=(native?separationState?.models:null)||modelCatalog?.models||[];
+    const modelName=models.find(model=>model.id===selectedModel)?.name||'正在读取…';
+    if(modelText.textContent!==modelName)modelText.textContent=modelName;
     if(!native){
       const current=tracks.find(item=>item.id===song.id)||song;
       const state=current.accompaniment||{};
       if(current.accompanimentByModel){
         const ready=state.status==='ready';
-        modelText.textContent='当前模型：'+(modelCatalog?.models?.find(model=>model.id===selectedModel)?.name||selectedModel);
         status.textContent=ready?'伴奏已就绪':'此模型的开发音轨尚未生成';
         status.hidden=false;progress.hidden=true;pause.hidden=true;
         track.setAttribute('aria-label','伴奏生成进度');
@@ -948,7 +964,6 @@
         return;
       }
       const started=['generating','queued','ready','paused','failed'].includes(state.status);
-      modelText.textContent='当前模型：'+(modelCatalog?.models?.find(model=>model.id===selectedModel)?.name||selectedModel);
       status.textContent=state.status==='queued'?'等待生成 · 第'+state.position+'首':state.status==='generating'?'模拟后台生成中':state.status==='ready'?'模拟生成完成':state.status==='paused'?'模拟任务已暂停':state.status==='failed'?'模拟生成失败':'';
       status.hidden=!status.textContent;progress.hidden=!started||state.status==='queued';
       const value=Math.floor((state.status==='ready'?1:Number(state.progress||0))*100);
@@ -958,9 +973,6 @@
       pause.hidden=true;return;
     }
     const task=separationState?.task||{};const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(task.status);
-    if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
-    const models=separationState?.models||modelCatalog?.models||[];
-    modelText.textContent='当前模型：'+(models.find(model=>model.id===selectedModel)?.name||'正在读取…');
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
     const active=busy||pane.submitting||pane.previewing;sheet.setAttribute('aria-busy',String(active));
