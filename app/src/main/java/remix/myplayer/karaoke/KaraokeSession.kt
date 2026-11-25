@@ -6,6 +6,8 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.*
@@ -20,6 +22,7 @@ class KaraokeSession private constructor(private val context:Context){
  private val root=File(context.noBackupFilesDir,"karaoke/recordings").apply{mkdirs()}
  private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
  private val mixLock=kotlinx.coroutines.sync.Mutex()
+ private val referenceLock=Mutex()
  private val stopping=AtomicBoolean(false)
  @Volatile private var job:Job?=null
  @Volatile private var reserved=false
@@ -27,6 +30,8 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var state=JSONObject().put("status","idle")
  @Volatile private var reference=emptyList<Pair<Double,Double>>()
  @Volatile private var referenceKey=""
+ @Volatile private var referenceStatus=""
+ private var referenceJob:Job?=null
  private val pitches=ArrayDeque<Pair<Double,Double>>()
  var onDone:(()->Unit)?=null
  var onCaptureStarted:(()->Unit)?=null
@@ -45,6 +50,7 @@ class KaraokeSession private constructor(private val context:Context){
  fun snapshot(position:Double):JSONObject {
   val data=JSONObject(state.toString())
   data.put("reference",JSONArray(reference.filter{it.first>=position-8&&it.first<=position+8}.map{JSONArray(listOf(it.first,it.second))}))
+  data.put("referenceStatus",referenceStatus)
   synchronized(pitches){data.put("pitches",JSONArray(pitches.map{JSONArray(listOf(it.first,it.second))}))}
   return data
  }
@@ -108,16 +114,41 @@ class KaraokeSession private constructor(private val context:Context){
   }}}
   check(part.renameTo(File(dir,"mix.wav")));File(dir,"mix.wav")
  }finally{mixLock.unlock()}}
- fun prepareReference(vocals:File){
-  if(referenceKey==vocals.path)return;referenceKey=vocals.path;reference=emptyList()
-  scope.launch {runCatching{
-   val cached=File(vocals.parentFile,"pitch-reference.json")
-   val data=if(cached.isFile)JSONArray(cached.readText())else{
-    val rows=JSONArray();RandomAccessFile(vocals,"r").use{file->file.seek(44);val samples=ShortArray(2048);var frame=0L;while(file.filePointer+samples.size*4<=file.length()){for(i in samples.indices){val a=java.lang.Short.reverseBytes(file.readShort()).toInt();val b=java.lang.Short.reverseBytes(file.readShort()).toInt();samples[i]=((a+b)/2).toShort()};val pitch=AudioMath.pitch(samples,samples.size);if(pitch.hz>0)rows.put(JSONArray(listOf(frame/44100.0,pitch.hz)));frame+=samples.size}}
-    val part=File(cached.parentFile,cached.name+".part");part.writeText(rows.toString());check(part.renameTo(cached));rows
+ @Synchronized fun prepareReference(vocals:File){
+  val key="${vocals.path}:${vocals.length()}:${vocals.lastModified()}"
+  if(referenceKey==key)return
+  referenceJob?.cancel()
+  referenceKey=key
+  reference=emptyList()
+  referenceStatus="正在准备 RMVPE 音高"
+  referenceJob=scope.launch {referenceLock.withLock {
+   try {
+    val cached=File(vocals.parentFile,"pitch-rmvpe-${RmvpeReference.VERSION}-${vocals.length()}-${vocals.lastModified()}.json")
+    val data=runCatching{JSONArray(cached.readText())}.getOrNull()?:run{
+     val rows=RmvpeReference(context).analyze(vocals){message->
+      if(referenceKey==key)referenceStatus=message
+     }
+     ensureActive()
+     val part=File(cached.parentFile,cached.name+".part")
+     part.writeText(rows.toString())
+     check(part.renameTo(cached))
+     rows
+    }
+    ensureActive()
+    if(referenceKey==key){
+     reference=(0 until data.length()).map{val row=data.getJSONArray(it);row.getDouble(0) to row.getDouble(1)}
+     referenceStatus=if(reference.isEmpty())"RMVPE 未检测到有效音高" else ""
+    }
+   } catch(cancelled:CancellationException){
+    throw cancelled
+   } catch(error:Exception){
+    if(referenceKey==key){
+     referenceStatus="RMVPE 音高准备失败，重新进入演唱可重试"
+     referenceKey=""
+    }
+    android.util.Log.e("K歌音高错误",error.javaClass.simpleName)
    }
-   if(referenceKey==vocals.path)reference=(0 until data.length()).map{val row=data.getJSONArray(it);row.getDouble(0) to row.getDouble(1)}
-  }.onFailure{android.util.Log.e("K歌音高错误",it.javaClass.simpleName)}}
+  }}
  }
  companion object{@Volatile private var instance:KaraokeSession?=null;fun get(context:Context):KaraokeSession=instance?:synchronized(this){instance?:KaraokeSession(context.applicationContext).also{instance=it}}}
 }

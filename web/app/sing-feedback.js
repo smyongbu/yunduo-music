@@ -23,7 +23,7 @@ function referenceNotes(samples, hop) {
   }));
 }
 
-export function setup({audio, page, panel, button, lyrics, offset, notify, model}) {
+export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
@@ -137,9 +137,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
     controller = null;
     reference = null; ref = []; notes = [];
     if (!url) return;
-    const key = url + '/pitch/' + model + '.json';
-    const name = model === 'rmvpe' ? 'RMVPE' : 'CREPE Full';
-    status.textContent = '正在准备 ' + name + ' 音准线';
+    const key = url + '/pitch/rmvpe.json';
+    status.textContent = '正在准备 RMVPE 音准线';
     draw();
     controller = new AbortController();
     const signal = controller.signal;
@@ -155,7 +154,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
         if (!response.ok) throw Error();
         data = await response.json();
         if (id !== generation) return;
-        if (data.model !== model || !(data.hop > 0) || !data.samples?.length || !data.rms?.length) throw Error();
+        if (data.model !== 'rmvpe' || !(data.hop > 0) || !data.samples?.length || !data.rms?.length) throw Error();
         cache.set(key, data);
         if (cache.size > 6) cache.delete(cache.keys().next().value);
       }
@@ -165,7 +164,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
       status.textContent = '等待跟唱';
       draw();
     } catch {
-      if (generation === id) status.textContent = name + ' 音准线加载失败';
+      if (generation === id) status.textContent = 'RMVPE 音准线加载失败';
     } finally {
       if (generation === id) controller = null;
     }
@@ -321,12 +320,5 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, model
   new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
-  function selectModel(next) {
-    if (starting || stream) return false;
-    model=next;
-    voice=[]; line=-1; results.clear();
-    loadReference();
-    return true;
-  }
-  return {source,toggle,selectModel};
+  return {source,toggle};
 }

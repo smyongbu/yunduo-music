@@ -12,7 +12,6 @@
   let guideLevel = 0;
   let guideUrl = '';
   let practice;
-  let pitchModel = localStorage.getItem('karaoke-pitch-model') === 'crepe' ? 'crepe' : 'rmvpe';
   function setGuideSource(url) {
     practice?.source(url || '');
     guideAudio.pause();
@@ -274,24 +273,6 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
-      const group=document.createElement('div');
-      group.className='lyric-style-control';
-      group.setAttribute('role','group');
-      group.setAttribute('aria-label','原唱音准线');
-      const choices=document.createElement('div');
-      group.append('原唱音准线',choices);
-      for(const [id,name] of [['rmvpe','RMVPE'],['crepe','CREPE Full']]){
-        const choice=button(name,()=>{
-          if(id===pitchModel)return;
-          if(practice && !practice.selectModel(id)){toast('请先结束本次跟唱再切换音准模型');return;}
-          pitchModel=id;
-          localStorage.setItem('karaoke-pitch-model',id);
-          for(const item of choices.children)item.setAttribute('aria-pressed',String(item===choice));
-        });
-        choice.setAttribute('aria-pressed',String(id===pitchModel));
-        choices.append(choice);
-      }
-      body.append(group);
       const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
       const valueBox=document.createElement('span');
       valueBox.className='delay-value';
@@ -412,11 +393,22 @@
         root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
     }
-    $('.pitch-panel').hidden=!recording&&!session.reference?.length&&!session.pitches?.length;
+    $('.pitch-panel').hidden=!recording&&!session.referenceStatus&&!session.reference?.length&&!session.pitches?.length;
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
-    $('.pitch-notes path').setAttribute('d',path(reference));$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
-    $('.pitch-caption small').textContent=recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'参考音高':'待录音';
+    const notes=[];
+    for(const [at,hz] of reference){
+      const note=Math.round(69+12*Math.log2(hz/440));
+      const previous=notes.at(-1);
+      if(previous?.note===note&&at-previous.end<.006)previous.end=at+.01;
+      else notes.push({start:at,end:at+.01,note});
+    }
+    const notePath=notes.map(({start,end,note})=>{
+      const height=y(440*2**((note-69)/12));
+      return 'M'+((start-position+8)*20).toFixed(1)+' '+height.toFixed(1)+'H'+((end-position+8)*20).toFixed(1);
+    }).join(' ');
+    $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
+    $('.pitch-caption small').textContent=session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
   async function recordingsSheet(){
     const body=openTool('录音作品'),rows=await perform('recordings');if(!rows)return;if(!rows.length){info(body,'还没有录音');return}
@@ -1303,7 +1295,7 @@
     button.textContent='跟唱评分';
     button.setAttribute('aria-label','跟唱评分');
     import(new URL('sing-feedback.js',document.currentScript.src)).then(({setup})=>{
-      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,model:pitchModel,
+      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,
         lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
       practice.source(guideUrl);
       button.onclick=practice.toggle;
