@@ -1276,12 +1276,7 @@
       ['没有歌手资料的歌曲','未知歌手','','未知流派',12,{status:'missing'}],
       ['Morning Practice · English Title','Demo Singer','Morning Sessions','爵士',13,{status:'missing'}],
       ['同名练习','模拟歌手甲','练唱日记','流行',14,{status:'missing'}],
-      ['同名练习','模拟歌手乙','合唱练习','民谣',15,{status:'missing'}],
-      ['海边来信','模拟歌手甲','海岸手记','民谣',12,{status:'missing'}],
-      ['城市夜航','模拟歌手乙','夜行地图','电子',14,{status:'missing'}],
-      ['雨后散步','模拟组合','海岸手记','流行',11,{status:'missing'}],
-      ['路灯下的华尔兹','模拟歌手丙','夜行地图','爵士',13,{status:'missing'}],
-      ['周末列车','模拟组合','周末电台','摇滚',15,{status:'missing'}]
+      ['同名练习','模拟歌手乙','合唱练习','民谣',15,{status:'missing'}]
     ];
     samples.forEach(([title,artist,album,genre,duration,accompaniment],index)=>{
       const id='dev-ui-sample-'+index;
