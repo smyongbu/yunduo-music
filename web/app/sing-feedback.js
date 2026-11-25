@@ -89,7 +89,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let notes = [];
   let pitchStyle = 'bars';
   function setPitchStyle(value){
-    pitchStyle=['bars','roll','curve','dots'].includes(value)?value:'bars';
+    pitchStyle=['bars','curve','dots'].includes(value)?value:'bars';
     draw();
   }
   let stream, context, controller, starting = false, last = -1, line = -1;
@@ -190,15 +190,6 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const end = Math.ceil((left + 6) / step);
     const x = i => w * (i * step - left) / 6;
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
-    if(pitchStyle==='roll'){
-      for(let note=36;note<=84;note++){
-        const hz=440*2**((note-69)/12);
-        const top=y(hz*2**(1/24)),bottom=y(hz/2**(1/24));
-        if(bottom<=top)continue;
-        ctx.fillStyle=[1,3,6,8,10].includes(note%12)?'#120f255e':'#d6cdff13';
-        ctx.fillRect(0,top,w,bottom-top);
-      }
-    }
     function stroke(frames,color,track) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
       const raw=pitchStyle==='curve'||pitchStyle==='dots';
@@ -210,7 +201,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
           const from = Math.max(0, w * (note.start - left) / 6);
           const to = Math.min(w, w * (note.end - left) / 6);
           const inset = Math.min(.75, (to - from) / 4);
-          ctx.roundRect(from + inset, y(note.hz) - 2, to - from - 2 * inset, 4, pitchStyle==='roll'?0:2);
+          ctx.roundRect(from + inset, y(note.hz) - 2, to - from - 2 * inset, 4, 2);
         }
         ctx.fill();
       } else {

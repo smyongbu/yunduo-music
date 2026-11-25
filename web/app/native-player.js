@@ -308,7 +308,7 @@
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
       pitchStyleSelect.setAttribute('aria-label','音准显示样式');
-      for(const [value,label] of [['bars','KTV 横条'],['roll','钢琴卷帘'],['curve','音高曲线'],['dots','音高散点']]){
+      for(const [value,label] of [['bars','KTV 横条'],['curve','音高曲线'],['dots','音高散点']]){
         pitchStyleSelect.add(new Option(label,value));
       }
       pitchStyleSelect.value=localStorage.getItem('karaoke-pitch-style')||'bars';
