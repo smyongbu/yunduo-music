@@ -87,6 +87,11 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;
   let notes = [];
+  let pitchStyle = 'bars';
+  function setPitchStyle(value){
+    pitchStyle=['bars','roll','curve','dots'].includes(value)?value:'bars';
+    draw();
+  }
   let stream, context, controller, starting = false, last = -1, line = -1;
   const cache = new Map();
   const attempts = new Map();
@@ -185,9 +190,19 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const end = Math.ceil((left + 6) / step);
     const x = i => w * (i * step - left) / 6;
     const y = hz => Math.max(5, Math.min(h*.70, h*.38 - Math.log2(hz/240)*h*.19));
+    if(pitchStyle==='roll'){
+      for(let note=36;note<=84;note++){
+        const hz=440*2**((note-69)/12);
+        const top=y(hz*2**(1/24)),bottom=y(hz/2**(1/24));
+        if(bottom<=top)continue;
+        ctx.fillStyle=[1,3,6,8,10].includes(note%12)?'#120f255e':'#d6cdff13';
+        ctx.fillRect(0,top,w,bottom-top);
+      }
+    }
     function stroke(frames,color,track) {
       ctx.strokeStyle=color; ctx.lineWidth=2; ctx.beginPath();
-      if (track) {
+      const raw=pitchStyle==='curve'||pitchStyle==='dots';
+      if (track&&!raw) {
         ctx.fillStyle = color;
         for (const note of notes) {
           if (note.end <= left) continue;
@@ -195,16 +210,22 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
           const from = Math.max(0, w * (note.start - left) / 6);
           const to = Math.min(w, w * (note.end - left) / 6);
           const inset = Math.min(.75, (to - from) / 4);
-          ctx.roundRect(from + inset, y(note.hz) - 2, to - from - 2 * inset, 4, 2);
+          ctx.roundRect(from + inset, y(note.hz) - 2, to - from - 2 * inset, 4, pitchStyle==='roll'?0:2);
         }
         ctx.fill();
       } else {
+        const hop=track?track.hop:step;
+        const first=Math.max(0,Math.floor(left/hop));
+        const final=Math.ceil((left+6)/hop);
+        ctx.fillStyle=color;
         let connected = false;
-        for (let i = start; i <= end; i++) {
-          const hz = frames[i]?.[0];
+        for (let i = first; i <= final; i++) {
+          const hz = track?track.samples[i]:frames[i]?.[0];
           if (hz) {
-            if (connected) ctx.lineTo(x(i), y(hz));
-            else ctx.moveTo(x(i), y(hz));
+            const xx=x(i*hop/step),yy=y(hz);
+            if(pitchStyle==='dots')ctx.fillRect(xx-1,yy-1,2,2);
+            else if (connected) ctx.lineTo(xx,yy);
+            else ctx.moveTo(xx,yy);
           }
           connected = Boolean(hz);
         }
@@ -317,5 +338,6 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
-  return {source,toggle};
+  setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
+  return {source,toggle,setPitchStyle};
 }

@@ -301,6 +301,19 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
+      const pitchStyle=document.createElement('label');
+      const pitchStyleSelect=document.createElement('select');
+      pitchStyleSelect.setAttribute('aria-label','音准显示样式');
+      for(const [value,label] of [['bars','KTV 横条'],['roll','钢琴卷帘'],['curve','音高曲线'],['dots','音高散点']]){
+        pitchStyleSelect.add(new Option(label,value));
+      }
+      pitchStyleSelect.value=localStorage.getItem('karaoke-pitch-style')||'bars';
+      if(!pitchStyleSelect.value)pitchStyleSelect.value='bars';
+      pitchStyleSelect.onchange=()=>{
+        localStorage.setItem('karaoke-pitch-style',pitchStyleSelect.value);
+        practice?.setPitchStyle(pitchStyleSelect.value);
+      };
+      pitchStyle.append('音准样式',pitchStyleSelect);body.append(pitchStyle);
       const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
       const valueBox=document.createElement('span');
       valueBox.className='delay-value';
