@@ -695,12 +695,6 @@
   row-gap:0;padding:0 5.2% clamp(10px,2.1cqh,20px);
   overflow:clip;isolation:isolate;position:relative;
 }
-#phoneApp[data-player-background="1"] #musicPage.lyrics-view{
-  background:radial-gradient(ellipse at 95% 27%,#082e60 0,transparent 59%),
-    radial-gradient(ellipse at 14% 86%,#082b59 0,transparent 61%),#10151d;
-}
-#phoneApp[data-player-background="1"] #musicPage.lyrics-view::before{opacity:.09;filter:blur(58px) saturate(.6)}
-#phoneApp[data-player-background="1"] #musicPage.lyrics-view::after{background:linear-gradient(125deg,#080a0d55,transparent 58%,#090c1299)}
 #phoneApp #musicPage.lyrics-view .music-info{
   grid-area:2/1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;
   grid-template-rows:auto auto;align-items:center;column-gap:9px;
