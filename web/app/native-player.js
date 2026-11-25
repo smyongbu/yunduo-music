@@ -201,6 +201,7 @@
   }
   function applyState(data){
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
+    practice?.setReferenceArtist(song?.artist);
     if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
     syncCurrentSong();
     playing=!!data.playing; clearInterval(playTimer);
@@ -1342,6 +1343,7 @@
       practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,
         lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
       practice.source(guideUrl);
+      practice.setReferenceArtist(player.song?.artist);
       button.onclick=practice.toggle;
     }).catch(()=>{button.onclick=()=>toast('跟唱模块加载失败，请刷新重试');});
   } else $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');

@@ -27,7 +27,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
-  view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference">原唱<i></i></span><output aria-live="polite"></output></header>
+  view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output></header>
     <div class="score-lanes"><canvas aria-label="音准和人声波形对照，紫色为本人，灰色为原唱"></canvas><span>音准</span><span>人声波形</span></div>`;
   panel.after(view);
   const bar=page.querySelector('.playback-bar');
@@ -53,6 +53,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   retry.onclick=()=>{audio.currentTime=0;attempts.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const status = view.querySelector('output');
+  const referenceName = view.querySelector('.voice-key.reference bdi');
+  function setReferenceArtist(artist) {
+    const name = artist?.trim();
+    const label = name && name !== '未知歌手' ? name : '原唱';
+    if (referenceName.textContent !== label) referenceName.textContent = label;
+  }
   const presets=settings.querySelectorAll('[data-preset]');
   const room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
   const savedTone=localStorage.getItem('sing-tone');
@@ -341,5 +347,5 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
   stop();
   setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
-  return {source,toggle,setPitchStyle};
+  return {source,toggle,setPitchStyle,setReferenceArtist};
 }

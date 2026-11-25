@@ -434,6 +434,9 @@
 #phoneApp .voice-key{display:inline-flex;align-items:center;gap:4px}
 #phoneApp .voice-key i{width:8px;height:8px;border-radius:2px;background:#9391ff}
 #phoneApp .voice-key.reference i{background:#aaa9c4}
+#phoneApp .voice-key.reference{min-width:0}
+#phoneApp .voice-key.reference bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#phoneApp .voice-key.reference i{flex-shrink:0}
 #phoneApp .sing-feedback output{margin-left:auto;font-size:11px;color:#cccadf}
 #phoneApp .score-lanes{position:relative;background:radial-gradient(ellipse at 50% 70%,#b0a1ff20,transparent 72%),linear-gradient(180deg,transparent,#17132638 56%,transparent)}
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16vh,152px)}
