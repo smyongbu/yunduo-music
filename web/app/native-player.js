@@ -71,7 +71,35 @@
   const folderTab = document.createElement('button');
   folderTab.dataset.category = 'folder'; folderTab.role = 'tab'; folderTab.textContent = '文件夹';
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
-  function showMusicView(showLyrics){
+  let viewAnimations = [];
+  let requestedLyrics = false;
+
+  function viewContent(lyrics) {
+    const info = $('#musicPage .music-info');
+    return lyrics ? [info, lyricPanel] : [info, $('.music-cover'), $('.music-progress')];
+  }
+
+  async function showMusicView(showLyrics) {
+    if (showLyrics === requestedLyrics) return;
+    requestedLyrics = showLyrics;
+    const outgoing = viewContent(lyricVisible);
+    const opacity = getComputedStyle(outgoing[0]).opacity;
+    viewAnimations.forEach(animation => animation.cancel());
+    viewAnimations = [];
+    const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches && outgoing[0].animate;
+    const switching = showLyrics !== lyricVisible;
+    if (animate && switching) {
+      viewAnimations = outgoing.map(element => element.animate(
+        [{opacity}, {opacity: 0}],
+        {duration: 85, easing: 'ease-in', fill: 'forwards'}
+      ));
+      try {
+        await viewAnimations[0].finished;
+      } catch {
+        return; // A newer tab selection cancelled this transition.
+      }
+      viewAnimations.forEach(animation => animation.cancel());
+    }
     lyricVisible=showLyrics;
     $('#musicPage').classList.toggle('lyrics-view',showLyrics);
     lyricPanel.hidden=!showLyrics;
@@ -79,6 +107,13 @@
     lyricsButton.setAttribute('aria-pressed',String(showLyrics));
     if(showLyrics) centerMusicLyric('instant');
     coverButton.setAttribute('aria-pressed',String(!showLyrics));
+    if (animate) {
+      const offset = switching ? (showLyrics ? 12 : -12) : 0;
+      viewAnimations = viewContent(showLyrics).map(element => element.animate(
+        [{opacity: switching ? 0 : opacity, transform: 'translateX(' + offset + 'px)'}, {opacity: 1, transform: 'translateX(0)'}],
+        {duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)'}
+      ));
+    }
   }
   const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
