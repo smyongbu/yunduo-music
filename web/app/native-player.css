@@ -786,9 +786,8 @@
   transform: translateY(-50%);
 }
 #phoneApp #musicPage:not(.lyrics-view) .music-transport { margin-top: 14px; }
-#phoneApp #musicPage:not(.lyrics-view) :is(.music-progress, .music-transport) {
-  translate: 0 -12px;
-}
+#phoneApp #musicPage:not(.lyrics-view) .music-progress { translate: 0 -12px; }
+#phoneApp #musicPage:not(.lyrics-view) .music-transport { translate: 0 -22px; }
 #phoneApp #musicPage.lyrics-view .music-transport { grid-area: 4/1; }
 #phoneApp #musicPage .music-transport::before {
   content: "";
