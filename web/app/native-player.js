@@ -345,10 +345,11 @@
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     if (native) {
-    record.textContent=recording?'停止录音':'录音';record.setAttribute('aria-pressed',String(recording));record.setAttribute('aria-label',recording?'停止并保存录音':'开始录音');
+    record.textContent=recording?'结束跟唱':'跟唱评分';record.setAttribute('aria-pressed',String(recording));record.setAttribute('aria-label',recording?'结束跟唱并保存录音':'开始跟唱评分');
+    record.disabled=!recording&&/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||'');
     }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
-    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast('录音已保存，可在录音作品中试听和导出')}
+    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'伴奏'].filter(Boolean).join(' · ')+(recording?' · 录音中 '+time(session.seconds):'');
@@ -386,7 +387,9 @@
         root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
     }
-    $('.pitch-panel').hidden=!recording&&!session.referenceStatus&&!session.reference?.length&&!session.pitches?.length;
+    const scoredSong=String(data.song?.sourceSongId??data.song?.id)===String(session.songId);
+    const score=scoredSong?session.noteScore:null;
+    $('.pitch-panel').hidden=!recording&&!score&&!session.referenceStatus&&!session.reference?.length&&!session.pitches?.length;
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
     const notes=[];
@@ -401,7 +404,7 @@
       return 'M'+((start-position+8)*20).toFixed(1)+' '+height.toFixed(1)+'H'+((end-position+8)*20).toFixed(1);
     }).join(' ');
     $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
-    $('.pitch-caption small').textContent=session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
+    $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 命中 '+Math.round(100*score.hits/score.total)+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
   async function recordingsSheet(){
     const body=openTool('录音作品'),rows=await perform('recordings');if(!rows)return;if(!rows.length){info(body,'还没有录音');return}
@@ -409,6 +412,7 @@
   }
   function recordingTools(row){
     const body=openTool(row.title);action(body,'试听人声',async()=>{if(await perform('recordPlay',{id:row.id,kind:'voice'})!==null){sheet.close();navigate('music')}});
+    if(row.noteScore)info(body,'跟唱得分 '+row.noteScore.score+' / 10000');
     if(row.mixed)action(body,'试听混音',async()=>{if(await perform('recordPlay',{id:row.id,kind:'mix'})!==null){sheet.close();navigate('music')}});
     action(body,'混音',()=>{const b=openTool('混音'),voice=input(b,'人声音量（0–200%）','100','number'),music=input(b,'伴奏音量（0–200%）','70','number'),offset=input(b,'人声延迟校正（毫秒）','0','number');action(b,'生成混音',async()=>{const values=[Number(voice.value),Number(music.value),Number(offset.value)];if(!values.every(Number.isFinite)||values[0]<0||values[0]>200||values[1]<0||values[1]>200||Math.abs(values[2])>1000)return toast('请检查音量和延迟范围');b.setAttribute('aria-busy','true');const result=await perform('recordMix',{id:row.id,voiceGain:values[0]/100,musicGain:values[1]/100,offsetMs:values[2]});b.removeAttribute('aria-busy');if(result!==null){row.mixed=true;recordingTools(row)}})});
     action(body,'导出人声',()=>perform('recordExport',{id:row.id,kind:'voice'}));if(row.mixed)action(body,'导出混音',()=>perform('recordExport',{id:row.id,kind:'mix'}));

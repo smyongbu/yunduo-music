@@ -1,5 +1,5 @@
 import { setupComparison, vocalPresets } from './sing-comparison.js';
-import { measure, PitchDetector, scoreLine, step } from './sing-analysis.js';
+import { measure, PitchDetector, scoreNotes, step } from './sing-analysis.js';
 
 function referenceNotes(samples, hop) {
   const pitches = samples.map(hz => hz > 0 ? Math.round(69 + 12 * Math.log2(hz / 440)) : null);
@@ -50,7 +50,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
     settings.hidden=true;tune.setAttribute('aria-expanded','false');
   });
-  retry.onclick=()=>{audio.currentTime=0;results.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
+  retry.onclick=()=>{audio.currentTime=0;attempts.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const status = view.querySelector('output');
   const presets=settings.querySelectorAll('[data-preset]');
@@ -87,9 +87,16 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;
   let notes = [];
-  let stream, context, controller, starting = false, first = 0, last = -1, line = -1;
+  let stream, context, controller, starting = false, last = -1, line = -1;
   const cache = new Map();
-  const results = new Map();
+  const attempts = new Map();
+  let cues = [];
+  function showScore(final=false) {
+    const result=scoreNotes(ref,attempts,cues);
+    status.textContent=result
+      ? (final?'得分 ':'跟唱中 · ')+result.score+' / 10000 · 命中 '+Math.round(100*result.hits/result.total)+'%'
+      : final?'本次还没有可评分的音符':'跟唱中';
+  }
   function stop(savePreview=false) {
     comparison.finish(savePreview);
     if(savePreview){
@@ -97,13 +104,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       settings.hidden=false;
       tune.setAttribute('aria-expanded','true');
     }
-    if (stream || starting) {
-      const scores = [...results.values()];
-      const mean = key => Math.round(scores.reduce((sum, item) => sum + item[key], 0) / scores.length);
-      status.textContent = scores.length
-        ? scores.length+' 句 · 音准 '+mean('pitch')+' · 节奏 '+mean('rhythm')
-        : '本次还没有完整演唱一句';
-    }
+    if (stream) showScore(true);
     take++;
     starting = false;
     cancelAnimationFrame(frame);
@@ -118,7 +119,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   function source(next) {
     comparison.clear();
     stop();
-    voice=[]; line=-1; results.clear();
+    voice=[]; line=-1; attempts.clear();
     if (next === url && (reference || controller)) {
       if (reference) status.textContent = '等待跟唱';
       draw();
@@ -240,20 +241,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
     ctx.strokeStyle='#f9f8ff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
   }
-  function finishLine(index,end) {
-    const entry=lyrics()[index];
-    if(!entry)return;
-    const start=Math.round((Number(entry.time)+offset())/step);
-    if(start<first || end<=start)return;
-    const result=scoreLine(ref,voice,start,end);
-    if(result)results.set(index,result);
-    if(result)status.textContent='第 '+(index+1)+' 句 · 音准 '+result.pitch+' · 节奏 '+result.rhythm;
-  }
   async function toggle() {
     if(starting || stream){stop(Boolean(stream&&!starting)); return;}
     if(!ref.length){if(url && !controller)loadReference();notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
     const id=++take;
-    results.clear();
+    attempts.clear();
+    cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
     starting=true;button.textContent='取消跟唱';
     try {
       const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
@@ -283,7 +276,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       comparison.start(mic);
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
       starting=false;button.textContent='结束跟唱';button.setAttribute('aria-pressed','true');status.textContent='跟唱中';
-      voice=[]; first=Math.floor(audio.currentTime/step); last=-1; line=-1;
+      voice=[]; last=-1; line=-1;
       function tick(){
         if(id!==take)return;
         if(!audio.paused && !audio.seeking){
@@ -293,8 +286,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
           if(i>=0 && i!==last){
             analyser.getFloatTimeDomainData(samples);
             voice[i]=measure(samples,detector,context.sampleRate);
+            if(last>=0&&i>last&&i<=last+4){
+              for(let j=last+1;j<i;j++)if(!attempts.has(j))attempts.set(j,0);
+            }
+            if(!attempts.has(i))attempts.set(i,voice[i][0]);
             const idx=lyrics().findLastIndex(row=>Number(row.time)+offset()<=t);
-            if(idx!==line){if(idx===line+1)finishLine(line,i);line=idx;}
+            if(idx!==line||i%20===0){line=idx;showScore();}
             last=i;
           }
         }
@@ -304,8 +301,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       tick();
     }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
-  audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;first=Math.ceil(audio.currentTime/step);last=-1;}});
-  audio.addEventListener('ended',()=>{if(stream){finishLine(line,last+1);stop(true);}});
+  audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
+  audio.addEventListener('ended',()=>{if(stream)stop(true);});
   let renderFrame = 0;
   function renderTimeline() {
     cancelAnimationFrame(renderFrame);

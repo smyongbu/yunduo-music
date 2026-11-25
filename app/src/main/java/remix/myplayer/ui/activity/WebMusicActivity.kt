@@ -363,7 +363,8 @@ class ComposeActivity : BaseMusicActivity() {
         val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
         playKaraoke(original,"accompaniment",position)
         MusicServiceRemote.service?.playback?.pause()
-        val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0)
+        val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
+        val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0,lyricTimes)
         try{androidx.core.content.ContextCompat.startForegroundService(this,Intent(this,remix.myplayer.karaoke.RecordingService::class.java).putExtra("id",id).putExtra("position",position))}catch(e:Throwable){karaoke.failStart(e.message?:"录音服务启动失败");throw e}
     }
     private suspend fun lyricOriginal():Song {

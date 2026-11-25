@@ -54,10 +54,10 @@ class KaraokeSession private constructor(private val context:Context){
   synchronized(pitches){data.put("pitches",JSONArray(pitches.map{JSONArray(listOf(it.first,it.second))}))}
   return data
  }
- @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double):String {
+ @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>):String {
   check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
   val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
-  File(dir,"record.json").writeText(JSONObject().put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("created",System.currentTimeMillis()).put("status","recording").toString())
+  File(dir,"record.json").writeText(JSONObject().put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
  }
  fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
@@ -66,24 +66,30 @@ class KaraokeSession private constructor(private val context:Context){
   stopping.set(false);synchronized(pitches){pitches.clear()}
   job=scope.launch {
    val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());var frames=0L
+   val cues=meta.getJSONArray("lyricTimes")
+   val scoring=KaraokeNoteScore(reference,(0 until cues.length()).map{cues.getDouble(it)})
+   var score:JSONObject?=null
    try {
     val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);check(minimum>0){"设备不支持录音采样率"}
     val recorder=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,max(minimum*2,8192));capture=recorder
     check(recorder.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"};recorder.startRecording();check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"};onCaptureStarted?.invoke()
-    val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2048);var serial=0
+    val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
      while(!stopping.get()){
       val n=recorder.read(input,0,input.size);if(n<=0){if(stopping.get())break;error("录音读取失败")}
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
-      val pitch=if(++serial%2==0)AudioMath.pitch(input,n)else AudioMath.Pitch(0.0,0.0)
+      val pitch=AudioMath.pitch(input,n)
+      scoring.capture(meta.getDouble("offset")+(frames-n)/44100.0,pitch.hz)
+      if(frames>=nextScore){score=scoring.result();nextScore+=44100L}
       if(pitch.hz>0)synchronized(pitches){pitches.addLast(meta.getDouble("offset")+frames/44100.0 to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
-      state=JSONObject().put("status","recording").put("id",id).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence)
+      state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
       check(frames<44100L*3600){"已达到一小时录音上限"}
      }
      check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
     }
-    check(part.renameTo(File(dir,"voice.wav"))){"无法保存录音"};meta.put("status","complete").put("duration",frames/44100.0);atomicMeta(dir,meta)
-    state=JSONObject().put("status","complete").put("id",id).put("title",meta.getString("title")).put("seconds",frames/44100.0)
+    score=scoring.result()
+    check(part.renameTo(File(dir,"voice.wav"))){"无法保存录音"};meta.put("status","complete").put("duration",frames/44100.0).put("noteScore",score);atomicMeta(dir,meta)
+    state=JSONObject().put("status","complete").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("noteScore",score)
     android.util.Log.i("K歌录音正常","录音已保存")
    }catch(e:Throwable){state=JSONObject().put("status","failed").put("id",id).put("error",e.message?:"录音失败");android.util.Log.e("K歌录音错误",e.javaClass.simpleName)}
    finally{runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}

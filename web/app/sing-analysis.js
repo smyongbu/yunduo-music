@@ -11,28 +11,36 @@ export function measure(samples, detector, rate) {
 }
 export { PitchDetector };
 
-// Compare voiced frames after estimating entry delay. Keep timing error in its own score.
-export function scoreLine(reference, voice, start, end) {
-  const indices = [];
-  for (let i = start; i < end; i++) if (reference[i]?.[0]) indices.push(i);
-  if (indices.length < 4) return null;
-  let best = 0, bestFit = -Infinity;
-  for (let shift = -10; shift <= 10; shift++) {
-    let fit = 0;
-    for (const i of indices) {
-      const hz = voice[i + shift]?.[0];
-      if (hz) fit += 1 + 0.25 * Math.exp(-Math.abs(12 * Math.log2(hz / reference[i][0])));
+// One vote per visited time slot. Silence is a miss, unvisited slots are excluded.
+export function scoreNotes(reference, attempts, cues = []) {
+  let total = 0, hits = 0;
+  const midi = hz => Math.round(69 + 12 * Math.log2(hz / 440));
+  const lines = new Map();
+  let line = -1;
+  let lastLine = null;
+  for (let i = 0; i < reference.length; i++) {
+    while (line + 1 < cues.length && cues[line + 1] <= i) line++;
+    const hz = reference[i]?.[0];
+    if (!(hz > 0)) continue;
+    const attempted = attempts.has(i);
+    const sung = attempts.get(i) || 0;
+    const hit = attempted && sung > 0 && midi(sung) === midi(hz);
+    if (attempted) {
+      total++;
+      if (hit) hits++;
     }
-    fit -= Math.abs(shift) * 0.001;
-    if (fit > bestFit) { bestFit = fit; best = shift; }
+    if (!lastLine || lastLine.index !== line) {
+      lastLine = {index:line, expected:0, attempted:0, hits:0};
+      lines.set(line,lastLine);
+    }
+    lastLine.expected++;
+    if (attempted) lastLine.attempted++;
+    if (hit) lastLine.hits++;
   }
-  let pitch = 0, overlap = 0, union = 0;
-  for (let i = start; i < end; i++) {
-    const ref = reference[i]?.[0], actual = voice[i + best]?.[0];
-    if (ref && actual) pitch += Math.max(0, 1 - Math.abs(12 * Math.log2(actual / ref)) / 2);
-    if (ref && voice[i]?.[0]) overlap++;
-    if (ref || voice[i]?.[0]) union++;
-  }
-  return {pitch: Math.round(100 * pitch / indices.length),
-    rhythm: Math.round(100 * overlap / Math.max(1, union) * Math.max(0, 1 - Math.abs(best) / 12))};
+  if (!total) return null;
+  const complete = [...lines.values()].filter(item => item.index >= 0 && item.attempted === item.expected);
+  const perfect = complete.filter(item => item.hits === item.expected).length;
+  const noteBudget = complete.length ? 9000 : 10000;
+  const score = Math.round(noteBudget * hits / total + (complete.length ? 1000 * perfect / complete.length : 0));
+  return {score, total, hits, complete:complete.length, perfect};
 }
