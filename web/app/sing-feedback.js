@@ -28,7 +28,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   view.className = 'sing-feedback';
   view.hidden = true;
   view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output></header>
-    <div class="score-lanes"><canvas aria-label="音准和人声波形对照，紫色为本人，灰色为原唱"></canvas><span>音准</span><span>人声波形</span></div>`;
+    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为分离后的原唱人声波形"></canvas><span>音准</span><span>节奏</span></div>`;
   panel.after(view);
   const bar=page.querySelector('.playback-bar');
   const tune=document.createElement('button'), retry=document.createElement('button');
@@ -229,23 +229,22 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
         ctx.stroke();
       }
     }
-    function waveform(frames, color, live) {
+    function drawReferenceWaveform() {
       const middle = h * .85;
-      const lastFrame = Math.min(end, frames.length - 1, live ? Math.floor(pos / step) : end);
+      const lastFrame = Math.min(end, ref.length - 1);
       ctx.save();
-      ctx.globalAlpha = live ? .7 : .34;
-      ctx.fillStyle = color;
+      ctx.fillStyle = '#aaa9c480';
       ctx.beginPath();
       let segment = [];
       for (let i = start; i <= lastFrame + 1; i++) {
-        const level = i <= lastFrame ? frames[i]?.[1] : 0;
+        const level = i <= lastFrame ? ref[i]?.[1] : 0;
         if (level > .005) {
           segment.push({x:x(i), height:h * .09 * level / (level + .055)});
           continue;
         }
         if (!segment.length) continue;
         const from = Math.max(0, segment[0].x - w * step / 12);
-        const to = Math.min(live ? playheadX : w, x(i) - w * step / 12);
+        const to = Math.min(w, x(i) - w * step / 12);
         ctx.moveTo(from, middle);
         for (const point of segment) ctx.lineTo(point.x, middle - point.height);
         ctx.lineTo(to, middle);
@@ -256,15 +255,14 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       ctx.fill();
       ctx.restore();
     }
-    ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff16';ctx.setLineDash([2,6]);
+    ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff38';ctx.setLineDash([3,5]);
     ctx.beginPath();
     for(let i=Math.ceil(start/10)*10;i<=end;i+=10){ctx.moveTo(x(i),0);ctx.lineTo(x(i),h*.72);}
     ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(playheadX,0);ctx.lineTo(playheadX,h*.72);ctx.stroke();
-    ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
-    for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
+    ctx.setLineDash([]);ctx.strokeStyle='#e3ddff4d';ctx.beginPath();
+    for(const y of [h*.72,h*.85,h-.5]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
     ctx.stroke();stroke(ref,'#aaa9c4',reference);stroke(voice,'#9391ff');
-    waveform(ref,'#aaa9c4',false);
-    waveform(voice,'#777dff',true);
+    drawReferenceWaveform();
     const hz=stream && !audio.paused && voice[last]?.[0];
     ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
     ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
