@@ -842,7 +842,7 @@
   }
   sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
   let modelCatalog=null,quickModelPane=null;
-  let selectedModel=localStorage.getItem('karaoke-separation-model')||'spleeter-2stems-fp16';
+  let selectedModel=localStorage.getItem('karaoke-separation-model')||'demucs-htdemucs-onnx';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;if(!native)refreshDevAccompaniment();return data}).catch(()=>null);
   function refreshDevAccompaniment(){
     tracks.forEach(song=>{if(song.accompanimentByModel)song.accompaniment=song.accompanimentByModel[selectedModel]});

@@ -61,7 +61,9 @@ def main():
         raise ValueError("试听输入需为 26 秒、44.1 kHz 双声道")
     catalog = json.loads((ROOT / "web/app/separation-model.json").read_text(encoding="utf-8"))
     tracks = {"original": audio}
-    for key, model in zip(("spleeter", "uvr"), catalog["models"]):
+    spleeter = {"kind": "spleeter", "relativeDirectory": "spleeter-2stems-fp16/sherpa-release"}
+    uvr = next(model for model in catalog["models"] if model["kind"] == "uvr")
+    for key, model in (("spleeter", spleeter), ("uvr", uvr)):
         print("正在分离", key, flush=True)
         vocals, accompaniment = sherpa_stems(model, args.model_root, audio, rate)
         tracks.update({f"{key}-vocals": vocals, f"{key}-accompaniment": accompaniment})

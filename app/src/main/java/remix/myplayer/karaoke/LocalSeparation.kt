@@ -20,8 +20,9 @@ class LocalSeparation private constructor(private val context:Context) {
  private val root=File(context.noBackupFilesDir,"karaoke").apply{mkdirs()}
  private val catalog=JSONObject(context.assets.open("app/separation-model.json").bufferedReader().use{it.readText()})
  private val preferences=context.getSharedPreferences("karaoke-model",Context.MODE_PRIVATE)
- @Volatile private var selected=preferences.getString("selected",catalog.getString("defaultModel"))!!
  private val models=catalog.getJSONArray("models")
+ private fun supportsModel(id:String?)=(0 until models.length()).any{models.getJSONObject(it).getString("id")==id}
+ @Volatile private var selected=preferences.getString("selected",null)?.takeIf(::supportsModel)?:catalog.getString("defaultModel")
  private val manifest:JSONObject get()=(0 until models.length()).map{models.getJSONObject(it)}.first{it.getString("id")==selected}
  private val pack:File get()=File(context.noBackupFilesDir,"resource-packs/$selected/${manifest.getString("version")}").apply{mkdirs()}
  private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
@@ -37,7 +38,7 @@ class LocalSeparation private constructor(private val context:Context) {
  private val waiting=mutableListOf<JSONObject>().apply {runCatching {val rows=JSONObject(waitingFile.readText()).getJSONArray("items");for(i in 0 until rows.length())add(rows.getJSONObject(i))}}
  private fun saveWaiting(){atomic(waitingFile,JSONObject().put("items",JSONArray(waiting)))}
  private var queued:JSONObject?=runCatching{JSONObject(queueFile.readText())}.getOrNull()
- init { if(queued!=null)task=JSONObject().put("status","paused").put("modelId",queued!!.optString("modelId",selected)).put("songId",queued!!.getString("id")).put("message","上次任务已暂停，可继续生成")
+ init { if(queued!=null)task=JSONObject().put("status","paused").put("modelId",queued!!.optString("modelId").takeIf(::supportsModel)?:selected).put("songId",queued!!.getString("id")).put("message","上次任务已暂停，可继续生成")
  }
  private fun sha(file:File):String {val digest=MessageDigest.getInstance("SHA-256");file.inputStream().buffered().use{input->val b=ByteArray(131072);while(true){val n=input.read(b);if(n<0)break;digest.update(b,0,n)}};return digest.digest().joinToString(""){"%02x".format(it)}}
  private fun atomic(file:File,data:JSONObject){val part=File(file.parentFile,file.name+".part");part.writeText(data.toString());check(part.renameTo(file)){"无法保存任务状态"}}
@@ -154,7 +155,6 @@ class LocalSeparation private constructor(private val context:Context) {
   return when (manifest.getString("kind")) {
    "demucs" -> DemucsSeparator(modelFile)
    "uvr" -> NativeSeparator(modelFile, "")
-   "spleeter" -> NativeSeparator(File(pack, "vocals.fp16.onnx").path, File(pack, "accompaniment.fp16.onnx").path)
    else -> error("未知分离引擎")
   }
  }

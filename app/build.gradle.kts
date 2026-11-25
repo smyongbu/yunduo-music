@@ -50,8 +50,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 11
-        versionName = "0.2.9"
+        versionCode = 12
+        versionName = "0.2.10"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -313,7 +313,7 @@ if (properties.getProperty("BUGLY_UPLOAD") == "1") {
 }
 
 // 用户明确要求：两套分离模型随安装包提供，规范权重保持在仓库外。
-val bundledSeparationAssets = layout.buildDirectory.dir("generated/separation-assets")
+val bundledSeparationAssets = layout.buildDirectory.dir("generated/bundled-separation-models")
 val sharedModelRoot = providers.gradleProperty("sharedModelRoot").orElse(rootProject.file("../../../共享模型仓库").path)
 val prepareBundledSeparationModels by tasks.registering {
     inputs.file(rootProject.file("web/app/separation-model.json"))
