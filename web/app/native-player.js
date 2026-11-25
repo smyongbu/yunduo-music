@@ -91,10 +91,6 @@
   $('.music-info').prepend(lyricCover);
   $('.music-header > span').remove();
   $('.music-progress').before($('.music-info'));
-  const excerpt=button('',()=>showMusicView(true));
-  excerpt.className='record-lyric';
-  excerpt.hidden=true;
-  $('.music-info').after(excerpt);
   $('#musicBack').setAttribute('aria-label','返回曲库');
   $('#musicBack').replaceChildren(uiIcon('back'));
   const musicViews=document.createElement('div');
@@ -218,9 +214,6 @@
   function renderLyrics(lines,position){
     const clock=position-lyricOffset;
     const index=lines.findLastIndex(line=>Number(line.time)<=clock);
-    const lyric=lines[index]?.text||'';
-    if(excerpt.textContent!==lyric)excerpt.textContent=lyric;
-    excerpt.hidden=!lyric;
 
     const key=JSON.stringify(lines);
     if(lyricPanel.dataset.lines!==key){
