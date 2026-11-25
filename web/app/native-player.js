@@ -348,23 +348,22 @@
     }
   };
   function appendLyricAssistance(settings,song){
-    const section=document.createElement('details');
+    const section=document.createElement('section');
     section.className='lyric-assistance';
-    const summary=document.createElement('summary');
-    summary.textContent='生成或对齐歌词';
-    const body=document.createElement('div');
-    section.append(summary,body);
+    const heading=document.createElement('h3');
+    heading.textContent='生成或对齐歌词';
+    section.append(heading);
     settings.append(section);
     const stem=song.accompaniment.vocalsUrl;
     const language=document.createElement('select');
     language.setAttribute('aria-label','歌词语言');
     for(const [code,label] of [['zh','中文'],['en','英语'],['ja','日语'],['ko','韩语']])language.add(new Option(label,code));
-    body.append(language);
+    section.append(language);
     const mode=song.lyric?.length?'逐字对齐已有歌词':'生成人声歌词';
-    const status=info(body,'结果可试听校对，应用后保存在此浏览器。');
+    const status=info(section,'结果可试听校对，应用后保存在此浏览器。');
     status.setAttribute('role','status');
     const preview=document.createElement('div');
-    const begin=action(body,mode,async()=>{
+    const begin=action(section,mode,async()=>{
       begin.disabled=true;
       status.textContent='正在本机分析人声，整首可能需要几分钟…';
       try{
@@ -381,7 +380,6 @@
           localStorage.setItem('karaoke-lyrics:'+song.id,JSON.stringify(lines));
           song.lyric=lines;
           if(activeId===song.id){fileAudio._lyric=lines;browserState()}
-          section.open=false;
           begin.disabled=false;
           begin.textContent='逐字对齐已有歌词';
           preview.replaceChildren();
@@ -390,7 +388,7 @@
         });
       }catch(error){status.textContent=error.message;begin.disabled=false}
     });
-    body.append(preview);
+    section.append(preview);
   }
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
