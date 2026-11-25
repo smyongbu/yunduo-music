@@ -731,7 +731,7 @@
 }
 #phoneApp .lyric-cover img{display:block;width:100%;height:100%;object-fit:cover}
 #phoneApp #musicPage.lyrics-view #musicTitle{
-  grid-area:1/2;align-self:end;margin:0;font-size:calc(clamp(18px,4.9cqw,24px)*var(--lyric-font-scale,1));line-height:1.4;font-weight:500;
+  grid-area:1/2;align-self:end;margin:0;font-size:calc(clamp(20px,5.5cqw,27px)*var(--lyric-font-scale,1));line-height:1.4;font-weight:500;
 }
 #phoneApp #musicPage .music-credits {
   min-width: 0;
