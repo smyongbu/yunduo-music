@@ -424,6 +424,7 @@
 #phoneApp .stage-tool,#phoneApp .latency-popover,#phoneApp .sing-feedback[hidden]{display:none}
 #phoneApp #homePage.scoring-stage{
   --stage-inset:clamp(14px,4.5cqw,22px);
+  padding-top:16px;
   padding-inline:var(--stage-inset);color:#f4f3ff;
 }
 #phoneApp #homePage.scoring-stage .song-progress-fill{background:#a29bff}
