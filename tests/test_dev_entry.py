@@ -63,7 +63,7 @@ class DevEntryTests(unittest.TestCase):
         status, body = self.request('/app/separation-model.json')
         self.assertEqual(status, 200)
         catalog = json.loads(body)
-        self.assertEqual({m['kind'] for m in catalog['models']}, {'uvr', 'demucs'})
+        self.assertEqual({m['kind'] for m in catalog['models']}, {'demucs'})
         self.assertEqual(catalog['defaultModel'], 'demucs-htdemucs-onnx')
         self.assertEqual(self.request('/app/private.json')[0], 404)
 

@@ -851,28 +851,14 @@
     if(previous!==JSON.stringify(data))renderLibrary();
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
-    if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
   }
   sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
-  let modelCatalog=null,quickModelPane=null;
-  let selectedModel=localStorage.getItem('karaoke-separation-model')||'demucs-htdemucs-onnx';
+  let modelCatalog=null;
+  let selectedModel='demucs-htdemucs-onnx';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;if(!native)refreshDevAccompaniment();return data}).catch(()=>null);
   function refreshDevAccompaniment(){
     tracks.forEach(song=>{if(song.accompanimentByModel)song.accompaniment=song.accompanimentByModel[selectedModel]});
     renderLibrary();
-  }
-  function renderModelChoices(choices,error){
-    if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
-    const models=separationState?.models||modelCatalog?.models||[];
-    const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(separationState?.task?.status);
-    const signature=models.map(model=>model.id).join(',');
-    if(choices.dataset.models!==signature){choices.dataset.models=signature;choices.querySelectorAll('label').forEach(label=>label.remove());
-    models.forEach(model=>{const label=document.createElement('label');const radio=document.createElement('input');radio.type='radio';radio.name='separation-model';radio.value=model.id;radio.checked=model.id===selectedModel;radio.disabled=busy;
-      const text=document.createElement('span');const name=document.createElement('strong');name.textContent=model.name;const detail=document.createElement('small');detail.textContent=model.description||'人声与伴奏分离';text.append(name,detail);label.append(radio,text);choices.append(label);
-      radio.onchange=async()=>{if(!radio.checked)return;error.textContent='';choices.disabled=true;if(native){const data=await perform('separationModelSelect',{modelId:model.id});if(data){updateSeparation(data);await perform('library')}}else{selectedModel=model.id;localStorage.setItem('karaoke-separation-model',selectedModel);refreshDevAccompaniment()}choices.disabled=false;renderModelChoices(choices,error)};
-    });}
-    choices.querySelectorAll('input').forEach(radio=>{radio.checked=radio.value===selectedModel;radio.disabled=busy});
-    error.textContent=!models.length?'模型清单暂未就绪，请重新打开设置。':busy?'生成期间暂不能切换模型。':'';
   }
   function openGeneration(song){
     if(!song?.id)return toast('请先选择歌曲');
@@ -1021,16 +1007,6 @@
     const body=openTool('简单设置');
     const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
     karaoke.onchange=()=>{if(karaoke.checked===listenOnly){setKaraokeMode(karaoke.checked);save()}karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
-    const models=document.createElement('section');
-    models.className='quick-models';
-    const summary=document.createElement('h3');
-    summary.textContent='分离模型';
-    models.append(summary);
-    body.append(models);
-    const choices=document.createElement('fieldset');choices.className='separation-model-choices';const legend=document.createElement('legend');legend.textContent='分离模型';choices.append(legend);models.append(choices);
-    const modelError=info(body,'');modelError.setAttribute('role','status');quickModelPane={choices,error:modelError};
-    renderModelChoices(choices,modelError);modelCatalogReady.then(()=>{if(quickModelPane?.choices===choices)renderModelChoices(choices,modelError)});
-    if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
     const keepScreen=input(body,'屏幕常亮','','checkbox');keepScreen.setAttribute('role','switch');keepScreen.checked=!!playbackPrefs['屏幕常亮'];
     keepScreen.onchange=async()=>{await savePlayback('屏幕常亮',keepScreen.checked,false);keepScreen.checked=!!playbackPrefs['屏幕常亮']};
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;

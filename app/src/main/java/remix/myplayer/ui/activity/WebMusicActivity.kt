@@ -387,7 +387,6 @@ class ComposeActivity : BaseMusicActivity() {
                         "separationStatus" -> separation.snapshot()
                         "separationStart" -> { val song=resolve(args.getString("id")); separation.enqueue(song); true }
                         "separationPause" -> { separation.pause(); true }
-                        "separationModelSelect" -> separation.selectModel(args.getString("modelId"))
                         "separationPlay" -> {
                             val original=resolve(args.getString("id"))
                             val ids=args.optJSONArray("queue")

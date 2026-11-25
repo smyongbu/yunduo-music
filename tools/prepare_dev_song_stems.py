@@ -18,8 +18,10 @@ def main():
     audio, rate = sf.read(media / "qingtian-source.wav", dtype="float32", always_2d=True)
     if rate != 44100 or audio.shape[1] != 2:
         raise ValueError("需要 44.1 kHz 双声道源音频")
-    catalog = json.loads((ROOT / "web/app/separation-model.json").read_text(encoding="utf-8"))
-    model = next(model for model in catalog["models"] if model["kind"] == args.kind)
+    model_path = "tools/fixtures/uvr-comparison-model.json" if args.kind == "uvr" else "web/app/separation-model.json"
+    model = json.loads((ROOT / model_path).read_text(encoding="utf-8"))
+    if args.kind == "demucs":
+        model = model["models"][0]
     if args.kind == "uvr":
         engine = sherpa_engine(model, args.model_root)
         vocals, accompaniment = np.zeros_like(audio), np.zeros_like(audio)

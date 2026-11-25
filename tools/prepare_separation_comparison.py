@@ -59,10 +59,9 @@ def main():
     audio, rate = sf.read(args.input, dtype="float32", always_2d=True)
     if rate != 44100 or audio.shape != (26 * rate, 2):
         raise ValueError("试听输入需为 26 秒、44.1 kHz 双声道")
-    catalog = json.loads((ROOT / "web/app/separation-model.json").read_text(encoding="utf-8"))
     tracks = {"original": audio}
     spleeter = {"kind": "spleeter", "relativeDirectory": "spleeter-2stems-fp16/sherpa-release"}
-    uvr = next(model for model in catalog["models"] if model["kind"] == "uvr")
+    uvr = json.loads((ROOT / "tools/fixtures/uvr-comparison-model.json").read_text(encoding="utf-8"))
     for key, model in (("spleeter", spleeter), ("uvr", uvr)):
         print("正在分离", key, flush=True)
         vocals, accompaniment = sherpa_stems(model, args.model_root, audio, rate)

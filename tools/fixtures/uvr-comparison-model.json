@@ -1,0 +1,21 @@
+{
+  "id": "uvr-mdx-net-voc-ft",
+  "name": "UVR-MDX Voc FT",
+  "description": "Ultimate Vocal Remover · 人声与伴奏双轨",
+  "kind": "uvr",
+  "purpose": "在手机上分离人声与伴奏",
+  "version": "e411182ce2c53541",
+  "license": "MIT (UVR upstream)",
+  "engine": "sherpa-onnx 2.0.1",
+  "relativeDirectory": "uvr-mdx-net-voc-ft/sherpa-release",
+  "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/UVR-MDX-NET-Voc_FT.onnx",
+  "bytes": 66762795,
+  "sha256": "e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4",
+  "files": [
+    {
+      "path": "UVR-MDX-NET-Voc_FT.onnx",
+      "bytes": 66762795,
+      "sha256": "e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4"
+    }
+  ]
+}

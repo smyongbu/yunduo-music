@@ -1,6 +1,3 @@
-import java.security.MessageDigest
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -50,8 +47,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 12
-        versionName = "0.2.10"
+        versionCode = 13
+        versionName = "0.2.11"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -313,42 +310,8 @@ if (properties.getProperty("BUGLY_UPLOAD") == "1") {
 }
 
 // 用户明确要求：两套分离模型随安装包提供，规范权重保持在仓库外。
-val bundledSeparationAssets = layout.buildDirectory.dir("generated/bundled-separation-models")
-val sharedModelRoot = providers.gradleProperty("sharedModelRoot").orElse(rootProject.file("../../../共享模型仓库").path)
-val prepareBundledSeparationModels by tasks.registering {
-    inputs.file(rootProject.file("web/app/separation-model.json"))
-    outputs.dir(bundledSeparationAssets)
-    // 每次校验规范文件，避免缺失或损坏时沿用旧生成目录。
-    outputs.upToDateWhen { false }
-    val catalogFile = rootProject.file("web/app/separation-model.json")
-    val modelRootValue = sharedModelRoot.get()
-    val outputDirectory = bundledSeparationAssets.get()
-    doLast {
-        val catalog = groovy.json.JsonSlurper().parse(catalogFile) as Map<*, *>
-        val models = catalog["models"] as List<Map<String, Any>>
-        for (model in models) {
-            if (model["bundled"] == false) continue
-            for (file in model["files"] as List<Map<String, Any>>) {
-                val source = File(modelRootValue, "${model["relativeDirectory"]}/${file["path"]}")
-                check(source.isFile && source.length() == (file["bytes"] as Number).toLong()) { "内置模型规范文件缺失或大小不匹配：${model["id"]}" }
-                val sha = MessageDigest.getInstance("SHA-256")
-                source.inputStream().buffered().use { input -> val bytes = ByteArray(131072); while(true) { val n=input.read(bytes); if(n<0)break; sha.update(bytes,0,n) } }
-                check(sha.digest().joinToString("") { "%02x".format(it) } == file["sha256"]) { "内置模型SHA-256不匹配：${model["id"]}" }
-                val destination = outputDirectory.file("separation-models/${model["id"]}/${model["version"]}/${file["path"]}").asFile
-                destination.parentFile.mkdirs()
-                val part = File(destination.parentFile,destination.name+".part")
-                source.copyTo(part,overwrite=true)
-                Files.move(part.toPath(),destination.toPath(),StandardCopyOption.REPLACE_EXISTING)
-            }
-        }
-    }
-}
-android.sourceSets["main"].assets.srcDir(bundledSeparationAssets.get().asFile)
-tasks.named("preBuild").configure { dependsOn(prepareBundledSeparationModels) }
-
 // ndk-build直接产生打包目录，避免Windows中文路径在AGP原生输出解析中损坏。
 val buildNativeAudio by tasks.registering(Exec::class) {
-    dependsOn("prepareBundledSeparationModels")
     inputs.dir("src/main/cpp")
     inputs.dir(rootProject.file("third-party/taglib/src/main/cpp"))
     inputs.dir("src/main/jniLibs")
