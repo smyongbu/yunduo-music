@@ -1014,3 +1014,6 @@
 #phoneApp .song-dropdown > .row:first-child{display:none}
 #phoneApp .song-dropdown #toolBody{margin:0}
 #phoneApp .song-dropdown .tool-action{min-height:48px;padding:0 16px;border:0}
+
+#phoneApp .karaoke-preparation-steps{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:12px 0;font-size:.875rem}
+#phoneApp .karaoke-preparation-steps dd{margin:0;color:#a8a8af;overflow-wrap:anywhere}
