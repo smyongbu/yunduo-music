@@ -184,8 +184,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     }
     ctx.setTransform(scale,0,0,scale,0,0); ctx.clearRect(0,0,w,h);
     const pos = audio.currentTime;
-    const playheadX = w * .4;
-    const left = pos - 2.4;
+    const playheadX = w / 2;
+    const left = pos - 3;
     const start = Math.max(0, Math.floor(left / step));
     const end = Math.ceil((left + 6) / step);
     const x = i => w * (i * step - left) / 6;
