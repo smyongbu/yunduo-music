@@ -72,58 +72,53 @@
   folderTab.dataset.category = 'folder'; folderTab.role = 'tab'; folderTab.textContent = '文件夹';
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
   let viewAnimations = [];
-  let requestedLyrics = false;
+  const musicPage = $('#musicPage');
+  const musicInfo = $('.music-info');
+  const musicCover = $('.music-cover');
 
-  function viewContent(lyrics) {
-    const info = $('#musicPage .music-info');
-    return lyrics ? [info, lyricPanel] : [info, $('.music-cover'), $('.music-progress')];
-  }
-
-  async function showMusicView(showLyrics) {
-    if (showLyrics === requestedLyrics) return;
-    requestedLyrics = showLyrics;
-    const outgoing = viewContent(lyricVisible);
-    const opacity = getComputedStyle(outgoing[0]).opacity;
+  function showMusicView(showLyrics) {
+    if (showLyrics === lyricVisible) return;
+    const shared = [musicCover, $('#musicTitle'), musicCredits, heart];
+    const motion = musicPage.animate && !musicPage.hidden &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // 先读取屏幕上的实际位置，连续点按时从当前动画帧折返。
+    const before = motion && shared.map(element => element.getBoundingClientRect());
     viewAnimations.forEach(animation => animation.cancel());
     viewAnimations = [];
-    const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches && outgoing[0].animate;
-    const switching = showLyrics !== lyricVisible;
-    if (animate && switching) {
-      viewAnimations = outgoing.map(element => element.animate(
-        [{opacity}, {opacity: 0}],
-        {duration: 85, easing: 'ease-in', fill: 'forwards'}
-      ));
-      try {
-        await viewAnimations[0].finished;
-      } catch {
-        return; // A newer tab selection cancelled this transition.
-      }
-      viewAnimations.forEach(animation => animation.cancel());
-    }
-    lyricVisible=showLyrics;
-    $('#musicPage').classList.toggle('lyrics-view',showLyrics);
-    lyricPanel.hidden=!showLyrics;
-    $('.music-cover').hidden=showLyrics;
-    lyricsButton.setAttribute('aria-pressed',String(showLyrics));
-    if(showLyrics) centerMusicLyric('instant');
-    coverButton.setAttribute('aria-pressed',String(!showLyrics));
-    if (animate) {
-      const offset = switching ? (showLyrics ? 12 : -12) : 0;
-      viewAnimations = viewContent(showLyrics).map(element => element.animate(
-        [{opacity: switching ? 0 : opacity, transform: 'translateX(' + offset + 'px)'}, {opacity: 1, transform: 'translateX(0)'}],
-        {duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)'}
-      ));
-    }
+
+    lyricVisible = showLyrics;
+    if (showLyrics) musicInfo.prepend(musicCover);
+    else lyricPanel.before(musicCover);
+    musicPage.classList.toggle('lyrics-view', showLyrics);
+    lyricPanel.hidden = !showLyrics;
+    lyricsButton.setAttribute('aria-pressed', String(showLyrics));
+    coverButton.setAttribute('aria-pressed', String(!showLyrics));
+    if (showLyrics) centerMusicLyric('instant');
+    if (!motion) return;
+
+    // 开发页的手机框可能经过缩放，位移需换算回框内的 CSS 像素。
+    const pageScale = musicPage.getBoundingClientRect().width / musicPage.offsetWidth;
+    const after = shared.map(element => element.getBoundingClientRect());
+    const timing = {duration: 400, easing: 'cubic-bezier(.22,.75,.18,1)'};
+    shared.forEach((element, i) => {
+      const start = before[i], end = after[i];
+      if (!end.height || !start.height || !pageScale) return;
+      const x = (start.left - end.left) / pageScale;
+      const y = (start.top - end.top) / pageScale;
+      viewAnimations.push(element.animate([
+        {translate: x + 'px ' + y + 'px', scale: String(start.height / end.height)},
+        {translate: '0px 0px', scale: '1'}
+      ], timing));
+    });
+    const incoming = showLyrics ? lyricPanel : $('.music-progress');
+    viewAnimations.push(incoming.animate([{opacity: 0}, {opacity: 1}],
+      {duration: 250, easing: 'ease-out'}));
   }
   const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   const heart=button('',()=>perform('favorite',{id:activeId})); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
 
-  const lyricCover=document.createElement('div');
-  lyricCover.className='lyric-cover';
-  lyricCover.setAttribute('aria-hidden','true');
-  $('.music-info').prepend(lyricCover);
   const musicCredits = document.createElement('div');
   musicCredits.className = 'music-credits';
   $('#musicArtist').before(musicCredits);
@@ -233,7 +228,7 @@
     $('.now-song-info p').textContent=song?.sourceSongId?(song.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲';
     $('#singStatus').textContent=(playing?'播放中':'已暂停')+' · '+time(position)+' / '+time(duration);
     renderKaraoke(data,position);
-    const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover(lyricCover,song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}
+    const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}
     if(filter&&song?.id&&visibleIds.includes(song.id))sourceRecords[filter.type+':'+filter.id]={id:song.id,position};
     if(filter&&Date.now()-(applyState.lastSave||0)>5000){applyState.lastSave=Date.now();save()}
     const next=queue[(queue.findIndex(t=>t.id===song?.id)+1)%Math.max(1,queue.length)];sourceNext.textContent=next?'下一首 · '+next.title:'下一首';
