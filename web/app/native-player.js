@@ -309,7 +309,7 @@
     body.append(lyricControl);
     if (!native) {
       const song=track(activeId);
-      if(song?.accompaniment?.vocalsUrl?.startsWith('/dev-local/'))action(body,'生成或对齐歌词',()=>openLyricAssistance(song));
+      if(song?.accompaniment?.vocalsUrl?.startsWith('/dev-local/'))appendLyricAssistance(body,song);
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
       pitchStyleSelect.setAttribute('aria-label','音准显示样式');
@@ -347,8 +347,14 @@
 
     }
   };
-  function openLyricAssistance(song){
-    const body=openTool('生成或对齐歌词');
+  function appendLyricAssistance(settings,song){
+    const section=document.createElement('details');
+    section.className='lyric-assistance';
+    const summary=document.createElement('summary');
+    summary.textContent='生成或对齐歌词';
+    const body=document.createElement('div');
+    section.append(summary,body);
+    settings.append(section);
     const stem=song.accompaniment.vocalsUrl;
     const language=document.createElement('select');
     language.setAttribute('aria-label','歌词语言');
@@ -357,6 +363,7 @@
     const mode=song.lyric?.length?'逐字对齐已有歌词':'生成人声歌词';
     const status=info(body,'结果可试听校对，应用后保存在此浏览器。');
     status.setAttribute('role','status');
+    const preview=document.createElement('div');
     const begin=action(body,mode,async()=>{
       begin.disabled=true;
       status.textContent='正在本机分析人声，整首可能需要几分钟…';
@@ -369,16 +376,21 @@
         const usable=lines.filter(line=>line.words?.length);
         if(!usable.length)throw Error('未找到可用的逐字时间，请核对人声和歌词语言。');
         status.textContent='已处理 '+usable.length+' 行，请核对后应用。';
-        for(const line of usable.slice(0,8))info(body,time(line.time)+'  '+line.text);
-        action(body,'应用歌词',()=>{
+        for(const line of usable.slice(0,8))info(preview,time(line.time)+'  '+line.text);
+        action(preview,'应用歌词',()=>{
           localStorage.setItem('karaoke-lyrics:'+song.id,JSON.stringify(lines));
           song.lyric=lines;
           if(activeId===song.id){fileAudio._lyric=lines;browserState()}
-          sheet.close();
+          section.open=false;
+          begin.disabled=false;
+          begin.textContent='逐字对齐已有歌词';
+          preview.replaceChildren();
+          status.textContent='歌词已应用。';
           toast('歌词已应用');
         });
       }catch(error){status.textContent=error.message;begin.disabled=false}
     });
+    body.append(preview);
   }
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
@@ -523,7 +535,7 @@
     if (generationPane?.previewTimer) clearInterval(generationPane.previewTimer);
     sheet.removeAttribute('aria-busy');
     sheet.dataset.title = title;
-    sheet.classList.remove('settings-page', 'import-page');
+    sheet.classList.remove('settings-page', 'import-page', 'playlist-picker');
     const heading = $('#toolTitle'), close = $('#toolClose'), body = $('#toolBody');
     delete heading.dataset.userText;
     heading.textContent = title;
@@ -796,6 +808,7 @@
   }
   function selectPlaylist(id) {
     const body = openTool('添加到歌单');
+    sheet.classList.add('playlist-picker');
     action(body, '新建歌单', () => createPlaylist([id]));
     for (const list of listRows) {
       const added = list.songs.includes(id);
@@ -811,6 +824,10 @@
         if (row.isConnected && sheet.open) sheet.close();
         toast('已添加到「' + current.name + '」');
       });
+      if (list.id === '1') {
+        row.classList.add('favorite-playlist');
+        row.append(uiIcon(added ? 'heart-filled' : 'heart'));
+      }
       row.disabled = added;
     }
   }
