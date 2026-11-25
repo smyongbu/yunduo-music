@@ -226,7 +226,6 @@
     setUiIcon($('#musicFavorite'), data.favorite ? 'favorite' : 'heart');$('#musicFavorite').setAttribute('aria-pressed',String(!!data.favorite));
     paintQueueState();
     $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
-    $('.now-song-info p').textContent=song?.sourceSongId?(song.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲';
     $('#singStatus').textContent=(playing?'播放中':'已暂停')+' · '+time(position)+' / '+time(duration);
     renderKaraoke(data,position);
     const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}
@@ -400,7 +399,7 @@
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
-    $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'伴奏'].filter(Boolean).join(' · ')+(recording?' · 录音中 '+time(session.seconds):'');
+    $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · ');
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
       root.dataset.lines=key;
@@ -751,7 +750,6 @@
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
     if(quickModelPane&&sheet.open&&sheet.dataset.title==='简单设置')renderModelChoices(quickModelPane.choices,quickModelPane.error);
-    if(player.song?.sourceSongId)$('.now-song-info p').textContent=(player.song?.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成');
   }
   sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
   let modelCatalog=null,quickModelPane=null;
@@ -1371,7 +1369,7 @@
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();
-  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly;$('.now-song-info p').textContent=player.song?.sourceSongId?(player.song?.id==='dev-completed-song'?'伴奏 · 示例音轨':'伴奏 · 手机本地生成'):'原曲'};
+  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=addSongs;

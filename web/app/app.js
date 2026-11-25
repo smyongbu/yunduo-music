@@ -193,7 +193,7 @@ function applyPlayerMode(){
  const nav=appRoot.querySelector('[data-page="home"]');nav.replaceChildren(uiIcon(listenOnly ? 'play' : 'mic'), listenOnly ? '播放' : 'K歌');
  appRoot.querySelector('[data-page="songs"]').hidden=listenOnly;
  $('#homePage').setAttribute('aria-label','K歌');
- $('.now-song-info p').textContent='示例歌曲 · 伴奏已就绪';
+ $('.now-song-info p').textContent='示例歌曲';
  $('#singStatus').textContent=playing?(listenOnly?'播放中 · 音频为界面演示':'演唱中 · 播放与歌词为界面演示'):'已暂停 · 播放界面演示';
  $('#singPlay').setAttribute('aria-label',playing?(listenOnly?'暂停':'暂停演唱'):(listenOnly?'播放':'开始演唱'));
 
