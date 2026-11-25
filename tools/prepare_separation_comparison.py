@@ -13,7 +13,7 @@ from demucs.pretrained import get_model
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def sherpa_stems(model, model_root, audio, rate):
+def sherpa_engine(model, model_root):
     config = sherpa_onnx.OfflineSourceSeparationConfig()
     directory = model_root / model["relativeDirectory"]
     if model["kind"] == "spleeter":
@@ -23,7 +23,14 @@ def sherpa_stems(model, model_root, audio, rate):
         config.model.uvr.model = str(directory / model["files"][0]["path"])
     config.model.num_threads = 4
     config.model.provider = "cpu"
-    engine = sherpa_onnx.OfflineSourceSeparation(config)
+    return sherpa_onnx.OfflineSourceSeparation(config)
+
+
+def sherpa_stems(model, model_root, audio, rate):
+    return sherpa_process(sherpa_engine(model, model_root), audio, rate)
+
+
+def sherpa_process(engine, audio, rate):
     padding = -len(audio) % 1024
     result = engine.process(rate, np.ascontiguousarray(np.pad(audio.T, ((0, 0), (0, padding)))))
     return [np.asarray(stem.data).T[:len(audio)] for stem in result.stems]

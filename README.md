@@ -229,4 +229,8 @@ audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --wave
 
 ### Demucs 本地分离
 
+安卓 0.2.8 在「简单设置 → 分离模型」标明 UVR-MDX Voc FT 和 Demucs v4 htdemucs 的来源。UVR 继续使用经校验的内置 ONNX，Demucs 继续使用按需准备的安卓 ONNX 权重。
+
+正式开发页的《晴天》可按选中的模型播放对应的整首人声与伴奏，切回已有模型可继续复用其音轨。UVR 使用和安卓同一权重，开发页的 Demucs 音轨由 Meta 官方 PyTorch 权重预生成。复现时在运行环境中装好对比页依赖，分别执行 `python tools/prepare_dev_song_stems.py --model-root <共享模型仓库> uvr` 和 `python tools/prepare_dev_song_stems.py --model-root <共享模型仓库> demucs`。音轨写入 Git 忽略的开发媒体目录。
+
 在曲库右上角「简单设置 → 分离模型」选择 Demucs HTDemucs。首次生成时下载约 166 MB 权重，支持暂停、恢复及校验，后续生成可离线复用。Demucs 分离出人声、鼓、贝斯和其他乐器，将后三轨合并成伴奏。安卓使用同一 HTDemucs 模型的 ONNX 导出，通过现有 ONNX Runtime 在手机上运行。开发部署可以从共享模型仓库增量同步权重。

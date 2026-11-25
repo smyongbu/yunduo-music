@@ -19,7 +19,27 @@ PREVIEW = ROOT.parent / "UI预览"
 
 DEV_MEDIA = ROOT / "tools/dev-media/completed"
 PITCH_COMPARISON = ROOT / "tools/dev-media/local/pitch-comparison.json"
+LOCAL_MEDIA = ROOT / "tools/dev-media/local"
+QINGTIAN_MODELS = ("uvr-mdx-net-voc-ft", "demucs-htdemucs-onnx")
+QINGTIAN_AUDIO = r'/dev-local/qingtian-stems/(?:' + '|'.join(QINGTIAN_MODELS) + r')/(?:vocals|accompaniment)[.]wav'
 _sample_checks = {}
+
+
+def development_songs():
+    songs = json.loads((LOCAL_MEDIA / "songs.json").read_text(encoding="utf-8"))
+    for song in songs:
+        if song["id"] != "dev-local-3":
+            continue
+        existing = song["accompaniment"]
+        variants = {existing["modelId"]: existing}
+        for model_id in QINGTIAN_MODELS:
+            folder = LOCAL_MEDIA / "qingtian-stems" / model_id
+            if all((folder / f"{stem}.wav").is_file() for stem in ("vocals", "accompaniment")):
+                url = f"/dev-local/qingtian-stems/{model_id}"
+                variants[model_id] = dict(status="ready", modelId=model_id,
+                                          url=f"{url}/accompaniment.wav", vocalsUrl=f"{url}/vocals.wav")
+        song["accompanimentByModel"] = variants
+    return songs
 
 def completed_sample():
     manifest = json.loads((ROOT / 'tools/fixtures/completed-song.json').read_text(encoding='utf-8'))
@@ -65,7 +85,9 @@ class Handler(BaseHTTPRequestHandler):
             elif re.fullmatch(r'/dev-local/separation-comparison/(?:original|(?:spleeter|uvr|demucs)-(?:vocals|accompaniment))[.]wav', route):
                 data, mime = (ROOT / 'tools/dev-media/local/separation-comparison' / Path(route).name).read_bytes(), 'audio/wav'
             elif route == '/dev-local/songs.json':
-                data, mime = (ROOT / 'tools/dev-media/local/songs.json').read_bytes(), 'application/json'
+                data, mime = json.dumps(development_songs(), ensure_ascii=False).encode("utf-8"), 'application/json'
+            elif re.fullmatch(QINGTIAN_AUDIO, route):
+                data, mime = (LOCAL_MEDIA / route.removeprefix('/dev-local/')).read_bytes(), 'audio/wav'
             elif route in ('/dev-local/pitch-comparison.html', '/dev-local/waveform-comparison.html'):
                 data, mime = (ROOT / 'tools' / Path(route).name).read_bytes(), 'text/html'
             elif route in ('/dev-local/waveform/clip.wav', '/dev-local/waveform/bbc.png', '/dev-local/waveform/render.js'):
@@ -73,17 +95,17 @@ class Handler(BaseHTTPRequestHandler):
                 data, mime = asset.read_bytes(), mimetypes.guess_type(asset.name)[0]
             elif route == '/dev-local/pitch-comparison.json':
                 data, mime = PITCH_COMPARISON.read_bytes(), 'application/json'
-            elif match := re.fullmatch(r'(/dev-local/[0-9]+[.](?:mp3|wav)|/dev-fixtures/completed/vocals.wav)/pitch/(rmvpe|crepe)[.]json', route):
+            elif match := re.fullmatch(r'(/dev-local/[0-9]+[.](?:mp3|wav)|/dev-fixtures/completed/vocals.wav|' + QINGTIAN_AUDIO + r')/pitch/(rmvpe|crepe)[.]json', route):
                 if self.headers.get('X-Karaoke-Pitch') != '1':
                     self.send_error(403)
                     return
                 stem, model = match.groups()
                 if stem.startswith('/dev-local/'):
-                    songs = json.loads((ROOT / 'tools/dev-media/local/songs.json').read_text(encoding='utf-8'))
-                    if not any((s.get('accompaniment') or {}).get('vocalsUrl') == stem for s in songs):
+                    if not any(result.get('vocalsUrl') == stem for s in development_songs()
+                               for result in s.get('accompanimentByModel', {'default': s.get('accompaniment') or {}}).values()):
                         self.send_error(404)
                         return
-                    source = ROOT / 'tools/dev-media/local' / Path(stem).name
+                    source = LOCAL_MEDIA / stem.removeprefix('/dev-local/')
                 else:
                     completed_sample()
                     source = DEV_MEDIA / 'vocals.wav'

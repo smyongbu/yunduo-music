@@ -29,8 +29,8 @@
     },
     {
       "id": "uvr-mdx-net-voc-ft",
-      "name": "UVR-MDX 人声分离",
-      "description": "UVR-MDX Voc FT · 两轨人声／伴奏分离",
+      "name": "UVR-MDX Voc FT",
+      "description": "Ultimate Vocal Remover · 人声与伴奏双轨",
       "kind": "uvr",
       "purpose": "在手机上分离人声与伴奏",
       "version": "e411182ce2c53541",
@@ -50,8 +50,8 @@
     },
     {
       "id": "demucs-htdemucs-onnx",
-      "name": "Demucs HTDemucs",
-      "description": "HTDemucs · 首次生成下载约 166 MB",
+      "name": "Demucs v4 · htdemucs",
+      "description": "Meta AI 模型 · 安卓 ONNX 版，首次生成下载约 166 MB",
       "kind": "demucs",
       "purpose": "在手机上分离人声与伴奏",
       "version": "d05c269d0178d2a7",
