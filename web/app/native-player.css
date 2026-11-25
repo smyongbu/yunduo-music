@@ -621,11 +621,12 @@
   --rail-empty: rgb(232 240 244 / 22%);
   --rail-fill: #e3eeea;
   --rail: linear-gradient(to right, var(--rail-fill) var(--elapsed, 0%), var(--rail-empty) var(--elapsed, 0%));
+  --seek-track: 2px;
   --seek-handle: 10px;
 }
 #phoneApp #musicSeek:is(:active, :focus-visible) { --seek-handle: 12px; }
 #phoneApp #musicSeek::-webkit-slider-runnable-track {
-  height: 6px;
+  height: var(--seek-track);
   border-radius: 99px;
   background: var(--rail);
 }
@@ -633,12 +634,12 @@
   appearance: none;
   width: var(--seek-handle);
   height: var(--seek-handle);
-  margin-top: calc((6px - var(--seek-handle)) / 2);
+  margin-top: calc((var(--seek-track) - var(--seek-handle)) / 2);
   border: 0;
   border-radius: 50%;
   background: var(--rail-fill);
 }
-#phoneApp #musicSeek::-moz-range-track { height: 6px; border-radius: 99px; background: var(--rail); }
+#phoneApp #musicSeek::-moz-range-track { height: var(--seek-track); border-radius: 99px; background: var(--rail); }
 #phoneApp #musicSeek::-moz-range-thumb {
   width: var(--seek-handle);
   height: var(--seek-handle);
