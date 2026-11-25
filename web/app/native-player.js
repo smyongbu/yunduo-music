@@ -812,7 +812,7 @@
     action(body, '新建歌单', () => createPlaylist([id]));
     for (const list of listRows) {
       const added = list.songs.includes(id);
-      const row = action(body, added ? list.name + ' · 已添加' : list.name, async () => {
+      const row = action(body, added && list.id !== '1' ? list.name + ' · 已添加' : list.name, async () => {
         const current = listRows.find(item => item.id === list.id);
         if (!current) return toast('歌单已删除');
         row.disabled = true;
