@@ -533,7 +533,7 @@
     if (generationPane?.previewTimer) clearInterval(generationPane.previewTimer);
     sheet.removeAttribute('aria-busy');
     sheet.dataset.title = title;
-    sheet.classList.remove('settings-page', 'import-page', 'playlist-picker');
+    sheet.classList.remove('settings-page', 'import-page', 'playlist-picker', 'song-dropdown');
     const heading = $('#toolTitle'), close = $('#toolClose'), body = $('#toolBody');
     delete heading.dataset.userText;
     heading.textContent = title;
@@ -618,7 +618,7 @@
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
       const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=displaySongTitle(song);const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
-      row.append(button('',()=>songActions(song)));setUiIcon(row.lastChild, 'more');row.lastChild.className='song-more';row.lastChild.setAttribute('aria-label','歌曲操作 '+song.title);$('#libraryList').append(row);
+      row.append(button('',event=>songActions(song,event.currentTarget)));setUiIcon(row.lastChild, 'more');row.lastChild.className='song-more';row.lastChild.setAttribute('aria-label','歌曲操作 '+song.title);$('#libraryList').append(row);
     });syncCurrentSong();updateBatchToolbar();
   }
   function renderGroups(){
@@ -747,7 +747,22 @@
     appRoot.querySelectorAll('[data-drawer="history"],[data-drawer="recent"]').forEach(b=>b.onclick=()=>{closeLibraryDrawer();libraryScope=b.dataset.drawer;libraryCategory='songs';filter=null;navigate('library')});
     $('#deleteSongs').onclick=()=>{const body=openTool('从曲库隐藏');info(body,'仅隐藏选中歌曲，不删除手机原文件。');action(body,'确认隐藏',()=>{checkedSongs.forEach(id=>deletedSongs.add(id));checkedSongs.clear();sheet.close();renderLibrary()})};
   }
-  function songActions(song){const body=openTool(song.title);$('#toolTitle').dataset.userText='true';action(body,'立即播放',()=>{sheet.close();play(song.id)});action(body,'收藏／取消收藏',()=>perform('favorite',{id:song.id}));action(body,'加入播放队列',async()=>{if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}});action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'生成伴奏',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}}
+  function songActions(song, anchor){
+    const body = openTool(song.title);
+    $('#toolTitle').dataset.userText = 'true';
+    sheet.classList.add('song-dropdown');
+    action(body,'加入播放队列',async()=>{if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}});action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'生成伴奏',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
+    const layer = sheet.parentElement.getBoundingClientRect();
+    const trigger = anchor.getBoundingClientRect();
+    const scale = layer.height / sheet.parentElement.clientHeight;
+    const below = (trigger.bottom - layer.top) / scale;
+    const above = (trigger.top - layer.top) / scale - sheet.offsetHeight;
+    const position = below + sheet.offsetHeight <= sheet.parentElement.clientHeight - 8 ? below : above;
+    sheet.style.setProperty('--song-menu-top', position + 'px');
+    sheet.style.setProperty('--song-menu-right', (layer.right - trigger.right) / layer.width * 100 + '%');
+    body.querySelector('button').focus({preventScroll:true});
+  }
+
   function createPlaylist(songIds){
     const body=openTool(songIds?.length?'保存为新歌单':'新建歌单');
     const name=input(body,'歌单名称');
