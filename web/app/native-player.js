@@ -124,6 +124,10 @@
   lyricCover.className='lyric-cover';
   lyricCover.setAttribute('aria-hidden','true');
   $('.music-info').prepend(lyricCover);
+  const musicCredits = document.createElement('div');
+  musicCredits.className = 'music-credits';
+  $('#musicArtist').before(musicCredits);
+  musicCredits.append($('#musicArtist'), $('#musicAlbum'));
   $('.music-header > span').remove();
   $('.music-progress').before($('.music-info'));
   $('#musicBack').setAttribute('aria-label','返回曲库');
