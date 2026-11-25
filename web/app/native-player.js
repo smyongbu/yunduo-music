@@ -451,7 +451,7 @@
       return 'M'+((start-position+8)*20).toFixed(1)+' '+height.toFixed(1)+'H'+((end-position+8)*20).toFixed(1);
     }).join(' ');
     $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
-    $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 命中 '+Math.round(100*score.hits/score.total)+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
+    $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
   async function recordingsSheet(){
     const body=openTool('录音作品'),rows=await perform('recordings');if(!rows)return;if(!rows.length){info(body,'还没有录音');return}

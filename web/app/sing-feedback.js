@@ -99,7 +99,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   function showScore(final=false) {
     const result=scoreNotes(ref,attempts,cues);
     status.textContent=result
-      ? (final?'得分 ':'跟唱中 · ')+result.score+' / 10000 · 命中 '+Math.round(100*result.hits/result.total)+'%'
+      ? (final?'得分 ':'跟唱中 · ')+result.score+' / 10000 · 已唱音准 '+Math.round(100*result.hits/result.visited)+'%'
       : final?'本次还没有可评分的音符':'跟唱中';
   }
   function stop(savePreview=false) {

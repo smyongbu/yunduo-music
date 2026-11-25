@@ -1,6 +1,6 @@
 package remix.myplayer.karaoke
 
-import org.json.JSONObject
+import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.roundToInt
 
@@ -8,10 +8,10 @@ import kotlin.math.roundToInt
 internal class KaraokeNoteScore(reference: List<Pair<Double, Double>>, lyricTimes: List<Double>) {
     private val targets = reference.mapNotNull { (seconds, hz) ->
         val frame = (seconds * 100).roundToInt()
-        if (frame % 5 == 0) frame / 5 to midi(hz) else null
-    }
+        if (frame % 5 == 0 && hz.isFinite() && hz > 0) frame / 5 to midi(hz).roundToInt() else null
+    }.distinctBy { it.first }.sortedBy { it.first }
     private val cues = lyricTimes.filter { it.isFinite() }.map { (it * 20).roundToInt() }.sorted()
-    private val attempts = HashMap<Int, Int>()
+    private val attempts = HashMap<Int, Double>()
     private var last = -1
 
     fun capture(seconds: Double, hz: Double) {
@@ -20,21 +20,22 @@ internal class KaraokeNoteScore(reference: List<Pair<Double, Double>>, lyricTime
         if (last >= 0 && index in (last + 1)..(last + 4)) {
             for (missing in last + 1 until index) attempts.getOrPut(missing) { SILENCE }
         }
-        attempts.getOrPut(index) { if (hz > 0) midi(hz) else SILENCE }
+        attempts.getOrPut(index) { if (hz.isFinite() && hz > 0) midi(hz) else SILENCE }
         last = index
     }
 
-    fun result(): JSONObject? {
-        var total = 0
+    fun result(): Result? {
+        var visited = 0
         var hits = 0
         var line = -1
         val lines = Array(cues.size) { LineScore() }
         for ((index, note) in targets) {
             while (line + 1 < cues.size && cues[line + 1] <= index) line++
             val actual = attempts[index]
-            val hit = actual == note
+            val distance = if (actual == null) Double.POSITIVE_INFINITY else abs(actual - note) % 12
+            val hit = distance.isFinite() && minOf(distance, 12 - distance) <= 0.5
             if (actual != null) {
-                total++
+                visited++
                 if (hit) hits++
             }
             if (line >= 0) {
@@ -43,19 +44,21 @@ internal class KaraokeNoteScore(reference: List<Pair<Double, Double>>, lyricTime
                 if (hit) lines[line].hits++
             }
         }
-        if (total == 0) return null
-        val complete = lines.filter { it.expected > 0 && it.expected == it.attempted }
-        val perfect = complete.count { it.expected == it.hits }
-        val noteBudget = if (complete.isEmpty()) 10000 else 9000
-        val bonus = if (complete.isEmpty()) 0.0 else 1000.0 * perfect / complete.size
+        if (visited == 0) return null
+        val total = targets.size
+        val scorable = lines.filter { it.expected > 0 }
+        val perfect = scorable.count { it.expected == it.attempted && it.hits * 100 >= it.expected * 95 }
+        val noteBudget = if (scorable.isEmpty()) 10000 else 9000
+        val bonus = if (scorable.isEmpty()) 0.0 else 1000.0 * perfect / scorable.size
         val score = (noteBudget.toDouble() * hits / total + bonus).roundToInt()
-        return JSONObject().put("score", score).put("hits", hits).put("total", total)
+        return Result(score, hits, total, visited)
     }
 
     private data class LineScore(var expected: Int = 0, var attempted: Int = 0, var hits: Int = 0)
-    private fun midi(hz: Double) = (69 + 12 * log2(hz / 440)).roundToInt()
+    data class Result(val score: Int, val hits: Int, val total: Int, val visited: Int)
+    private fun midi(hz: Double) = 69 + 12 * log2(hz / 440)
 
     companion object {
-        private const val SILENCE = Int.MIN_VALUE
+        private val SILENCE = Double.NaN
     }
 }

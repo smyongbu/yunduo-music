@@ -50,8 +50,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 10
-        versionName = "0.2.8"
+        versionCode = 11
+        versionName = "0.2.9"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -374,7 +374,7 @@ tasks.named("preBuild").configure { dependsOn(collectNativeAudio) }
 tasks.register<JavaExec>("verifyAudioMath") {
     dependsOn("compileFossDebugUnitTestKotlin")
     mainClass.set("org.junit.runner.JUnitCore")
-    args("remix.myplayer.karaoke.AudioMathTest")
+    args("remix.myplayer.karaoke.AudioMathTest", "remix.myplayer.karaoke.KaraokeNoteScoreTest")
     classpath = configurations.getByName("fossDebugUnitTestRuntimeClasspath").filter {
         it.name.startsWith("junit-") || it.name.startsWith("hamcrest-core-") || it.name.startsWith("kotlin-stdlib-")
     } + files(layout.buildDirectory.dir("intermediates/built_in_kotlinc/fossDebug/compileFossDebugKotlin/classes"),

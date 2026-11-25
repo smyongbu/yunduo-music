@@ -80,14 +80,14 @@ class KaraokeSession private constructor(private val context:Context){
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
       val pitch=AudioMath.pitch(input,n)
       scoring.capture(meta.getDouble("offset")+(frames-n)/44100.0,pitch.hz)
-      if(frames>=nextScore){score=scoring.result();nextScore+=44100L}
+      if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
       if(pitch.hz>0)synchronized(pitches){pitches.addLast(meta.getDouble("offset")+frames/44100.0 to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
       state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
       check(frames<44100L*3600){"已达到一小时录音上限"}
      }
      check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
     }
-    score=scoring.result()
+    score=scoring.result()?.toJson()
     check(part.renameTo(File(dir,"voice.wav"))){"无法保存录音"};meta.put("status","complete").put("duration",frames/44100.0).put("noteScore",score);atomicMeta(dir,meta)
     state=JSONObject().put("status","complete").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("noteScore",score)
     android.util.Log.i("K歌录音正常","录音已保存")
@@ -156,5 +156,6 @@ class KaraokeSession private constructor(private val context:Context){
    }
   }}
  }
+ private fun KaraokeNoteScore.Result.toJson()=JSONObject().put("score",score).put("hits",hits).put("total",total).put("visited",visited)
  companion object{@Volatile private var instance:KaraokeSession?=null;fun get(context:Context):KaraokeSession=instance?:synchronized(this){instance?:KaraokeSession(context.applicationContext).also{instance=it}}}
 }
