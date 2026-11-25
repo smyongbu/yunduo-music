@@ -704,8 +704,6 @@
   border: 1px solid #ffffff16;
   background: #ffffff14;
   color: #fff;
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
 }
 #phoneApp #musicPage #musicPlay .ui-icon { width: 26px; height: 26px; }
 #phoneApp #musicPage #musicQueue{display:grid;place-items:center;width:48px;height:48px}
@@ -775,13 +773,12 @@
 #phoneApp #musicPage .music-transport {
   grid-area: 6/1;
   translate: 0 -22px;
-  --glass-border: rgb(250 253 255 / 27%) rgb(230 243 250 / 12%) rgb(220 238 248 / 16%) rgb(240 250 255 / 20%);
-  --glass-fallback: linear-gradient(165deg, #383e41, #252b2e);
-  --glass-shadow: inset 0 -1px 2px rgb(255 255 255 / 4%), 0 2px 5px rgb(0 0 0 / 16%);
-  --glass-surface:
-    radial-gradient(ellipse at 12% 0%, rgb(248 252 255 / 9%), transparent 65%),
-    linear-gradient(175deg, rgb(134 147 152 / 18%), rgb(62 72 78 / 24%));
-  --glass-filter: blur(14px) saturate(120%);
+  --glass-inset: 3px;
+  --glass-border: rgb(230 241 248 / 14%);
+  --glass-fallback: #2a3035;
+  --glass-shadow: none;
+  --glass-surface: linear-gradient(175deg, rgb(144 157 167 / 18%), rgb(105 119 131 / 15%));
+  --glass-filter: blur(12px) saturate(110%);
   display: grid;
   grid-template-columns: repeat(5, minmax(48px, 1fr));
   place-items: center;
@@ -810,7 +807,7 @@
   content: "";
   grid-area: 1 / 1 / 2 / 5;
   position: absolute;
-  inset: 0 4px 0 0;
+  inset: var(--glass-inset) 4px var(--glass-inset) 0;
   border-radius: 100px;
   pointer-events: none;
   z-index: -1;
@@ -839,6 +836,16 @@
 #phoneApp #musicPage #musicQueue { grid-column: 4; }
 #phoneApp #musicPage #musicPlay {
   grid-column: 5;
+  position: relative;
+  isolation: isolate;
+}
+#phoneApp #musicPage .music-transport #musicPlay::before {
+  content: "";
+  position: absolute;
+  inset: var(--glass-inset);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
 }
 @media(prefers-reduced-motion:reduce){#phoneApp #musicPage #musicLyricPanel .current span{transition:none}}
 
@@ -897,7 +904,7 @@
 }
 #phoneApp #miniPlayer,
 #phoneApp #musicPage .music-transport::before,
-#phoneApp #musicPage .music-transport #musicPlay {
+#phoneApp #musicPage .music-transport #musicPlay::before {
   border: 1px solid;
   border-color: var(--glass-border, rgb(230 244 255 / 22%));
   background: var(--glass-fallback, linear-gradient(155deg, #414b52, #24282e 65%));
@@ -906,7 +913,7 @@
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   #phoneApp #miniPlayer,
   #phoneApp #musicPage .music-transport::before,
-  #phoneApp #musicPage .music-transport #musicPlay {
+  #phoneApp #musicPage .music-transport #musicPlay::before {
     background: var(--glass-surface, linear-gradient(155deg, rgb(84 97 106 / 59%), rgb(28 32 38 / 72%) 65%, rgb(53 66 71 / 62%)));
     -webkit-backdrop-filter: var(--glass-filter, blur(18px) saturate(140%));
     backdrop-filter: var(--glass-filter, blur(18px) saturate(140%));
