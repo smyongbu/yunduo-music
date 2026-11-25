@@ -260,7 +260,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     for(let i=Math.ceil(start/10)*10;i<=end;i+=10){ctx.moveTo(x(i),0);ctx.lineTo(x(i),h*.72);}
     ctx.stroke();ctx.strokeStyle='#aaa5ff99';ctx.beginPath();ctx.moveTo(playheadX,0);ctx.lineTo(playheadX,h*.72);ctx.stroke();
     ctx.setLineDash([]);ctx.strokeStyle='#e3ddff4d';ctx.beginPath();
-    for(const y of [h*.72,h*.85,h-.5]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
+    for(const y of [.5,h*.72,h*.85,h-.5]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
     ctx.stroke();stroke(ref,'#aaa9c4',reference);stroke(voice,'#9391ff');
     drawReferenceWaveform();
     const hz=stream && !audio.paused && voice[last]?.[0];
