@@ -117,7 +117,18 @@
   const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
-  const heart=button('',()=>perform('favorite',{id:activeId})); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
+  const heart=button('',async()=>{
+    const song = player.song;
+    if (!song?.id || heart.disabled) return;
+    heart.disabled = true;
+    try {
+      const wasFavorite = player.favorite;
+      if (await perform('favorite',{id:song.id}) !== null)
+        toast(wasFavorite ? '已取消收藏' : '已收藏歌曲');
+    } finally {
+      heart.disabled = false;
+    }
+  }); setUiIcon(heart, 'heart'); heart.id='musicFavorite'; heart.setAttribute('aria-label','收藏歌曲'); $('.music-info').append(heart);
 
   const musicCredits = document.createElement('div');
   musicCredits.className = 'music-credits';
@@ -223,7 +234,7 @@
     });
     syncPlaybackMode();
     setUiIcon($('#musicRepeat'), modeIcons[native?data.mode-1:data.mode] || 'repeat');$('#musicRepeat').setAttribute('aria-label',['列表循环','随机播放','单曲循环'][native?data.mode-1:data.mode]||'列表循环');
-    setUiIcon($('#musicFavorite'), data.favorite ? 'favorite' : 'heart');$('#musicFavorite').setAttribute('aria-pressed',String(!!data.favorite));
+    setUiIcon($('#musicFavorite'), data.favorite ? 'heart-filled' : 'heart');$('#musicFavorite').setAttribute('aria-pressed',String(!!data.favorite));heart.setAttribute('aria-label',data.favorite?'取消收藏歌曲':'收藏歌曲');
     paintQueueState();
     $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
     $('#singStatus').textContent=(playing?'播放中':'已暂停')+' · '+time(position)+' / '+time(duration);
@@ -629,7 +640,7 @@
       const loved=current?player.favorite:favorites.includes(row.dataset.songId);
       if(heart.getAttribute('aria-pressed')!==String(!!loved)){
         heart.setAttribute('aria-pressed',String(!!loved));
-        setUiIcon(heart,loved?'favorite':'heart');
+        setUiIcon(heart,loved?'heart-filled':'heart');
       }
     }
   }
@@ -1281,7 +1292,15 @@
       case 'enqueue':{const s=track(args.id);if(!s)throw Error('歌曲不存在');if(!queue.some(t=>t.id===s.id))queue.splice(args.next?queue.findIndex(t=>t.id===activeId)+1:queue.length,0,s);save();toast('已加入队列');return true;}
       case 'queueSave':queue=args.songs.map(id=>tracks.find(t=>t.id===id)).filter(Boolean);return true;
       case 'queueRemove':queue=queue.filter(t=>t.id!==args.id);save();return true;
-      case 'favorite':{const l=listRows.find(l=>l.id==='1');l.songs=l.songs.includes(args.id)?l.songs.filter(id=>id!==args.id):[...l.songs,args.id];save();browserState();return true;}
+      case 'favorite': {
+        const list = listRows.find(list=>list.id==='1');
+        list.songs = list.songs.includes(args.id)
+          ? list.songs.filter(id=>id!==args.id) : [...list.songs,args.id];
+        save();
+        browserState();
+        renderLibrary();
+        return true;
+      }
       case 'playlistCreate':if(listRows.some(l=>l.name===args.name))throw Error('已存在同名歌单');listRows.push({id:String(Date.now()),name:args.name,songs:args.songs||[]});save();renderLibrary();return true;
       case 'playlistSave':{const at=listRows.findIndex(l=>l.id===args.id);if(at<0)throw Error('歌单不存在');listRows[at]={...listRows[at],...args};save();renderLibrary();return true;}
       case 'playlistDelete':listRows=listRows.filter(l=>l.id!==args.id);save();renderLibrary();return true;
@@ -1410,7 +1429,8 @@
   };
   $('#start').onclick=()=>{const song=tracks.find(t=>t.id===activeId);if(song)openGeneration(song);else toast('请先选择歌曲')};
   if(native)Promise.all([perform('webSettings'),perform('playbackSettings'),perform('playbackOptions')]).then(([values,flags,options])=>{if(values){webSettings={...webSettings,...values};Object.assign(playbackPrefs,flags||{},options||{});applyWebSettings();renderLibrary()}});else applyWebSettings();
-  listRows=saved.playlists||[{id:'1',name:'我的最爱',songs:[]}];
+  listRows=saved.playlists||[];
+  if (!listRows.some(list=>list.id==='1')) listRows.unshift({id:'1',name:'我的最爱',songs:[]});
   renderLibrary();
   if(saved.tabOrder)saved.tabOrder.forEach(id=>{const tab=[...appRoot.querySelectorAll('[data-category]')].find(t=>t.dataset.category===id);if(tab)tab.parentElement.append(tab)});
   if(Array.isArray(saved.tabs)&&saved.tabs.length)appRoot.querySelectorAll('[data-category]').forEach(tab=>tab.hidden=!saved.tabs.includes(tab.dataset.category));
