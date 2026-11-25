@@ -268,6 +268,7 @@
           const span=document.createElement('span');
           span.textContent=segment.text;
           span.dataset.time=segment.time;
+          if(segment.end!=null)span.dataset.end=segment.end;
           row.append(span);
         }
         if(line.translation){
@@ -291,7 +292,7 @@
     const spans=row.querySelectorAll('span[data-time]');
     spans.forEach((span,i)=>{
       const start=Number(span.dataset.time);
-      const until=spans[i+1]?Number(spans[i+1].dataset.time):end;
+      const until=Number(span.dataset.end??spans[i+1]?.dataset.time??end);
       const fraction=until>start?(clock-start)/(until-start):Number(clock>=start);
       span.style.setProperty('--lyric-fill',(100*Math.max(0,Math.min(1,fraction))).toFixed(2)+'%');
     });
@@ -307,6 +308,8 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
+      const song=track(activeId);
+      if(song?.accompaniment?.vocalsUrl?.startsWith('/dev-local/'))action(body,'生成或对齐歌词',()=>openLyricAssistance(song));
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
       pitchStyleSelect.setAttribute('aria-label','音准显示样式');
@@ -344,6 +347,39 @@
 
     }
   };
+  function openLyricAssistance(song){
+    const body=openTool('生成或对齐歌词');
+    const stem=song.accompaniment.vocalsUrl;
+    const language=document.createElement('select');
+    language.setAttribute('aria-label','歌词语言');
+    for(const [code,label] of [['zh','中文'],['en','英语'],['ja','日语'],['ko','韩语']])language.add(new Option(label,code));
+    body.append(language);
+    const mode=song.lyric?.length?'逐字对齐已有歌词':'生成人声歌词';
+    const status=info(body,'结果可试听校对，应用后保存在此浏览器。');
+    status.setAttribute('role','status');
+    const begin=action(body,mode,async()=>{
+      begin.disabled=true;
+      status.textContent='正在本机分析人声，整首可能需要几分钟…';
+      try{
+        const response=await fetch('/dev-local/lyrics',{method:'POST',headers:{'Content-Type':'application/json','X-Karaoke-Lyrics':'1'},
+          body:JSON.stringify({stem,lines:song.lyric||[],language:language.value})});
+        if(!response.ok)throw Error(response.status===409?'已有歌词分析任务，请稍后重试。':'本机歌词分析失败，请检查开发服务。');
+        const lines=await response.json();
+        if(!sheet.open||!begin.isConnected)return;
+        const usable=lines.filter(line=>line.words?.length);
+        if(!usable.length)throw Error('未找到可用的逐字时间，请核对人声和歌词语言。');
+        status.textContent='已处理 '+usable.length+' 行，请核对后应用。';
+        for(const line of usable.slice(0,8))info(body,time(line.time)+'  '+line.text);
+        action(body,'应用歌词',()=>{
+          localStorage.setItem('karaoke-lyrics:'+song.id,JSON.stringify(lines));
+          song.lyric=lines;
+          if(activeId===song.id){fileAudio._lyric=lines;browserState()}
+          sheet.close();
+          toast('歌词已应用');
+        });
+      }catch(error){status.textContent=error.message;begin.disabled=false}
+    });
+  }
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
   for(const root of [singLyrics,lyricPanel]){
@@ -417,7 +453,14 @@
       for(const line of lines){
         const row=document.createElement('p');
         row.dataset.time=line.time;
-        row.textContent=line.text;
+        if(line.words?.length){
+          for(const word of line.words){
+            const span=document.createElement('span');
+            span.textContent=word.text;
+            span.dataset.time=word.time;
+            row.append(span);
+          }
+        }else row.textContent=line.text;
         root.append(row);
       }
     }
@@ -440,6 +483,9 @@
           rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
         root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
       }
+    }
+    for(const span of rows[index]?.querySelectorAll('span[data-time]')||[]){
+      span.classList.toggle('lyric-word-sung',Number(span.dataset.time)+lyricOffset<=position);
     }
     const scoredSong=String(data.song?.sourceSongId??data.song?.id)===String(session.songId);
     const score=scoredSong?session.noteScore:null;
@@ -1342,7 +1388,10 @@
     try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,url:URL.createObjectURL(row.file)})})}catch{}
     try{
       const response=await fetch('/dev-local/songs.json');
-      if(response.ok){const songs=await response.json();songs.forEach(song=>{if(!tracks.some(t=>t.id===song.id))tracks.push(song)});refreshDevAccompaniment()}
+      if(response.ok){const songs=await response.json();songs.forEach(song=>{
+        try{const saved=JSON.parse(localStorage.getItem('karaoke-lyrics:'+song.id));if(Array.isArray(saved))song.lyric=saved}catch{}
+        if(!tracks.some(t=>t.id===song.id))tracks.push(song);
+      });refreshDevAccompaniment()}
     }catch{}
     await loadCompletedSample();
     loadPreviewSamples();

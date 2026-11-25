@@ -964,3 +964,4 @@
     #phoneApp .phone-dialog-layer dialog[open] { translate: var(--panel-offset, 0 14px); opacity: 0; }
   }
 }
+.lyrics .current .lyric-word-sung {color: #8fe5c2;}

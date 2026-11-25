@@ -8,6 +8,9 @@ import json
 import logging
 import mimetypes
 import re
+import os
+import subprocess
+import threading
 if __name__ == '__main__':
     from pitch_reference import reference
 else:
@@ -23,6 +26,7 @@ LOCAL_MEDIA = ROOT / "tools/dev-media/local"
 QINGTIAN_MODELS = ("uvr-mdx-net-voc-ft", "demucs-htdemucs-onnx")
 QINGTIAN_AUDIO = r'/dev-local/qingtian-stems/(?:' + '|'.join(QINGTIAN_MODELS) + r')/(?:vocals|accompaniment)[.]wav'
 _sample_checks = {}
+_lyrics_lock = threading.Lock()
 
 
 def development_songs():
@@ -75,6 +79,54 @@ def shell():
 
 
 class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        if urlsplit(self.path).path != '/dev-local/lyrics':
+            self.send_error(404)
+            return
+        if self.headers.get('X-Karaoke-Lyrics') != '1':
+            self.send_error(403)
+            return
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            if not 0 < length <= 100000:
+                raise ValueError()
+            request = json.loads(self.rfile.read(length))
+            stem, lines, language = request['stem'], request['lines'], request['language']
+            if language not in ('zh', 'en', 'ja', 'ko') or not isinstance(lines, list) or len(lines) > 500:
+                raise ValueError()
+            for row in lines:
+                if not 0 <= float(row['time']) < 7200 or not isinstance(row['text'], str) or len(row['text']) > 300:
+                    raise ValueError()
+            lines.sort(key=lambda row: float(row['time']))
+            allowed = any(result.get('vocalsUrl') == stem for song in development_songs()
+                          for result in song.get('accompanimentByModel', {'default': song.get('accompaniment') or {}}).values())
+            if not allowed or not re.fullmatch(r'/dev-local/[0-9]+[.](?:mp3|wav)|' + QINGTIAN_AUDIO, stem):
+                self.send_error(404)
+                return
+        except (ValueError, TypeError, KeyError, AttributeError):
+            self.send_error(400)
+            return
+        if not _lyrics_lock.acquire(blocking=False):
+            self.send_error(409)
+            return
+        try:
+            python = os.environ.get('KARAOKE_LYRIC_PYTHON') or Path(os.environ.get('LOCALAPPDATA', Path.home())) / 'karaoke-lyrics/Scripts/python.exe'
+            result = subprocess.run([str(python), str(ROOT / 'tools/lyric_transcription.py'),
+                                     str(LOCAL_MEDIA / stem.removeprefix('/dev-local/'))],
+                                    input=json.dumps({'lines': lines, 'language': language}).encode('utf-8'),
+                                    capture_output=True, timeout=600, check=True)
+            data = result.stdout
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (OSError, subprocess.SubprocessError):
+            logging.exception('本机歌词识别失败')
+            self.send_error(503)
+        finally:
+            _lyrics_lock.release()
+
     def do_GET(self):
         route = unquote(urlsplit(self.path).path)
         try:
