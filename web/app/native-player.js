@@ -751,7 +751,7 @@
     const body = openTool(song.title);
     $('#toolTitle').dataset.userText = 'true';
     sheet.classList.add('song-dropdown');
-    action(body,'加入播放队列',async()=>{if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}});action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'生成伴奏',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
+    action(body,'加入播放队列',async()=>{if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}});action(body,'加入歌单',()=>selectPlaylist(song.id));action(body,'编辑标签',()=>tagEditor(song));action(body,'文件信息',()=>{const b=openTool('歌曲信息');Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path}).forEach(([k,v])=>info(b,k+'：'+(v||'未知'))) });if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'分离人声与伴奏',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
     const layer = sheet.parentElement.getBoundingClientRect();
     const trigger = anchor.getBoundingClientRect();
     const scale = layer.height / sheet.parentElement.clientHeight;
@@ -850,7 +850,7 @@
     const previous=JSON.stringify(separationState);separationState=data;
     if(previous!==JSON.stringify(data))renderLibrary();
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
-    if(generationPane&&sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
+    if(generationPane&&sheet.open&&sheet.dataset.title==='分离人声与伴奏')renderGeneration();
   }
   sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
   let modelCatalog=null;
@@ -862,22 +862,8 @@
   }
   function openGeneration(song){
     if(!song?.id)return toast('请先选择歌曲');
-    const body=openTool('生成伴奏');
+    const body=openTool('分离人声与伴奏');
     {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title)}
-    const modelList=document.createElement('dl');
-    modelList.className='generation-models';
-    function modelRow(purpose,name,detail){
-      const term=document.createElement('dt');term.textContent=purpose;
-      const description=document.createElement('dd');
-      const model=document.createElement('strong');model.textContent=name;
-      const timing=document.createElement('span');timing.textContent=detail;
-      description.append(model,timing);modelList.append(term,description);
-      return model;
-    }
-    const modelText=modelRow('人声与伴奏','正在读取…',native?'开始生成后分离两条音轨':'开发页仅模拟分离进度');
-    modelRow('原唱参考音高','RMVPE','用于音准线和跟唱评分，进入演唱页后分析');
-    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱设置手动生成歌词或逐字对齐');
-    body.append(modelList);
     const status=info(body,'');status.className='separation-status';status.setAttribute('role','status');
     const progress=document.createElement('div');progress.className='separation-progress';progress.hidden=true;
     const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'进度条预览');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
@@ -897,8 +883,10 @@
       const pane=generationPane;pane.submitting=true;renderGeneration();try{await perform('separationStart',{id:song.id})}finally{pane.submitting=false;if(generationPane===pane)renderGeneration()}
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
-    generationPane={song,modelText,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,previewProgress:0,previewTimer:null,submitting:false};
-    modelCatalogReady.then(()=>{if(generationPane?.modelText===modelText)renderGeneration()});renderGeneration();
+    generationPane={song,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,previewProgress:0,previewTimer:null,submitting:false};
+    const pane=generationPane;
+    modelCatalogReady.then(()=>{if(generationPane===pane&&sheet.open&&sheet.dataset.title==='分离人声与伴奏')renderGeneration()});
+    renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
   const previewQueue=[];
@@ -914,7 +902,7 @@
       advancePreviewQueue();
     }
     renderLibrary();
-    if(sheet.open&&sheet.dataset.title==='生成伴奏')renderGeneration();
+    if(sheet.open&&sheet.dataset.title==='分离人声与伴奏')renderGeneration();
   },250);
   function advancePreviewQueue(){
     if(previewActive||!previewQueue.length)return;
@@ -933,11 +921,9 @@
     renderLibrary();renderGeneration();
   }
   function renderGeneration(){
-    const pane=generationPane;if(!pane)return;const {song,modelText,status,progress,track,fill,percent,error,begin,pause}=pane;
+    const pane=generationPane;if(!pane)return;const {song,status,progress,track,fill,percent,error,begin,pause}=pane;
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=(native?separationState?.models:null)||modelCatalog?.models||[];
-    const modelName=models.find(model=>model.id===selectedModel)?.name||'正在读取…';
-    if(modelText.textContent!==modelName)modelText.textContent=modelName;
     if(!native){
       const current=tracks.find(item=>item.id===song.id)||song;
       const state=current.accompaniment||{};
@@ -1220,6 +1206,27 @@
     if(title==='清除缓存'){action(body,title,cacheSheet);return}
     throw new Error('未知设置项：'+title);
   }
+  function aboutPage(){
+    const body=settingsPage('关于',()=>settingCategory('other'));
+    info(body,'人声分离 · 听歌与独立 K 歌');
+    info(body,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');
+    const heading=document.createElement('h3');
+    heading.textContent='K 歌模型';
+    body.append(heading);
+    const modelList=document.createElement('dl');
+    modelList.className='about-models';
+    function modelRow(purpose,name,detail){
+      const term=document.createElement('dt');term.textContent=purpose;
+      const description=document.createElement('dd');
+      const model=document.createElement('strong');model.textContent=name;
+      const timing=document.createElement('span');timing.textContent=detail;
+      description.append(model,timing);modelList.append(term,description);
+    }
+    modelRow('人声与伴奏','Demucs v4 · htdemucs','分离原唱人声和伴奏，安卓端本地运行');
+    modelRow('原唱参考音高','RMVPE','用于音准线和跟唱评分，进入演唱页后分析');
+    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱设置手动生成歌词或逐字对齐');
+    body.append(modelList);
+  }
   async function settingCategory(id){
     if(id==='remote')return showRemote();
     const category=settingsCategories.find(c=>c[0]===id),body=settingsPage(category[1],appSettings);
@@ -1252,7 +1259,7 @@
     }else if(id==='notification'){
       await nativeFields(['经典通知样式']);if(stillHere()){settingEntry(body,'通知栏背景');if(!native)action(body,'预览通知栏',previewNotification);}
     }else if(id==='other'){
-      action(body,'均衡器',equalizerSheet);action(body,'关于',()=>{const b=settingsPage('关于',()=>settingCategory('other'));info(b,'人声分离 · 听歌与独立K歌 0.2.0');info(b,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');info(b,'K歌支持双模型离线分离、录音、音高对照和混音导出。')});settingEntry(body,'清除缓存');
+      action(body,'均衡器',equalizerSheet);action(body,'关于',aboutPage);settingEntry(body,'清除缓存');
     }
   }
 

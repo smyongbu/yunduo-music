@@ -117,11 +117,11 @@
 
 #phoneApp .separation-status[hidden]{display:none}
 
-#phoneApp .generation-models{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;margin:12px 0 16px;font-size:.875rem}
-#phoneApp .generation-models dt{color:#a8a8af}
-#phoneApp .generation-models dd{margin:0;overflow-wrap:anywhere}
-#phoneApp .generation-models strong,#phoneApp .generation-models span{display:block}
-#phoneApp .generation-models span{margin-top:2px;color:#a8a8af}
+#phoneApp .about-models{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;margin:12px 0 16px;font-size:.875rem}
+#phoneApp .about-models dt{color:#a8a8af}
+#phoneApp .about-models dd{margin:0;overflow-wrap:anywhere}
+#phoneApp .about-models strong,#phoneApp .about-models span{display:block}
+#phoneApp .about-models span{margin-top:2px;color:#a8a8af}
 #phoneApp .separation-progress{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
 #phoneApp .separation-progress[hidden]{display:none}
 #phoneApp .separation-progress-track{height:6px;flex:1;min-width:0;background:#35383b;border-radius:3px;overflow:hidden}
