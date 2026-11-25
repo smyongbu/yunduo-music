@@ -735,11 +735,11 @@
 }
 #phoneApp #musicPage.lyrics-view .music-transport {
   grid-area: 4/1;
-  --glass-border: rgb(230 244 255 / 9%);
-  --glass-fallback: #252c30;
-  --glass-shadow: 0 2px 7px rgb(0 0 0 / 14%);
-  --glass-surface: rgb(174 193 201 / 12%);
-  --glass-filter: blur(12px);
+  --glass-border: rgb(230 244 255 / 17%);
+  --glass-fallback: linear-gradient(155deg, #363e43, #23292d 65%);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 7%), 0 2px 8px rgb(0 0 0 / 18%);
+  --glass-surface: linear-gradient(155deg, rgb(69 79 86 / 55%), rgb(27 32 36 / 70%) 65%, rgb(44 54 59 / 58%));
+  --glass-filter: blur(16px) saturate(115%);
   display: grid;
   grid-template-columns: repeat(5, minmax(48px, 1fr));
   place-items: center;
