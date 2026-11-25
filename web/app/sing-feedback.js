@@ -28,7 +28,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   view.className = 'sing-feedback';
   view.hidden = true;
   view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference">原唱<i></i></span><output aria-live="polite"></output></header>
-    <div class="score-lanes"><canvas aria-label="音准和节奏对照，紫色为本人，灰色为原唱"></canvas><span>音准</span><span>节奏</span></div>`;
+    <div class="score-lanes"><canvas aria-label="音准和人声波形对照，紫色为本人，灰色为原唱"></canvas><span>音准</span><span>人声波形</span></div>`;
   panel.after(view);
   const bar=page.querySelector('.playback-bar');
   const tune=document.createElement('button'), retry=document.createElement('button');
@@ -222,21 +222,30 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
         }
         ctx.stroke();
       }
-      const barStride = Math.max(1, Math.ceil(5 / (w * step / 6)));
-      const barWidth = Math.min(3, w * step * barStride / 9);
+    }
+    function waveform(frames, color, live) {
       const middle = h * .85;
+      const lastFrame = Math.min(end, frames.length - 1, live ? Math.floor(pos / step) : end);
       ctx.save();
-      ctx.globalAlpha = track ? .38 : .78;
+      ctx.globalAlpha = live ? .7 : .34;
       ctx.fillStyle = color;
       ctx.beginPath();
-      for (let i = Math.floor(start / barStride) * barStride; i <= end; i += barStride) {
-        let level = 0;
-        for (let j = i; j < i + barStride; j++) {
-          level = Math.max(level, frames[j]?.[1] || 0);
+      let segment = [];
+      for (let i = start; i <= lastFrame + 1; i++) {
+        const level = i <= lastFrame ? frames[i]?.[1] : 0;
+        if (level > .005) {
+          segment.push({x:x(i), height:h * .09 * level / (level + .055)});
+          continue;
         }
-        const height = h * .065 * level / (level + .22);
-        if (height < .5) continue;
-        ctx.roundRect(x(i) - barWidth / 2, middle - height, barWidth, 2 * height, barWidth / 2);
+        if (!segment.length) continue;
+        const from = Math.max(0, segment[0].x - w * step / 12);
+        const to = Math.min(live ? playheadX : w, x(i) - w * step / 12);
+        ctx.moveTo(from, middle);
+        for (const point of segment) ctx.lineTo(point.x, middle - point.height);
+        ctx.lineTo(to, middle);
+        for (const point of segment.reverse()) ctx.lineTo(point.x, middle + point.height);
+        ctx.closePath();
+        segment = [];
       }
       ctx.fill();
       ctx.restore();
@@ -248,6 +257,8 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     ctx.setLineDash([]);ctx.strokeStyle='#e3ddff20';ctx.beginPath();
     for(const y of [h*.72,h*.85]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
     ctx.stroke();stroke(ref,'#aaa9c4',reference);stroke(voice,'#9391ff');
+    waveform(ref,'#aaa9c4',false);
+    waveform(voice,'#777dff',true);
     const hz=stream && !audio.paused && voice[last]?.[0];
     ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
     ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
