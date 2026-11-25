@@ -914,18 +914,6 @@
 #phoneApp #miniPlayer:has(#miniOpen img) {
   padding: 0 8px 0 0;
   overflow: hidden;
-  isolation: isolate;
-  color: #f6f8f9;
-}
-#phoneApp #miniPlayer:has(#miniOpen img)::before {
-  content: "";
-  position: absolute;
-  inset: -12px;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(95deg, #10182055, #101820bc 60%, #101820c9),
-              var(--stage-art) center / cover;
-  filter: blur(9px);
 }
 #phoneApp #miniOpen:has(img) {
   align-self: stretch;
@@ -936,6 +924,5 @@
   width: auto;
   aspect-ratio: 1;
   border-radius: 0;
-  mask-image: linear-gradient(to right, #000 84%, transparent);
 }
 #phoneApp #miniMeta { color: #c6ccd0; }
