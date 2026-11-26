@@ -266,3 +266,5 @@ audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --wave
 当前适配在 Windows CPU 上使用作者的 Diff-Pitcher 和 BigVGAN。输入为 0.5 秒到 10 分钟的浏览器录音，输出为 24 kHz 单声道 PCM WAV。按录音时间轴取目标音高，录音节奏应与参考歌声接近。长音频分段处理，CPU 使用 12 步去噪，整曲耗时和不同唱法的听感需要单独验证。模型卡标注 MIT，上游 GitHub 源码许可单独确认后再考虑随应用分发。
 
 本机推理依赖 FFmpeg、已有 karaoke-pitch-compare CPU Python 环境，以及 diffusers 0.32.2、einops、pyworld 和 matplotlib。上游源码固定为 47bbcb0d942519de8b029b0db46396690573d924，独立检出于 LOCALAPPDATA 下的 karaoke-diffpitcher。权重、配置文件与 SHA-256 见共享模型仓库清单。可通过 SHARED_MODEL_ROOT 指定共享模型仓库，源码和权重均在项目外。启动前确认 UI 开发服务读取的是更新后的代码。
+
+开发页的「我的录音」默认显示 12 条模拟录音，可用页首「显示模拟录音」开关查看纯真实录音或空状态。示例有长标题、重复录音、短试唱、无参考人声和不同修音状态。试听为合成片段，修音和删除操作在当前页面模拟，刷新后恢复示例。

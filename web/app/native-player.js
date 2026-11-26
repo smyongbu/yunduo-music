@@ -518,23 +518,66 @@
     $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
     $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
+  const recordingExamples = native ? [] : [
+    ['晚风经过', 192, 'ready'],
+    ['写给明天的歌 · 一次唱到最后一句才放下麦克风的深夜练习', 238, 'available'],
+    ['雨后的街道', 3, 'unavailable'],
+    ['City Lights (Acoustic Session)', 164, 'ready'],
+    ['晚风经过', 188, 'available'],
+    ['把答案留给春天', 214, 'failed'],
+    ['夜间试麦', 1, 'unavailable'],
+    ['今晚月色很好', 273, 'available'],
+    ['纸飞机', 126, 'ready'],
+    ['夏日回声', 54, 'available'],
+    ['无伴奏练习', 77, 'unavailable'],
+    ['Sunday Morning', 311, 'available']
+  ].map(([title,duration,state],index) => ({
+    id:'preview-take-' + index, title, duration, example:state, index,
+    created:Date.now() - (index * 5 * 3600 + 90) * 1000
+  }));
+  const recordingExampleLabels = {
+    ready:'已有修音', available:'可修音', unavailable:'无参考人声', failed:'修音失败'
+  };
+  let showRecordingExamples = true;
   async function recordingsSheet(){
     const body = settingsPage('我的录音', () => sheet.close(), '返回曲库');
     sheet.classList.add('import-page');
     const list = document.createElement('div');
     list.className = 'recorded-songs';
+    if (!native) {
+      const previewToggle = input(body,'显示模拟录音','','checkbox');
+      previewToggle.checked = showRecordingExamples;
+      previewToggle.onchange = () => {
+        showRecordingExamples = previewToggle.checked;
+        renderRows();
+      };
+    }
     body.append(list);
-    try {
-      const rows = native ? await perform('recordings') : await (await import('./recorded-songs.js')).listTakes();
-      if (!list.isConnected || !rows) return;
+    let storedRows = [];
+    function renderRows() {
+      list.replaceChildren();
+      const rows = [...storedRows, ...(!native && showRecordingExamples ? recordingExamples : [])];
+
       if (!rows.length) { info(list, '还没有录音。到 K 歌页完成一次演唱，录音会出现在这里。'); return; }
       for (const row of rows.sort((a,b) => b.created - a.created)) {
         const item = action(list, row.title, () => native ? recordingTools(row) : browserRecording(row));
         const detail = document.createElement('small');
         detail.textContent = new Date(row.created).toLocaleString('zh-CN') + ' · ' + time(row.duration);
+        if (row.example) detail.textContent += ' · 模拟 · ' + recordingExampleLabels[row.example];
         item.append(detail);
       }
-    } catch { if (list.isConnected) info(list, '无法读取录音，请检查浏览器存储权限。'); }
+    }
+    try {
+      const rows = native ? await perform('recordings') : await (await import('./recorded-songs.js')).listTakes();
+      if (!list.isConnected || !sheet.open || !rows) return;
+      storedRows = rows;
+      renderRows();
+    } catch {
+      if (list.isConnected) {
+        renderRows();
+        info(body, '无法读取真实录音，请检查浏览器存储权限。');
+      }
+    }
   }
   let releaseRecordingAudio;
   function clearRecordingAudio() {
@@ -548,7 +591,7 @@
     body.append(section);
     try {
       const store = await import('./recorded-songs.js');
-      const blob = await store.loadVoice(row.id);
+      const blob = row.example ? previewAudioBlob(row.index, Math.min(row.duration, 8)) : await store.loadVoice(row.id);
       if (!section.isConnected || !sheet.open) return;
       if (!blob) { info(section, '未找到这次录制的人声文件'); return; }
       const url = URL.createObjectURL(blob);
@@ -557,12 +600,13 @@
       audio.src = url;
       audio.setAttribute('aria-label','试听录音原声');
       audio.onplay = () => fileAudio.pause();
+      if (row.example) info(section, '模拟录音 · 合成试听片段');
       section.append(audio);
       releaseRecordingAudio = () => { audio.pause(); URL.revokeObjectURL(url); };
       action(body,'导出录音原声', () => {
         const link = document.createElement('a');
         link.href = url;
-        link.download = row.title + (blob.type.includes('mp4') ? '.m4a' : blob.type.includes('ogg') ? '.ogg' : '.webm');
+        link.download = row.title + (blob.type === 'audio/wav' ? '.wav' : blob.type.includes('mp4') ? '.m4a' : blob.type.includes('ogg') ? '.ogg' : '.webm');
         link.click();
       });
       const output = document.createElement('section');
@@ -595,15 +639,30 @@
           link.click();
         });
       }
-      const correction = await store.loadCorrection(row.id);
+      const exampleCorrection = () => previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
+      const correction = row.example
+        ? row.example === 'ready' ? exampleCorrection() : null
+        : await store.loadCorrection(row.id);
       if (!output.isConnected || !sheet.open) return;
       showCorrection(correction);
-      const hasReference = /^\/dev-(?:local|fixtures)\//.test(row.referenceUrl || '');
+      const hasReference = row.example ? row.example !== 'unavailable' : /^\/dev-(?:local|fixtures)\//.test(row.referenceUrl || '');
       if (hasReference) {
-        const status = info(body,'使用分离的原唱人声作为音准参考。');
+        const initialStatus = row.example === 'failed' ? '上次修音失败（模拟）。'
+          : row.example ? '修音操作使用模拟数据。' : '使用分离的原唱人声作为音准参考。';
+        const status = info(body,initialStatus);
         status.setAttribute('aria-live','polite');
         const correct = action(body,'AI 修音 · Diff-Pitcher',async () => {
           correct.disabled = true;
+          if (row.example) {
+            status.textContent = '正在模拟修音…';
+            await new Promise(resolve => setTimeout(resolve, 950));
+            if (!status.isConnected || !sheet.open) return;
+            row.example = 'ready';
+            showCorrection(exampleCorrection());
+            status.textContent = '模拟修音完成。';
+            correct.disabled = false;
+            return;
+          }
           status.textContent = '正在本机修音，处理期间请保持开发服务运行。';
           try {
             const response = await fetch('/dev-local/diff-pitcher', {
@@ -636,7 +695,11 @@
         const confirm = settingsPage('删除录音', () => browserRecording(row), '返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
         action(confirm,'确认删除',async () => {
-          try { await store.deleteTake(row.id); recordingsSheet(); }
+          try {
+            if (row.example) recordingExamples.splice(recordingExamples.indexOf(row),1);
+            else await store.deleteTake(row.id);
+            recordingsSheet();
+          }
           catch { toast('删除录音失败'); }
         });
       });
@@ -1672,6 +1735,9 @@
   }
   // 每首练习曲使用不同的起音，短片段便于测试自然切歌。
   function previewAudio(index, seconds){
+    return URL.createObjectURL(previewAudioBlob(index, seconds));
+  }
+  function previewAudioBlob(index, seconds){
     const rate=16000, frames=rate*seconds;
     const buffer=new ArrayBuffer(44+frames*2);
     const header=new DataView(buffer);
@@ -1689,7 +1755,7 @@
       const envelope=Math.min(1,t*80,(0.5-t)*40)*Math.exp(-4*t);
       header.setInt16(44+frame*2,6000*envelope*Math.sin(2*Math.PI*pitch*t),true);
     }
-    return URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));
+    return new Blob([buffer],{type:'audio/wav'});
   }
   function loadPreviewSamples(){
     if(native)return;
