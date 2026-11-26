@@ -929,7 +929,7 @@
     {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title)}
     const steps=document.createElement('dl');
     steps.className='karaoke-preparation-steps';
-    const stepLabels=['分离人声与伴奏','提取原唱参考音高','生成或对齐歌词'];
+    const stepLabels=['制作伴奏','准备跟唱评分','准备歌词'];
     const stepStatuses=stepLabels.map(label=>{
       const term=document.createElement('dt');term.textContent=label;
       const value=document.createElement('dd');value.setAttribute('role','status');
