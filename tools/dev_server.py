@@ -11,10 +11,15 @@ import re
 import os
 import subprocess
 import threading
+import tempfile
+import shutil
+import math
 if __name__ == '__main__':
     from pitch_reference import reference
+    from diff_pitcher import REVISION as PITCHER_REVISION
 else:
     from tools.pitch_reference import reference
+    from tools.diff_pitcher import REVISION as PITCHER_REVISION
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -27,6 +32,29 @@ QINGTIAN_MODELS = ("uvr-mdx-net-voc-ft", "demucs-htdemucs-onnx")
 QINGTIAN_AUDIO = r'/dev-local/qingtian-stems/(?:' + '|'.join(QINGTIAN_MODELS) + r')/(?:vocals|accompaniment)[.]wav'
 _sample_checks = {}
 _lyrics_lock = threading.Lock()
+_pitcher_lock = threading.Lock()
+
+
+def pitcher_runtime():
+    local = Path(os.environ.get('LOCALAPPDATA', Path.home()))
+    checkout = local / 'karaoke-diffpitcher'
+    python = local / 'karaoke-pitch-compare/cpu/Scripts/python.exe'
+    models = Path(os.environ.get('SHARED_MODEL_ROOT', ROOT.parents[2] / '共享模型仓库'))
+    weights = models / 'diff-pitcher' / PITCHER_REVISION
+    return python, checkout, weights
+
+
+def pitcher_reference(stem):
+    if stem == '/dev-fixtures/completed/vocals.wav':
+        completed_sample()
+        return DEV_MEDIA / 'vocals.wav'
+    if not re.fullmatch(r'/dev-local/[0-9]+[.](?:mp3|wav)|' + QINGTIAN_AUDIO, stem):
+        raise ValueError('参考人声音轨无效')
+    if not any(result.get('vocalsUrl') == stem for song in development_songs()
+               for result in song.get('accompanimentByModel', {'default': song.get('accompaniment') or {}}).values()):
+        raise ValueError('参考人声音轨不存在')
+    return LOCAL_MEDIA / stem.removeprefix('/dev-local/')
+
 
 
 def development_songs():
@@ -80,6 +108,9 @@ def shell():
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        if urlsplit(self.path).path == '/dev-local/diff-pitcher':
+            self.correct_recording()
+            return
         if urlsplit(self.path).path != '/dev-local/lyrics':
             self.send_error(404)
             return
@@ -126,6 +157,60 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503)
         finally:
             _lyrics_lock.release()
+
+    def correct_recording(self):
+        if self.headers.get('X-Karaoke-Diff-Pitcher') != '1':
+            self.send_error(403)
+            return
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            offset = float(self.headers.get('X-Karaoke-Offset', 0))
+            rate = float(self.headers.get('X-Karaoke-Rate', 1))
+            if not 0 < length <= 32 * 1024 * 1024 or not math.isfinite(offset) or not 0 <= offset < 7200 or not 0.5 <= rate <= 2:
+                raise ValueError()
+            stem = pitcher_reference(self.headers.get('X-Karaoke-Reference', ''))
+        except (ValueError, OSError):
+            self.send_error(400)
+            return
+        if not _pitcher_lock.acquire(blocking=False):
+            self.send_error(409)
+            return
+        try:
+            python, checkout, weights = pitcher_runtime()
+            with tempfile.TemporaryDirectory(prefix='karaoke-diff-pitcher-') as tmp:
+                voice, output = Path(tmp) / 'voice', Path(tmp) / 'corrected.wav'
+                with voice.open('wb') as target:
+                    remaining = length
+                    while remaining:
+                        chunk = self.rfile.read(min(remaining, 65536))
+                        if not chunk:
+                            raise ValueError('录音上传不完整')
+                        target.write(chunk)
+                        remaining -= len(chunk)
+                result = subprocess.run([str(python), '-X', 'utf8', str(ROOT / 'tools/diff_pitcher.py'),
+                                         str(voice), str(stem), str(output), str(checkout),
+                                         str(weights), '--offset', str(offset), '--rate', str(rate)],
+                                        capture_output=True, timeout=3600)
+                if result.returncode:
+                    logging.error('Diff-Pitcher 运行失败：%s',
+                                  result.stderr.decode('utf-8', errors='replace')[-5000:])
+                    self.send_error(503)
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', 'audio/wav')
+                self.send_header('Content-Length', str(output.stat().st_size))
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                with output.open('rb') as source:
+                    shutil.copyfileobj(source, self.wfile)
+        except (ValueError, OSError, subprocess.SubprocessError):
+            logging.exception('本机修音未完成')
+            try:
+                self.send_error(503)
+            except OSError:
+                pass
+        finally:
+            _pitcher_lock.release()
 
     def do_GET(self):
         route = unquote(urlsplit(self.path).path)

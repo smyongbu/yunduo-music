@@ -567,6 +567,73 @@
         link.download = row.title + (blob.type.includes('mp4') ? '.m4a' : blob.type.includes('ogg') ? '.ogg' : '.webm');
         link.click();
       });
+      const output = document.createElement('section');
+      body.append(output);
+      let correctedUrl;
+      const releaseVoice = releaseRecordingAudio;
+      releaseRecordingAudio = () => {
+        releaseVoice();
+        output.querySelector('audio')?.pause();
+        if (correctedUrl) URL.revokeObjectURL(correctedUrl);
+      };
+      function showCorrection(corrected) {
+        if (!corrected || !output.isConnected || !sheet.open) return;
+        output.querySelector('audio')?.pause();
+        if (correctedUrl) URL.revokeObjectURL(correctedUrl);
+        correctedUrl = URL.createObjectURL(corrected);
+        output.replaceChildren();
+        const player = document.createElement('audio');
+        player.controls = true;
+        player.src = correctedUrl;
+        player.setAttribute('aria-label','试听修音结果');
+        player.onplay = () => { audio.pause(); fileAudio.pause(); };
+        audio.onplay = () => { player.pause(); fileAudio.pause(); };
+        info(output, '修音后');
+        output.append(player);
+        action(output,'导出修音结果', () => {
+          const link = document.createElement('a');
+          link.href = correctedUrl;
+          link.download = row.title + ' - 修音.wav';
+          link.click();
+        });
+      }
+      const correction = await store.loadCorrection(row.id);
+      if (!output.isConnected || !sheet.open) return;
+      showCorrection(correction);
+      const hasReference = /^\/dev-(?:local|fixtures)\//.test(row.referenceUrl || '');
+      if (hasReference) {
+        const status = info(body,'使用分离的原唱人声作为音准参考。');
+        status.setAttribute('aria-live','polite');
+        const correct = action(body,'AI 修音 · Diff-Pitcher',async () => {
+          correct.disabled = true;
+          status.textContent = '正在本机修音，处理期间请保持开发服务运行。';
+          try {
+            const response = await fetch('/dev-local/diff-pitcher', {
+              method:'POST',
+              headers:{
+                'X-Karaoke-Diff-Pitcher':'1',
+                'X-Karaoke-Reference':row.referenceUrl,
+                'X-Karaoke-Rate':String(row.rate || 1),
+                'X-Karaoke-Offset':String(Math.max(0,(row.offset || 0) - (row.delay || 0) * (row.rate || 1)))
+              },
+              body:blob
+            });
+            if (response.status === 409) throw Error('已有录音正在修音，请稍后再试。');
+            if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav')
+              throw Error('修音失败，请检查参考人声、录音时长和本机推理环境。');
+            const corrected = await response.blob();
+            await store.saveCorrection(row.id, corrected);
+            showCorrection(corrected);
+            status.textContent = '修音结果已保存。';
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            correct.disabled = false;
+          }
+        });
+      } else {
+        info(body, '这次录音没有可用的本机参考人声。请用已分离原唱的歌曲录制。');
+      }
       action(body,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => browserRecording(row), '返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');

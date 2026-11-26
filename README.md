@@ -258,3 +258,11 @@ audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --wave
 正式开发页的《晴天》可按选中的模型播放对应的整首人声与伴奏，切回已有模型可继续复用其音轨。UVR 使用和安卓同一权重，开发页的 Demucs 音轨由 Meta 官方 PyTorch 权重预生成。复现时在运行环境中装好对比页依赖，分别执行 `python tools/prepare_dev_song_stems.py --model-root <共享模型仓库> uvr` 和 `python tools/prepare_dev_song_stems.py --model-root <共享模型仓库> demucs`。音轨写入 Git 忽略的开发媒体目录。
 
 在曲库右上角「简单设置 → 分离模型」选择 Demucs HTDemucs。首次生成时下载约 166 MB 权重，支持暂停、恢复及校验，后续生成可离线复用。Demucs 分离出人声、鼓、贝斯和其他乐器，将后三轨合并成伴奏。安卓使用同一 HTDemucs 模型的 ONNX 导出，通过现有 ONNX Runtime 在手机上运行。开发部署可以从共享模型仓库增量同步权重。
+
+## Windows 开发页录后 AI 修音
+
+进入「侧栏 → 我的录音 → 作品详情」，打开用已分离原唱的歌曲录制的作品，点击「AI 修音 · Diff-Pitcher」。开发服务按演唱起点、播放速度和麦克风延迟裁取参考人声的对应区间。修后 WAV 保存到当前浏览器，作品详情可分别试听原声与修后人声并导出 WAV。每个作品保存一份最新成功的修音结果，失败可重试。安卓原生端的录音与混音仍通过原有流程处理。
+
+当前适配在 Windows CPU 上使用作者的 Diff-Pitcher 和 BigVGAN。输入为 0.5 秒到 10 分钟的浏览器录音，输出为 24 kHz 单声道 PCM WAV。按录音时间轴取目标音高，录音节奏应与参考歌声接近。长音频分段处理，CPU 使用 12 步去噪，整曲耗时和不同唱法的听感需要单独验证。模型卡标注 MIT，上游 GitHub 源码许可单独确认后再考虑随应用分发。
+
+本机推理依赖 FFmpeg、已有 karaoke-pitch-compare CPU Python 环境，以及 diffusers 0.32.2、einops、pyworld 和 matplotlib。上游源码固定为 47bbcb0d942519de8b029b0db46396690573d924，独立检出于 LOCALAPPDATA 下的 karaoke-diffpitcher。权重、配置文件与 SHA-256 见共享模型仓库清单。可通过 SHARED_MODEL_ROOT 指定共享模型仓库，源码和权重均在项目外。启动前确认 UI 开发服务读取的是更新后的代码。

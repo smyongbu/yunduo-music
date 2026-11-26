@@ -36,9 +36,26 @@ export function loadVoice(id) {
   return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(id));
 }
 
+const correctedKey = id => 'corrected:' + id;
+
+export function loadCorrection(id) {
+  return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(correctedKey(id)));
+}
+
+export function saveCorrection(id, blob) {
+  return transaction(['works', 'voices'], 'readwrite', tx => {
+    const request = tx.objectStore('works').getKey(id);
+    request.onsuccess = () => {
+      if (request.result !== undefined) tx.objectStore('voices').put(blob, correctedKey(id));
+      else tx.abort();
+    };
+  });
+}
+
 export function deleteTake(id) {
   return transaction(['works', 'voices'], 'readwrite', tx => {
     tx.objectStore('works').delete(id);
+    tx.objectStore('voices').delete(correctedKey(id));
     return tx.objectStore('voices').delete(id);
   });
 }
