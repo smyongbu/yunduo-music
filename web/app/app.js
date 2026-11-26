@@ -286,6 +286,7 @@ $('#backToLibrary').onclick=()=>navigate('library');
 const playlistDialog=document.createElement('dialog');playlistDialog.id='playlistDialog';playlistDialog.setAttribute('aria-labelledby','playlistTitle');
 playlistDialog.innerHTML='<div class="row"><h2 id="playlistTitle">新建歌单</h2><button class="close" id="closePlaylist" aria-label="关闭新建歌单"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/app/ui-icons.svg#close"></use></svg></button></div><label class="playlist-name">歌单名称<input id="playlistName" maxlength="30" autocomplete="off"></label><p id="playlistError" role="status"></p><button class="primary" id="createPlaylist">创建</button>';
 appRoot.append(playlistDialog);
+setUiIcon($('#newPlaylist'), 'playlist-add');
 $('#newPlaylist').onclick=()=>{$('#playlistName').value='';$('#playlistError').textContent='';openPhoneDialog(playlistDialog);$('#playlistName').focus()};
 $('#closePlaylist').onclick=()=>playlistDialog.close();
 $('#createPlaylist').onclick=()=>{const name=$('#playlistName').value.trim();if(!name||playlists.has(name)){$('#playlistError').textContent=name?'已存在同名歌单':'请输入歌单名称';return}playlists.set(name,[]);playlistDialog.close();renderLibrary();toast('已创建歌单 · 刷新恢复示例')};
