@@ -648,7 +648,7 @@
     body.append(filters,list);
     let storedRows = [];
     let activeFilter = view.filter || 'all';
-    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','待修音'],['ready','已修音']];
+    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','未修音'],['ready','已修音']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
       control.append(takeElement('span','take-count'));
