@@ -1,5 +1,6 @@
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreNotes, step } from './sing-analysis.js';
+import { vocalAccents } from './sing-rhythm.js';
 
 function referenceNotes(samples, hop) {
   const pitches = samples.map(hz => hz > 0 ? Math.round(69 + 12 * Math.log2(hz / 440)) : null);
@@ -28,7 +29,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   view.className = 'sing-feedback';
   view.hidden = true;
   view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output></header>
-    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为原唱人声强弱短条"></canvas><span>音准</span><span>节奏</span></div>`;
+    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为原唱人声重音提示"></canvas><span>音准</span><span>节奏</span></div>`;
   panel.after(view);
   const bar=page.querySelector('.playback-bar');
   const tune=document.createElement('button'), retry=document.createElement('button');
@@ -93,6 +94,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;
   let notes = [];
+  let accents = [];
   let pitchStyle = 'bars';
   function setPitchStyle(value){
     pitchStyle=['bars','curve','dots'].includes(value)?value:'bars';
@@ -147,7 +149,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const id = ++generation;
     controller?.abort();
     controller = null;
-    reference = null; ref = []; notes = [];
+    reference = null; ref = []; notes = []; accents = [];
     if (!url) return;
     const key = url + '/pitch/rmvpe.json';
     status.textContent = '正在准备 RMVPE 音准线';
@@ -171,6 +173,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
         if (cache.size > 6) cache.delete(cache.keys().next().value);
       }
       reference = data;
+      accents = vocalAccents(data.rms, step);
       notes = referenceNotes(data.samples, data.hop);
       ref = data.rms.map((level,i) => [data.samples[Math.round(i*step/data.hop)] || 0,level]);
       status.textContent = '等待跟唱';
@@ -230,21 +233,20 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       }
     }
     function drawReferenceRhythm() {
-      const baseline = h * .93;
-      const framesPerBar = 2;
-      const lastFrame = Math.min(end, ref.length - 1);
+      const baseline = h * .92;
+      const width = Math.max(2, Math.min(3, w / 130));
       ctx.save();
-      ctx.fillStyle = '#aaa9c499';
-      for (let i = Math.floor(start / framesPerBar) * framesPerBar; i <= lastFrame; i += framesPerBar) {
-        const level = ((ref[i]?.[1] || 0) + (ref[i + 1]?.[1] || 0)) / framesPerBar;
-        if (level <= .018) continue;
-        const from = x(i - .5), to = x(i + framesPerBar - .5);
-        const gap = (to - from) * .28;
-        const barStart = Math.max(0, from + gap);
-        const barEnd = Math.min(w, to - gap);
-        if (barEnd <= barStart) continue;
-        const height = h * .09 * level / (level + .055);
-        ctx.fillRect(barStart, baseline - height, barEnd - barStart, height);
+      for (const accent of accents) {
+        if (accent.time < left) continue;
+        if (accent.time > left + 6) break;
+        const xx = w * (accent.time - left) / 6;
+        const height = h * (.025 + .065 * accent.strength);
+        const edge = Math.min(1, xx / 16, (w - xx) / 16);
+        ctx.globalAlpha = Math.max(0, edge) * (accent.time < pos ? .4 : .8);
+        ctx.fillStyle = '#bdbbd5';
+        ctx.beginPath();
+        ctx.roundRect(xx - width / 2, baseline - height, width, height, width / 2);
+        ctx.fill();
       }
       ctx.restore();
     }
