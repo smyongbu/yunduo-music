@@ -145,7 +145,16 @@
   function save(){try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:activeId,position:fileAudio.currentTime,queue:queue.map(t=>t.id),playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}catch{toast('浏览器未允许保存设置')}}
   function request(action,args={}){
     if(!native)return browserRequest(action,args);
-    return new Promise((resolve,reject)=>{const id=String(++serial); const timer=setTimeout(()=>{pending.delete(id);reject(new Error('操作超时，请检查手机服务'))},action==='recordMix'?300000:30000);pending.set(id,{resolve,reject,timer});host.request(JSON.stringify({id,action,args}));});
+    return new Promise((resolve,reject) => {
+      const id = String(++serial);
+      // 系统图片选择器由用户关闭，等待期间保留这次请求。
+      const timer = action === 'recordPickCover' ? null : setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('操作超时，请检查手机服务'));
+      }, action === 'recordMix' ? 300000 : 30000);
+      pending.set(id,{resolve,reject,timer});
+      host.request(JSON.stringify({id,action,args}));
+    });
   }
   async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){toast(e.message);return null}}
   window.NativeMusic = {
@@ -570,17 +579,42 @@
     el.dataset.state = state;
     return el;
   }
-  function takeArtwork(row, withRecord = false) {
-    const art = takeElement('span', 'take-art');
-    art.setAttribute('aria-hidden','true');
+  function sleeveIndex(row) {
+    if (/^preset:[0-3]$/.test(row.customCover)) return Number(row.customCover.slice(-1));
     let pattern = row.index;
     if (pattern === undefined) {
       pattern = 0;
       for (const c of row.title || '') pattern = (pattern * 31 + c.codePointAt(0)) >>> 0;
     }
-    art.dataset.cover = String(pattern % 4);
+    return pattern % 4;
+  }
+  async function loadTakePhoto(row, sleeve) {
+    const img = new Image();
+    img.alt = '';
+    try {
+      if (native) {
+        img.loading = 'lazy';
+        img.src = '/recording-cover/' + encodeURIComponent(row.id) + '/' + encodeURIComponent(row.customCover.slice(6));
+      } else {
+        const blob = row.example ? row.coverBlob : await (await import('./recorded-songs.js')).loadCover(row.id);
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        img.onload = () => URL.revokeObjectURL(url);
+        img.onerror = () => { URL.revokeObjectURL(url); img.remove(); };
+        img.src = url;
+      }
+      if (native) img.onerror = () => img.remove();
+      sleeve.append(img);
+    } catch { img.remove(); }
+  }
+  function takeArtwork(row, withRecord = false) {
+    const art = takeElement('span', 'take-art');
+    art.setAttribute('aria-hidden','true');
+    art.dataset.cover = String(sleeveIndex(row));
     if (withRecord) art.append(takeElement('i','take-vinyl'));
-    art.append(takeElement('i','take-sleeve'));
+    const sleeve = takeElement('i','take-sleeve');
+    art.append(sleeve);
+    if (row.customCover?.startsWith('photo:')) loadTakePhoto(row,sleeve);
     return art;
   }
   const takeActions = {
@@ -718,7 +752,89 @@
     const header = takeElement('div','take-heading');
     const meta = takeElement('div','take-meta', [recordingDate(row.created) + ' ' + takeTime(row.created),
       time(row.duration), row.example ? '示例 · 可听 ' + Math.min(8,row.duration) + ' 秒' : ''].filter(Boolean).join(' · '));
-    header.append(takeArtwork(row,true),takeElement('h3','',row.title),meta);
+    const editor = takeElement('details','take-cover-editor');
+    const toggle = takeElement('summary','take-cover-toggle');
+    toggle.setAttribute('aria-label','更换封面');
+    toggle.tabIndex = 0;
+    toggle.append(takeArtwork(row,true),takeElement('span','take-cover-caption','更换封面'));
+    const choices = takeElement('div','take-cover-choices');
+    choices.setAttribute('role','group');
+    choices.setAttribute('aria-label','内置插画');
+    const options = ['耳机小猫','月夜小屋','草莓磁带','海边帆船'].map((name,index) => {
+      const choice = button('',() => changeCover('preset:' + index));
+      choice.setAttribute('aria-label',name);
+      choice.append(takeArtwork({index}),takeElement('span','',name));
+      choices.append(choice);
+      return choice;
+    });
+    const actions = takeElement('div','take-cover-actions');
+    const pick = button(native ? '从相册选择' : '选择本地图片', () => native ? changeCover('pick') : file.click());
+    const reset = button('恢复默认', () => changeCover(''));
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'image/jpeg,image/png,image/webp';
+    file.hidden = true;
+    file.onchange = () => {
+      const photo = file.files[0];
+      file.value = '';
+      if (photo) changeCover('pick',photo);
+    };
+    const status = takeElement('span','take-cover-status');
+    status.setAttribute('role','status');
+    actions.append(pick,reset);
+    editor.append(toggle,choices,actions,file,status);
+    function selection() {
+      options.forEach((choice,index) => choice.setAttribute('aria-pressed',String(
+        !row.customCover?.startsWith('photo:') && index === sleeveIndex(row))));
+      reset.disabled = !row.customCover;
+    }
+    let busy = false;
+    async function changeCover(value, photo) {
+      if (busy) return;
+      busy = true;
+      const controls = [...options,pick,reset];
+      controls.forEach(control => { control.disabled = true; });
+      status.textContent = '正在更换封面…';
+      try {
+        let blob;
+        if (native) {
+          if (value === 'pick') {
+            value = await request('recordPickCover',{id:row.id});
+            if (value == null) { status.textContent = ''; return; }
+          } else await request('recordSetCover',{id:row.id,cover:value});
+        } else {
+          if (photo) {
+            blob = await (await import('./recording-cover.js')).makeCover(photo);
+            if (!editor.isConnected || !sheet.open) return;
+            value = 'photo:' + crypto.randomUUID();
+          }
+          if (row.example) row.coverBlob = blob;
+          else await (await import('./recorded-songs.js')).saveCover(row.id,value,blob);
+        }
+        row.customCover = value;
+        onRecordingChange?.(row.id,{customCover:value});
+        if (editor.isConnected && sheet.open) {
+          toggle.firstElementChild.replaceWith(takeArtwork(row,true));
+          editor.open = false;
+          toggle.focus({preventScroll:true});
+          toast(value ? '封面已更换' : '已恢复默认封面');
+        }
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = error instanceof DOMException ? '封面保存失败，请检查可用空间。' : error.message || '封面保存失败，请重试。';
+      } finally {
+        busy = false;
+        controls.forEach(control => { control.disabled = false; });
+        selection();
+      }
+    }
+    editor.onkeydown = event => {
+      if (event.key === 'Escape' && editor.open) {
+        event.preventDefault(); event.stopPropagation(); editor.open = false; toggle.focus();
+      }
+    };
+    selection();
+    header.append(editor,takeElement('h3','',row.title),meta);
     body.append(header);
   }
   async function runTakeCorrection(row, voice, store) {

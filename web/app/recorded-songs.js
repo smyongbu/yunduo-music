@@ -44,6 +44,25 @@ export function loadVoice(id) {
 }
 
 const correctedKey = id => 'corrected:' + id;
+const coverKey = id => 'cover:' + id;
+
+export function loadCover(id) {
+  return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(coverKey(id)));
+}
+
+export function saveCover(id, customCover, image) {
+  return transaction(['works','voices'], 'readwrite', tx => {
+    const works = tx.objectStore('works');
+    const request = works.get(id);
+    request.onsuccess = () => {
+      if (!request.result) { tx.abort(); return; }
+      works.put({...request.result, customCover});
+      const media = tx.objectStore('voices');
+      if (image) media.put(image, coverKey(id));
+      else media.delete(coverKey(id));
+    };
+  });
+}
 
 export function loadCorrection(id) {
   return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(correctedKey(id)));
@@ -64,6 +83,7 @@ export function saveCorrection(id, blob, error = '') {
 export function deleteTake(id) {
   return transaction(['works', 'voices'], 'readwrite', tx => {
     tx.objectStore('works').delete(id);
+    tx.objectStore('voices').delete(coverKey(id));
     tx.objectStore('voices').delete(correctedKey(id));
     return tx.objectStore('voices').delete(id);
   });

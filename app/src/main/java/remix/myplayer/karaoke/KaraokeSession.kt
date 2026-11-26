@@ -99,8 +99,32 @@ class KaraokeSession private constructor(private val context:Context){
  private fun directory(id:String):File {require(id.matches(Regex("[a-f0-9-]{36}"))){"录音编号无效"};return File(root,id)}
  private fun atomicMeta(dir:File,meta:JSONObject){val part=File(dir,"record.json.part");part.writeText(meta.toString());check(part.renameTo(File(dir,"record.json")))}
  fun list():JSONArray=JSONArray(root.listFiles().orEmpty().filter{it.isDirectory}.mapNotNull{dir->runCatching{JSONObject(File(dir,"record.json").readText()).takeIf{it.optString("status")=="complete"&&File(dir,"voice.wav").isFile}?.apply{remove("accompaniment");put("mixed",File(dir,"mix.wav").isFile)}}.getOrNull()}.sortedByDescending{it.optLong("created")})
+ fun coverFile(id:String, version:String):File {
+  require(version.matches(Regex("[a-f0-9-]{36}"))) { "封面编号无效" }
+  return File(directory(id),"cover-$version.jpg")
+ }
+ @Synchronized fun setCover(id:String, preset:String, jpeg:ByteArray? = null):String {
+  require(preset.isEmpty() || preset.matches(Regex("preset:[0-3]"))) { "封面选项无效" }
+  val dir=directory(id)
+  val meta=JSONObject(File(dir,"record.json").readText())
+  check(meta.optString("status")=="complete") { "录音尚未保存" }
+  val previous=meta.optString("customCover")
+  val version=if(jpeg!=null) UUID.randomUUID().toString() else null
+  val photo=version?.let { coverFile(id,it) }
+  val next=if(version!=null) "photo:$version" else preset
+  try {
+   if(photo!=null && jpeg!=null) photo.outputStream().use { it.write(jpeg); it.fd.sync() }
+   meta.put("customCover",next)
+   atomicMeta(dir,meta)
+  } catch(e:Exception) {
+   photo?.delete()
+   throw e
+  }
+  if(previous.startsWith("photo:")) coverFile(id,previous.removePrefix("photo:")).delete()
+  return next
+ }
  fun file(id:String,kind:String):File {require(kind in setOf("voice","mix"));val file=File(directory(id),"$kind.wav");check(file.isFile&&file.length()>44){"音轨尚未保存"};return file}
- fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
+ @Synchronized fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
  suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO){mixLock.lock();try{
   require(voiceGain in 0.0..2.0&&musicGain in 0.0..2.0&&offsetMs in -1000..1000)
   val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());val voice=file(id,"voice");val music=File(meta.getString("accompaniment"));check(music.isFile){"伴奏文件已不可用"}

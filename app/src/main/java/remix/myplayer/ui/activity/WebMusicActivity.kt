@@ -23,6 +23,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -108,6 +109,36 @@ class ComposeActivity : BaseMusicActivity() {
     private val origin = "https://appassets.androidplatform.net"
     private var documentRequestId: String? = null
     private var exportContent = ""
+    private var coverSelection: CompletableDeferred<Uri?>? = null
+    private val pickCover = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        coverSelection?.complete(uri)
+    }
+    private suspend fun chooseRecordingCover(id: String): Any {
+        check(coverSelection == null) { "已有图片选择窗口" }
+        val selection = CompletableDeferred<Uri?>()
+        coverSelection = selection
+        val uri = try {
+            pickCover.launch(arrayOf("image/*"))
+            selection.await()
+        } finally {
+            coverSelection = null
+        } ?: return JSONObject.NULL
+        require(uri.scheme == "content") { "请选择手机中的图片" }
+        return withContext(Dispatchers.IO) {
+            val glide = Glide.with(applicationContext)
+            val target = glide.asBitmap().load(uri).centerCrop().skipMemoryCache(true)
+                .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE).submit(384,384)
+            try {
+                val bytes = ByteArrayOutputStream().use { out ->
+                    check(target.get().compress(android.graphics.Bitmap.CompressFormat.JPEG,86,out)) { "封面转换失败" }
+                    out.toByteArray()
+                }
+                karaoke.setCover(id,"",bytes)
+            } finally {
+                glide.clear(target)
+            }
+        }
+    }
     private val pickText = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val requestId = documentRequestId ?: return@registerForActivityResult
         documentRequestId = null
@@ -224,6 +255,11 @@ class ComposeActivity : BaseMusicActivity() {
                 return try {
                     val path = uri.path.orEmpty().removePrefix("/")
                     if (path.contains("..")) return emptyResponse()
+                    if (path.startsWith("recording-cover/")) {
+                        val segments = uri.pathSegments
+                        if (segments.size != 3) return emptyResponse()
+                        return WebResourceResponse("image/jpeg", null, karaoke.coverFile(segments[1],segments[2]).inputStream())
+                    }
                     if (path.startsWith("artist/")) {
                         val id = path.removePrefix("artist/").toLongOrNull() ?: return emptyResponse()
                         val artist = artists.allArtists().firstOrNull { it.artistID == id } ?: return emptyResponse()
@@ -246,7 +282,7 @@ class ComposeActivity : BaseMusicActivity() {
                     } else {
                         val mime = when (path.substringAfterLast('.')) {
                             "html" -> "text/html"; "js" -> "application/javascript"; "css" -> "text/css"
-                            "svg" -> "image/svg+xml"; "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
+                            "svg" -> "image/svg+xml"; "jpg" -> "image/jpeg"; "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
                         }
                         WebResourceResponse(mime, "UTF-8", assets.open(path)).apply {
                             responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")
@@ -398,6 +434,8 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordStart" -> {val current=MusicStateSource.currentPlaybackUiState.song;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;val original=resolve(id.toString());if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){recordingPermissionSong=original.id.toString();microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);JSONObject().put("pending",true)}else{startRecording(original);true}}
                         "recordStop" -> {karaoke.stop();true}
                         "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
+                        "recordPickCover" -> chooseRecordingCover(args.getString("id"))
+                        "recordSetCover" -> withContext(Dispatchers.IO){karaoke.setCover(args.getString("id"),args.getString("cover"))}
                         "recordDelete" -> {withContext(Dispatchers.IO){karaoke.remove(args.getString("id"))};true}
                         "recordMix" -> {karaoke.mix(args.getString("id"),args.optDouble("voiceGain",.7),args.optDouble("musicGain",.7),args.optLong("offsetMs",0));true}
                         "recordPlay" -> {val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};val song=Song.Remote("K歌录音", "录音作品", "我的录音",0,Uri.fromFile(file).toString(),file.length(),"","",null,0,"","");recordingSources[song.id]=args.getString("id");remoteSongs[song.id.toString()]=song;MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true}

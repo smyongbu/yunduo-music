@@ -1094,6 +1094,7 @@
   .take-art[data-cover="1"] .take-sleeve {background-position:100% 0}
   .take-art[data-cover="2"] .take-sleeve {background-position:0 100%}
   .take-art[data-cover="3"] .take-sleeve {background-position:100% 100%}
+  .take-sleeve img {display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
   .take-vinyl {
     position:absolute;width:94%;height:94%;top:3%;left:28%;border-radius:50%;
     background:radial-gradient(circle,#322536 0 3%,#f0a58e 3.5% 22%,transparent 22.5%),
@@ -1149,6 +1150,29 @@
   .take-demo-toggle {min-height:48px;width:fit-content;margin:18px 0 0;color:var(--take-muted);cursor:pointer}
   .take-heading {display:grid;justify-items:center;padding:14px 0 18px;text-align:center}
   .take-heading .take-art {--sleeve:128px;margin:4px 27px 18px 0}
+  .take-cover-editor {width:100%;margin:0 0 6px}
+  .take-cover-toggle {
+    position:relative;display:flex;width:fit-content;margin:auto;align-items:center;justify-content:center;
+    border-radius:12px;cursor:pointer;list-style:none;
+  }
+  .take-cover-toggle::-webkit-details-marker {display:none}
+  .take-cover-caption {
+    position:absolute;right:0;bottom:7px;padding:4px 9px;border:2px solid var(--take-bg);
+    border-radius:20px;background:var(--take-peach);color:var(--take-peach-ink);font-size:.76rem;font-weight:500;
+  }
+  .take-cover-editor:not([open]) > :not(summary) {display:none}
+  .take-cover-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
+  .take-cover-choices button {
+    display:grid;justify-items:center;align-content:center;gap:6px;min-width:48px;min-height:74px;
+    padding:6px 1px;border:2px solid transparent;border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.74rem;
+  }
+  .take-cover-choices button[aria-pressed=true] {border-color:var(--take-peach)}
+  .take-heading .take-cover-choices .take-art {--sleeve:40px;margin:0}
+  .take-cover-actions {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+  .take-cover-actions button {min-height:48px;padding:0 14px;border-radius:13px;background:var(--take-surface);color:var(--take-ink)}
+  .take-cover-actions button:first-child {background:var(--take-peach);color:var(--take-peach-ink)}
+  .take-cover-actions button:disabled {opacity:.5}
+  .take-cover-status {font-size:.8rem;color:var(--take-muted)}
   .take-heading h3 {margin:0;font-size:1.6rem;line-height:1.22;font-weight:500;letter-spacing:-.03em;overflow-wrap:anywhere}
   .take-heading .take-meta {margin-top:6px}
   .take-player {padding:16px;border-radius:22px;background:var(--take-surface);color:var(--take-ink)}
