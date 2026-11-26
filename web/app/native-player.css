@@ -902,7 +902,7 @@
   gap: 2px;
   border-radius: 12px;
 }
-#phoneApp #musicTools[data-title="播放设置"],
+#phoneApp #musicTools.playback-settings-glass,
 #phoneApp #musicTools.song-dropdown,
 #phoneApp #musicTools.playlist-picker,
 #phoneApp #miniPlayer,
@@ -914,7 +914,7 @@
   box-shadow: var(--glass-shadow, inset 0 1px 0 rgb(255 255 255 / 16%), 0 4px 14px rgb(0 0 0 / 32%));
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #phoneApp #musicTools[data-title="播放设置"],
+  #phoneApp #musicTools.playback-settings-glass,
   #phoneApp #musicTools.song-dropdown,
   #phoneApp #musicTools.playlist-picker,
 #phoneApp #miniPlayer,
@@ -926,12 +926,13 @@
   }
 }
 
-#phoneApp .phone-dialog-layer:has(#musicTools[data-title="播放设置"]){background:rgb(0 0 0 / 28%)}
-#phoneApp #musicTools[data-title="播放设置"]{border-radius:20px}
+#phoneApp .phone-dialog-layer:has(#musicTools.playback-settings-glass){background:rgb(0 0 0 / 28%)}
+#phoneApp #musicTools.playback-settings-glass{border-radius:20px}
 #phoneApp #musicTools[data-title="播放设置"] > .row:first-child{display:none}
 #phoneApp #musicTools[data-title="播放设置"] #toolBody{margin-top:0}
-#phoneApp #musicTools[data-title="播放设置"] .tool-action{min-height:48px}
-#phoneApp #musicTools[data-title="播放设置"] .tool-action{border-bottom:0}
+#phoneApp #musicTools.playback-settings-glass .tool-action{min-height:48px}
+#phoneApp #musicTools.playback-settings-glass > .row:first-child{position:static;background:transparent}
+#phoneApp #musicTools.playback-settings-glass .tool-action{border-bottom:0}
 
 #phoneApp #miniPlayer:has(#miniOpen img) {
   padding: 0 8px 0 0;

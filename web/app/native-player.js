@@ -1012,6 +1012,8 @@
     clearRecordingAudio();
     const changing = sheet.open && sheet.dataset.title !== title;
     sheet.removeAttribute('aria-busy');
+    sheet.classList.toggle('playback-settings-glass', title === '播放设置' ||
+      (sheet.open && sheet.classList.contains('playback-settings-glass')));
     sheet.dataset.title = title;
     sheet.classList.remove('settings-page', 'import-page', 'recording-page', 'playlist-picker', 'song-dropdown');
     const heading = $('#toolTitle'), close = $('#toolClose'), body = $('#toolBody');
