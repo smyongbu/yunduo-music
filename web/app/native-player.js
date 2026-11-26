@@ -907,7 +907,7 @@
     const previous=JSON.stringify(separationState);separationState=data;
     if(previous!==JSON.stringify(data))renderLibrary();
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
-    if(generationPane&&sheet.open&&sheet.dataset.title==='K 歌准备')renderGeneration();
+    if(generationPane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
   }
   sheet.addEventListener('close',()=>sheet.removeAttribute('aria-busy'));
   let modelCatalog=null;
@@ -919,7 +919,7 @@
   }
   function openGeneration(song){
     if(!song?.id)return toast('请先选择歌曲');
-    const body=openTool('K 歌准备');
+    const body=openTool('演唱素材准备');
     {const title=document.createElement('h3');title.textContent=song.title;title.dataset.userText='true';body.append(title)}
     const steps=document.createElement('dl');
     steps.className='karaoke-preparation-steps';
@@ -943,7 +943,7 @@
             if(await perform('separationPlay',{id:song.id,queue:accompanimentOrder(song.id)})!==null){sheet.close();navigate('home')}
           }else {
             await prepareDevReference(pane,current);
-            if(generationPane===pane&&sheet.open&&sheet.dataset.title==='K 歌准备'&&pane.pitchStatus==='已完成'&&!pane.lyricStatus)pane.lyricButton?.click();
+            if(generationPane===pane&&sheet.open&&sheet.dataset.title==='演唱素材准备'&&pane.pitchStatus==='已完成'&&!pane.lyricStatus)pane.lyricButton?.click();
           }
           return;
         }
@@ -965,7 +965,7 @@
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
     generationPane={song,stepStatuses,preparation,pitchStatus:null,lyricStatus:null,error,begin,pause,submitting:false};
     const pane=generationPane;
-    modelCatalogReady.then(()=>{if(generationPane===pane&&sheet.open&&sheet.dataset.title==='K 歌准备')renderGeneration()});
+    modelCatalogReady.then(()=>{if(generationPane===pane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration()});
     renderGeneration();
     if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
   }
@@ -982,7 +982,7 @@
       advancePreviewQueue();
     }
     renderLibrary();
-    if(sheet.open&&sheet.dataset.title==='K 歌准备')renderGeneration();
+    if(sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
   },250);
   function advancePreviewQueue(){
     if(previewActive||!previewQueue.length)return;
@@ -1009,7 +1009,7 @@
         const response=await fetch(stem+'/pitch/rmvpe.json',{headers:{'X-Karaoke-Pitch':'1'}});
         if(response.status===202){
           await new Promise(resolve=>setTimeout(resolve,1500));
-          if(generationPane!==pane||!sheet.open||sheet.dataset.title!=='K 歌准备')return;
+          if(generationPane!==pane||!sheet.open||sheet.dataset.title!=='演唱素材准备')return;
           continue;
         }
         if(!response.ok)throw Error('参考音高分析失败');
@@ -1024,7 +1024,7 @@
       pane.error.textContent=error.message;
     }finally{
       if(pane.pitchStatus==='分析中')pane.pitchStatus=null;
-      if(generationPane===pane&&sheet.open&&sheet.dataset.title==='K 歌准备')renderGeneration();
+      if(generationPane===pane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
     }
   }
   function renderGeneration(){
