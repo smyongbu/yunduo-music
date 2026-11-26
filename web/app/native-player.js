@@ -642,7 +642,12 @@
     const ids=visibleIds.filter(key=>hasPlayableAccompaniment(track(key)));
     return ids.includes(id)?ids:[id];
   }
-  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(!hasPlayableAccompaniment(song)){openGeneration(song);return}const result=await perform('separationPlay',{id,queue:accompanimentOrder(id)});if(result!==null)navigate('home');return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
+  async function startKaraoke(id){
+    if(await perform('separationPlay',{id,queue:accompanimentOrder(id)})===null)return false;
+    navigate('home');
+    return true;
+  }
+  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(!hasPlayableAccompaniment(song)){openGeneration(song);return}await startKaraoke(id);return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
   async function openPlaybackQueue(){
     let songs=await perform('queue');
     if(!Array.isArray(songs))return;
@@ -808,7 +813,19 @@
         }
       });
     });
-    if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});if(!listenOnly)action(body,'准备 K 歌',()=>openGeneration(song));if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
+    if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
+    if(!listenOnly){
+      action(body,'演唱素材准备',()=>openGeneration(song));
+      action(body,'开始K歌',async()=>{
+        if(!hasPlayableAccompaniment(track(song.id))){
+          sheet.close();
+          toast('伴奏尚未就绪，请先准备演唱素材');
+          return;
+        }
+        if(await startKaraoke(song.id))sheet.close();
+      });
+    }
+    if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
     const layer = sheet.parentElement.getBoundingClientRect();
     const trigger = anchor.getBoundingClientRect();
     const scale = layer.height / sheet.parentElement.clientHeight;
