@@ -62,6 +62,7 @@ import remix.myplayer.service.MusicServiceRemote
 import remix.myplayer.service.playback.MusicStateSource
 import remix.myplayer.ui.activity.base.BaseMusicActivity
 import remix.myplayer.ui.nav.MessageNotifier
+import remix.myplayer.util.MusicUtil
 import remix.myplayer.util.Util
 import com.thegrizzlylabs.sardineandroid.impl.OkHttpSardine
 import java.io.ByteArrayInputStream
@@ -433,6 +434,18 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "queue" -> JSONArray((MusicServiceRemote.service?.playback?.getPlaylist() ?: emptyList()).map(::songJson))
                         "enqueue" -> { val song = resolve(args.getString("id")); if (args.optBoolean("next")) command(Command.ADD_TO_NEXT_SONG) { it.putExtra(MusicService.EXTRA_SONG, song) } else MusicServiceRemote.insertToQueue(listOf(song)); true }
+                        "shareSong" -> {
+                            val song = resolve(args.getString("id"))
+                            require(song.id > 0) { "仅支持分享本地歌曲" }
+                            startActivity(Intent.createChooser(Util.createShareSongFileIntent(song, this@ComposeActivity), null))
+                            true
+                        }
+                        "ringtone" -> {
+                            val song = resolve(args.getString("id"))
+                            require(song.id > 0) { "仅支持将本地歌曲设为铃声" }
+                            MusicUtil.setRing(this@ComposeActivity, song.id)
+                            true
+                        }
                         "queueRemove" -> { MusicServiceRemote.removeFromQueue(listOf(args.getString("id").toLong())); true }
                         "playlistCreate" -> { val name = args.getString("name").trim(); require(name.isNotEmpty() && name.length <= 100); check(!lists.checkPlayListExist(name)) { "已存在同名歌单" }; val songs = args.optJSONArray("songs"); val audioIds = if (songs == null) emptyList() else List(songs.length()) { songs.getString(it).toLong() }; lists.insertPlayList(name, audioIds); refresh() }
                         "playlistSave" -> { val list = lists.observePlayList(args.getString("id").toLong()).first() ?: error("歌单不存在"); val ids = args.getJSONArray("songs"); val audioIds = ArrayList((0 until ids.length()).map { ids.getString(it).toLong() }); lists.updatePlayList(list.copy(name = args.optString("name", list.name), audioIds = audioIds)); refresh() }
