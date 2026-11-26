@@ -146,7 +146,7 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  #shuffleSongs{background:transparent;font-size:14px;color:#b6b6b9;padding:0;text-align:left}
  #shuffleSongs span{font-size:26px;color:var(--player-accent, #00e887);vertical-align:middle;margin-right:10px}
  #libraryList{margin:0}
- .library-song{padding:12px 0;gap:6px;min-height:80px;border:0;align-items:center}
+ .library-song{padding:8px 0;gap:6px;min-height:64px;border:0;align-items:center}
  .library-song-head{display:flex;align-items:center;gap:14px;cursor:pointer;border-radius:8px}
  .library-song-head:focus-visible{outline:2px solid var(--player-accent, #00e887);outline-offset:4px}
  .mini-cover{width:48px;height:48px;border-radius:9px;background:linear-gradient(145deg,#9bbab1,#3c535b 55%,#172227);color:#d3e3d7;font-size:24px;overflow:hidden}
