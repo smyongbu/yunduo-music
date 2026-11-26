@@ -785,8 +785,9 @@
     const body = openTool(song.title);
     $('#toolTitle').dataset.userText = 'true';
     sheet.classList.add('song-dropdown');
-    action(body,'下一首播放',async()=>{
-      if(await perform('enqueue',{id:song.id,next:true})!==null){sheet.close();toast('已设为下一首播放')}
+    const nextLabel=listenOnly?'下一首播放':'下一首演唱';
+    action(body,nextLabel,async()=>{
+      if(await perform('enqueue',{id:song.id,next:true})!==null){sheet.close();toast('已设为'+nextLabel)}
     });
     action(body,'加入播放队列',async()=>{
       if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}
