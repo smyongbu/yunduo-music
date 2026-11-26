@@ -634,11 +634,15 @@
   }
   getSongMeta = name=>{const s=tracks.find(t=>t.id===name||t.title===name)||player.song||{};return {artist:s.artist||'未知歌手',album:s.album||'未知专辑',genre:s.genre||'未知流派'}};
   syncMusicPlayer = ()=>{}; syncMiniPlayer = ()=>{}; // 服务状态是唯一事实来源，不再让演示计时器覆盖它。
+  function hasPlayableAccompaniment(song){
+    const accompaniment=song?.accompaniment;
+    return accompaniment?.status==='ready'&&(native||!!accompaniment.url);
+  }
   function accompanimentOrder(id){
-    const ids=visibleIds.filter(key=>track(key)?.accompaniment?.status==='ready');
+    const ids=visibleIds.filter(key=>hasPlayableAccompaniment(track(key)));
     return ids.includes(id)?ids:[id];
   }
-  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(song?.accompaniment?.status!=='ready'){openGeneration(song);return}const result=await perform('separationPlay',{id,queue:accompanimentOrder(id)});if(result!==null)navigate('home');return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
+  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(!hasPlayableAccompaniment(song)){openGeneration(song);return}const result=await perform('separationPlay',{id,queue:accompanimentOrder(id)});if(result!==null)navigate('home');return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
   async function openPlaybackQueue(){
     let songs=await perform('queue');
     if(!Array.isArray(songs))return;
@@ -942,6 +946,13 @@
           }
           return;
         }
+        if(current?.accompaniment?.status==='ready'&&current.accompaniment.simulated&&!current.accompaniment.url){
+          sheet.close();return;
+        }
+        if(hasPlayableAccompaniment(current)){
+          if(await perform('separationPlay',{id:song.id,queue:accompanimentOrder(song.id)})!==null){sheet.close();navigate('home')}
+          return;
+        }
         if(current?.accompanimentByModel)return;
         toggleProgressPreview();return;
       }
@@ -982,7 +993,7 @@
     const song=tracks.find(item=>item.id===generationPane.song.id);
     if(!song)return;
     if(song===previewActive||previewQueue.includes(song))return;
-    if(song.accompaniment?.status==='ready'&&song.accompaniment?.simulated){toast('模拟生成已完成，此条目没有实际音频');return}
+    if(song.accompaniment?.status==='ready'&&song.accompaniment?.simulated)return;
     song.accompaniment={status:'queued',position:previewQueue.length+1,simulated:true};
     previewQueue.push(song);
     advancePreviewQueue();
@@ -1040,7 +1051,7 @@
         return;
       }
       begin.disabled=state.status==='generating'||state.status==='queued';
-      begin.textContent=state.status==='ready'?'模拟生成完成':previewActive?'加入模拟队列':'开始模拟';
+      begin.textContent=state.status==='ready'?(hasPlayableAccompaniment(current)?'开始 K 歌':'完成'):previewActive?'加入模拟队列':'开始模拟';
       pause.hidden=true;return;
     }
     const task=separationState?.task||{};const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(task.status);
