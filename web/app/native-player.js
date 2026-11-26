@@ -308,8 +308,6 @@
     const body=openTool('演唱设置');
     body.append(lyricControl);
     if (!native) {
-      const song=track(activeId);
-      if(song?.accompaniment?.vocalsUrl?.startsWith('/dev-local/'))appendLyricAssistance(body,song);
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
       pitchStyleSelect.setAttribute('aria-label','音准显示样式');
@@ -1469,7 +1467,7 @@
     }
     modelRow('人声与伴奏','Demucs v4 · htdemucs','分离原唱人声和伴奏，安卓端本地运行');
     modelRow('原唱参考音高','RMVPE','用于音准线和跟唱评分，进入演唱页后分析');
-    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱设置手动生成歌词或逐字对齐');
+    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱素材准备中生成歌词或逐字对齐');
     body.append(modelList);
   }
   async function settingCategory(id){
