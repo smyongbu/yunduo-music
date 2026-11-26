@@ -928,12 +928,9 @@
 
 #phoneApp .phone-dialog-layer:has(#musicTools[data-title="播放设置"]){background:rgb(0 0 0 / 28%)}
 #phoneApp #musicTools[data-title="播放设置"]{border-radius:20px}
-#phoneApp #musicTools[data-title="播放设置"] > .row:first-child{
-  background:var(--player-surface,#202022);
-  border-radius:10px;
-  padding:0 0 0 12px;
-}
-#phoneApp #musicTools[data-title="播放设置"] :is(.tool-action,#toolClose){min-height:48px}
+#phoneApp #musicTools[data-title="播放设置"] > .row:first-child{display:none}
+#phoneApp #musicTools[data-title="播放设置"] #toolBody{margin-top:0}
+#phoneApp #musicTools[data-title="播放设置"] .tool-action{min-height:48px}
 #phoneApp #musicTools[data-title="播放设置"] .tool-action{border-bottom:0}
 
 #phoneApp #miniPlayer:has(#miniOpen img) {
