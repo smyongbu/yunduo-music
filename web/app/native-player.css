@@ -109,24 +109,17 @@
 #phoneApp {
  #toolBody progress{display:block;width:100%;height:7px;margin:14px 0;accent-color:var(--player-accent,#00e887)}
  #toolBody progress[hidden]{display:none}
- .separation-status{padding:12px 0;line-height:1.7}
  .separation-error{color:#ff8e8e;line-height:1.7}
  #toolBody .tool-action.primary{margin-top:12px;background:var(--player-accent,#00e887);color:#071b12;text-align:center;border-radius:12px}
 }
 
 
-#phoneApp .separation-status[hidden]{display:none}
 
 #phoneApp .about-models{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;margin:12px 0 16px;font-size:.875rem}
 #phoneApp .about-models dt{color:#a8a8af}
 #phoneApp .about-models dd{margin:0;overflow-wrap:anywhere}
 #phoneApp .about-models strong,#phoneApp .about-models span{display:block}
 #phoneApp .about-models span{margin-top:2px;color:#a8a8af}
-#phoneApp .separation-progress{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
-#phoneApp .separation-progress[hidden]{display:none}
-#phoneApp .separation-progress-track{height:6px;flex:1;min-width:0;background:#35383b;border-radius:3px;overflow:hidden}
-#phoneApp .separation-progress-track>span{display:block;width:100%;height:100%;background:var(--player-accent,#00e887);border-radius:inherit;transform-origin:left center}
-#phoneApp .separation-percent{font-size:12px;font-variant-numeric:tabular-nums;color:#c6ccc9;min-width:34px;text-align:right}
 
 /* 演唱页利用整屏高度，歌词承接剩余空间，控制区留在底部。 */
 #phoneApp:has(#homePage:not([hidden]))>main{padding-bottom:0}
@@ -1016,4 +1009,4 @@
 #phoneApp .song-dropdown .tool-action{min-height:48px;padding:0 16px;border:0}
 
 #phoneApp .karaoke-preparation-steps{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:12px 0;font-size:.875rem}
-#phoneApp .karaoke-preparation-steps dd{margin:0;color:#a8a8af;overflow-wrap:anywhere}
+#phoneApp .karaoke-preparation-steps dd{margin:0;color:#a8a8af;overflow-wrap:anywhere;text-align:right;font-variant-numeric:tabular-nums}

@@ -534,7 +534,6 @@
   }
   function openTool(title){
     const changing = sheet.open && sheet.dataset.title !== title;
-    if (generationPane?.previewTimer) clearInterval(generationPane.previewTimer);
     sheet.removeAttribute('aria-busy');
     sheet.dataset.title = title;
     sheet.classList.remove('settings-page', 'import-page', 'playlist-picker', 'song-dropdown');
@@ -906,7 +905,7 @@
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='准备 K 歌')renderGeneration();
   }
-  sheet.addEventListener('close',()=>{sheet.removeAttribute('aria-busy');if(generationPane){generationPane.previewing=false;clearInterval(generationPane.previewTimer);generationPane.progress.hidden=true}});
+  sheet.addEventListener('close',()=>sheet.removeAttribute('aria-busy'));
   let modelCatalog=null;
   let selectedModel='demucs-htdemucs-onnx';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;if(!native)refreshDevAccompaniment();return data}).catch(()=>null);
@@ -930,9 +929,6 @@
     body.append(steps);
     const preparation=document.createElement('div');
     body.append(preparation);
-    const status=info(body,'');status.className='separation-status';status.setAttribute('role','status');
-    const progress=document.createElement('div');progress.className='separation-progress';progress.hidden=true;
-    const track=document.createElement('div');track.className='separation-progress-track';track.setAttribute('role','progressbar');track.setAttribute('aria-label',native?'伴奏生成进度':'进度条预览');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');const fill=document.createElement('span');track.append(fill);const percent=document.createElement('span');percent.className='separation-percent';progress.append(track,percent);body.append(progress);
     const error=info(body,'');error.setAttribute('role','alert');error.className='separation-error';
     const begin=action(body,'开始生成',async()=>{
       if(!native){
@@ -956,7 +952,7 @@
       const pane=generationPane;pane.submitting=true;renderGeneration();try{await perform('separationStart',{id:song.id})}finally{pane.submitting=false;if(generationPane===pane)renderGeneration()}
     });begin?.classList.add('primary');
     const pause=action(body,'暂停生成',()=>perform('separationPause'));pause.hidden=true;
-    generationPane={song,stepStatuses,preparation,pitchStatus:null,lyricStatus:null,status,progress,track,fill,percent,error,begin,pause,previewing:false,previewStopped:false,previewProgress:0,previewTimer:null,submitting:false};
+    generationPane={song,stepStatuses,preparation,pitchStatus:null,lyricStatus:null,error,begin,pause,submitting:false};
     const pane=generationPane;
     modelCatalogReady.then(()=>{if(generationPane===pane&&sheet.open&&sheet.dataset.title==='准备 K 歌')renderGeneration()});
     renderGeneration();
@@ -1021,32 +1017,29 @@
     }
   }
   function renderGeneration(){
-    const pane=generationPane;if(!pane)return;const {song,status,progress,track,fill,percent,error,begin,pause}=pane;
+    const pane=generationPane;if(!pane)return;const {song,error,begin,pause}=pane;
     if(native&&separationState?.selectedModel)selectedModel=separationState.selectedModel;
     const models=(native?separationState?.models:null)||modelCatalog?.models||[];
     if(!native){
       const current=tracks.find(item=>item.id===song.id)||song;
       const state=current.accompaniment||{};
       const hasStem=state.status==='ready'&&state.vocalsUrl&&!state.simulated;
-      const labels=hasStem?['已就绪',pane.pitchStatus||'待分析',state.vocalsUrl.startsWith('/dev-local/')?(pane.lyricStatus||'待处理'):'开发样例暂不可处理']:
-        [state.status==='ready'?'模拟完成':state.status==='generating'?'模拟处理中':state.status==='queued'?'模拟排队':current.accompanimentByModel?'开发音轨未就绪':'可模拟','等待真实人声轨','等待真实人声轨'];
+      const simulated=state.status==='ready'?'模拟 · 100%':state.status==='generating'?'模拟 · '+Math.floor(Math.min(1,Math.max(0,Number(state.progress)||0))*100)+'%':state.status==='queued'?'排队中':state.status==='paused'?'已暂停':state.status==='failed'?'失败，可重试':current.accompanimentByModel?'音轨未准备':'待模拟';
+      const waiting=state.status==='ready'?'本次未处理':'等伴奏做好';
+      const labels=hasStem?['100%',pane.pitchStatus==='已完成'?'100%':pane.pitchStatus==='分析中'?'处理中':pane.pitchStatus||'待准备',state.vocalsUrl.startsWith('/dev-local/')?(pane.lyricStatus==='已完成'?'100%':pane.lyricStatus||'待准备'):'暂不支持']:
+        [simulated,waiting,waiting];
       pane.stepStatuses.forEach((step,index)=>{if(step.textContent!==labels[index])step.textContent=labels[index]});
       if(hasStem||current.accompanimentByModel){
-        status.hidden=true;progress.hidden=true;pause.hidden=true;
+        pause.hidden=true;
         begin.disabled=!hasStem||pane.pitchStatus==='分析中'||pane.lyricStatus==='处理中';
         begin.textContent=pane.lyricStatus==='处理中'?'正在处理歌词…':pane.pitchStatus==='已完成'?'开始 K 歌':pane.pitchStatus==='分析中'?'正在分析音高…':'开始准备';
         if(hasStem&&state.vocalsUrl.startsWith('/dev-local/')&&!pane.preparation.hasChildNodes()){
-          if(current.lyric?.some(line=>line.words?.length))pane.lyricStatus='已应用，可重新处理';
+          if(current.lyric?.some(line=>line.words?.length))pane.lyricStatus='已完成';
           pane.lyricButton=appendLyricAssistance(pane.preparation,current,value=>{pane.lyricStatus=value;if(generationPane===pane)renderGeneration()});
-          if(pane.lyricStatus)pane.stepStatuses[2].textContent=pane.lyricStatus;
+          if(pane.lyricStatus==='已完成')pane.stepStatuses[2].textContent='100%';
         }
         return;
       }
-      const started=['generating','queued','ready','paused','failed'].includes(state.status);
-      status.textContent=state.status==='queued'?'等待生成 · 第'+state.position+'首':state.status==='generating'?'模拟后台生成中':state.status==='ready'?'模拟生成完成':state.status==='paused'?'模拟任务已暂停':state.status==='failed'?'模拟生成失败':'';
-      status.hidden=!status.textContent;progress.hidden=!started||state.status==='queued';
-      const value=Math.floor((state.status==='ready'?1:Number(state.progress||0))*100);
-      track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
       begin.disabled=state.status==='generating'||state.status==='queued';
       begin.textContent=state.status==='ready'?'模拟生成完成':previewActive?'加入模拟队列':'开始模拟';
       pause.hidden=true;return;
@@ -1054,18 +1047,17 @@
     const task=separationState?.task||{};const busy=['queued','downloading','installing','decoding','generating','verifying'].includes(task.status);
     const same=String(task.songId)===String(song.id)&&task.modelId===selectedModel;
     const current=tracks.find(t=>t.id===song.id);const ready=((current?.accompaniment?.status==='ready'&&current?.accompaniment?.modelId===selectedModel)||(same&&task.status==='complete'));
-    const nativeSteps=[ready?'已就绪':same&&task.message?task.message:'待分离',ready?'进入演唱页后分析':'等待分离完成','安卓暂不可处理'];
+    const queued=separationState?.queue?.some(item=>String(item.songId)===String(song.id));
+    const value=Math.floor(Math.max(0,Math.min(1,Number(task.progress)||0))*100);
+    const separation=ready?'100%':queued?'排队中':pane.submitting?'准备中':same&&task.status==='generating'?value+'%':same&&task.status==='paused'?'已暂停':same&&task.status==='failed'?'失败，可重试':same&&busy?'准备中':'待制作';
+    const nativeSteps=[separation,ready?'开唱后准备':'等伴奏做好','暂不支持'];
     pane.stepStatuses.forEach((step,index)=>{if(step.textContent!==nativeSteps[index])step.textContent=nativeSteps[index]});
-    const active=busy||pane.submitting||pane.previewing;sheet.setAttribute('aria-busy',String(active));
-    status.textContent=!native?(pane.previewProgress>=100?'进度预览完成':pane.previewing?'进度预览中':pane.previewStopped?'预览已暂停':''):pane.submitting?'正在准备…':ready?'伴奏已就绪':same?task.message||'正在准备…':'';status.hidden=!status.textContent;
-    const started=native?(pane.submitting||(same&&!!task.status&&task.status!=='missing')):(pane.previewing||pane.previewStopped||pane.previewProgress>0);
-    progress.hidden=!started;
-    const actual=same&&Number.isFinite(Number(task.progress))?Math.max(0,Math.min(1,Number(task.progress)))*100:0;
-    const value=native?(ready?100:Math.floor(actual)):Math.floor(pane.previewProgress);
-    percent.hidden=false;track.setAttribute('aria-valuenow',String(value));fill.style.transform='scaleX('+(value/100)+')';percent.textContent=value+'%';
+    sheet.setAttribute('aria-busy',String((busy&&same)||pane.submitting));
+    if(same&&task.status==='failed')error.textContent=task.message||'伴奏制作失败，请重试。';
     pause.hidden=!(busy&&same);
-    if(begin){begin.disabled=native&&((busy&&same)||pane.submitting||!!separationState?.queue?.some(item=>String(item.songId)===String(song.id)))||!models.length;begin.textContent=!native&&pane.previewing?'暂停预览':!native&&pane.previewProgress>=100?'重新预览':!native&&pane.previewStopped?'继续预览':ready?'开始K歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成'}
-    if(!models.length){status.textContent='模型清单读取失败，请重新打开页面。';status.hidden=false}
+    begin.disabled=(busy&&same)||pane.submitting||!!queued||!models.length;
+    begin.textContent=ready?'开始 K 歌':same&&task.status==='paused'?'继续生成':pane.submitting?'正在准备…':'开始生成';
+    if(!models.length)error.textContent='模型清单读取失败，请重新打开页面。';
   }
   function playerTools(){const body=openTool('播放设置');action(body,'将队列保存为歌单',async()=>{
     const songs=await perform('queue');
