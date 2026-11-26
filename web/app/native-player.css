@@ -934,7 +934,7 @@
   padding:0 0 0 12px;
 }
 #phoneApp #musicTools[data-title="播放设置"] :is(.tool-action,#toolClose){min-height:48px}
-#phoneApp #musicTools[data-title="播放设置"] .tool-action{border-color:rgb(151 158 164 / 24%)}
+#phoneApp #musicTools[data-title="播放设置"] .tool-action{border-bottom:0}
 
 #phoneApp #miniPlayer:has(#miniOpen img) {
   padding: 0 8px 0 0;
@@ -960,7 +960,7 @@
 }
 #phoneApp #musicTools.playlist-picker .tool-action {
   color: inherit;
-  border-bottom-color: rgb(240 248 255 / 10%);
+  border-bottom: 0;
 }
 #phoneApp #musicTools.playlist-picker .favorite-playlist {
   display: flex;
