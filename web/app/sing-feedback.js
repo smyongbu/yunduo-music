@@ -1,6 +1,6 @@
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreNotes, step } from './sing-analysis.js';
-import { vocalAccents } from './sing-rhythm.js';
+import { vocalEnvelope } from './sing-rhythm.js';
 
 function referenceNotes(samples, hop) {
   const pitches = samples.map(hz => hz > 0 ? Math.round(69 + 12 * Math.log2(hz / 440)) : null);
@@ -29,7 +29,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   view.className = 'sing-feedback';
   view.hidden = true;
   view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output></header>
-    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为原唱人声重音提示"></canvas><span>音准</span><span>节奏</span></div>`;
+    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为原唱人声强弱波形"></canvas><span>音准</span><span>节奏</span></div>`;
   panel.after(view);
   const bar=page.querySelector('.playback-bar');
   const tune=document.createElement('button'), retry=document.createElement('button');
@@ -94,7 +94,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;
   let notes = [];
-  let accents = [];
+  let rhythm = [];
   let pitchStyle = 'bars';
   function setPitchStyle(value){
     pitchStyle=['bars','curve','dots'].includes(value)?value:'bars';
@@ -149,7 +149,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
     const id = ++generation;
     controller?.abort();
     controller = null;
-    reference = null; ref = []; notes = []; accents = [];
+    reference = null; ref = []; notes = []; rhythm = [];
     if (!url) return;
     const key = url + '/pitch/rmvpe.json';
     status.textContent = '正在准备 RMVPE 音准线';
@@ -173,7 +173,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
         if (cache.size > 6) cache.delete(cache.keys().next().value);
       }
       reference = data;
-      accents = vocalAccents(data.rms, step);
+      rhythm = vocalEnvelope(data.rms, step, data);
       notes = referenceNotes(data.samples, data.hop);
       ref = data.rms.map((level,i) => [data.samples[Math.round(i*step/data.hop)] || 0,level]);
       status.textContent = '等待跟唱';
@@ -233,21 +233,34 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       }
     }
     function drawReferenceRhythm() {
-      const baseline = h * .92;
-      const width = Math.max(2, Math.min(3, w / 130));
+      const center = h * .86;
+      const maxHeight = h * .052;
       ctx.save();
-      for (const accent of accents) {
-        if (accent.time < left) continue;
-        if (accent.time > left + 6) break;
-        const xx = w * (accent.time - left) / 6;
-        const height = h * (.025 + .065 * accent.strength);
-        const edge = Math.min(1, xx / 16, (w - xx) / 16);
-        ctx.globalAlpha = Math.max(0, edge) * (accent.time < pos ? .4 : .8);
-        ctx.fillStyle = '#bdbbd5';
-        ctx.beginPath();
-        ctx.roundRect(xx - width / 2, baseline - height, width, height, width / 2);
-        ctx.fill();
+      ctx.strokeStyle = '#c5c1da30'; ctx.lineWidth = .75;
+      ctx.beginPath(); ctx.moveTo(0, center); ctx.lineTo(w, center); ctx.stroke();
+      if (!rhythm.length) { ctx.restore(); return; }
+      const points = [];
+      for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
+        points.push({x: x(i), height: (rhythm[i] || 0) * maxHeight});
       }
+      // 中点二次曲线不会过冲；上下共用同一条音量包络，静音处收回中心线。
+      function trace(values, sign) {
+        for (let i = 0; i < values.length - 1; i++) {
+          const current = values[i], next = values[i + 1];
+          ctx.quadraticCurveTo(current.x, center + sign * current.height,
+            (current.x + next.x) / 2, center + sign * (current.height + next.height) / 2);
+        }
+        const last = values.at(-1);
+        ctx.lineTo(last.x, center + sign * last.height);
+      }
+      ctx.fillStyle = '#aaa9c475';
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, center - points[0].height);
+      trace(points, -1);
+      const last = points.at(-1);
+      ctx.lineTo(last.x, center + last.height);
+      trace(points.slice().reverse(), 1);
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
     ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff38';ctx.setLineDash([3,5]);

@@ -1,6 +1,5 @@
-// 原唱人声的音量起伏提示，不是逐字边界或鼓点检测，不参与评分。
-// 参考峰值筛选的局部对比/最小间隔原则；不复制第三方代码。
-export function vocalAccents(rms, step = .05) {
+// 仅处理节奏区的显示包络，不改动音准数据、歌词时间或评分。
+export function vocalEnvelope(rms, step = .05, pitch = null) {
   if (!(step > 0) || !Number.isFinite(step) || !rms?.length) return [];
   const levels = Array.from(rms, value => Number.isFinite(value) ? Math.max(0, value) : 0);
   const quantile = (values, fraction) => {
@@ -8,37 +7,31 @@ export function vocalAccents(rms, step = .05) {
     return values[Math.floor((values.length - 1) * fraction)] || 0;
   };
   const typical = quantile(levels.filter(value => value > 0), .9);
-  if (typical < .0004) return [];
-  // 轻微平滑抑制单帧抖动；按整首音频计算，拖动播放位置不会改变结果。
-  const smooth = levels.map((value, i) => ((levels[i - 1] ?? value) + 2 * value + (levels[i + 1] ?? value)) / 4);
-  const radius = Math.max(2, Math.round(1 / step));
-  const valleyRadius = Math.max(2, Math.round(.3 / step));
-  const separation = Math.max(1, Math.ceil(.2 / step));
-  const accents = [];
-  for (let i = 0; i < smooth.length; i++) {
-    const peak = smooth[i];
-    if (peak <= (smooth[i - 1] || 0) || peak < (smooth[i + 1] || 0)) continue;
-    const nearby = smooth.slice(Math.max(0, i - radius), i + radius + 1);
-    const ceiling = quantile(nearby, .9);
-    const floor = quantile(nearby, .2);
-    const gate = Math.max(.0004, typical * .025, floor + (ceiling - floor) * .2);
-    if (peak <= gate) continue;
-    const from = Math.max(0, i - valleyRadius);
-    let valley = i === 0 ? 0 : smooth[from], valleyIndex = from;
-    for (let j = from; j < i; j++) {
-      if (smooth[j] <= valley) { valley = smooth[j]; valleyIndex = j; }
+  if (typical < .0004) return levels.map(() => 0);
+  const smooth = values => values.map((value, i) =>
+    ((values[i - 1] ?? value) + 2 * value + (values[i + 1] ?? value)) / 4);
+  const energy = smooth(levels);
+  const radius = Math.max(1, Math.round(1.5 / step));
+  const hasPitch = pitch?.samples?.length && Number.isFinite(pitch.hop) && pitch.hop > 0;
+  const envelope = energy.map((level, i) => {
+    // 音高附近保留 100ms 清辅音/气声边缘，远离演唱的分离残留不抬成波团。
+    if (hasPitch) {
+      const first = Math.max(0, Math.floor((i * step - .1) / pitch.hop));
+      const last = Math.min(pitch.samples.length - 1, Math.ceil((i * step + .1) / pitch.hop));
+      let voiced = false;
+      for (let j = first; j <= last; j++) {
+        if (Number.isFinite(pitch.samples[j]) && pitch.samples[j] > 0) { voiced = true; break; }
+      }
+      if (!voiced) return 0;
     }
-    const rise = peak - valley;
-    // 持续长音的轻微颤动和缓慢衰减不反复标记，保留真正再起的重音。
-    if (rise < Math.max(ceiling * .22, typical * .025, .0004)) continue;
-    let onset = valleyIndex;
-    while (onset < i && smooth[onset] < valley + rise * .3) onset++;
-    const strength = Math.min(1, rise / Math.max(ceiling, .0004));
-    const candidate = {time: onset * step, strength};
-    const previous = accents.at(-1);
-    if (previous && candidate.time - previous.time < separation * step) {
-      if (strength > previous.strength) accents[accents.length - 1] = candidate;
-    } else accents.push(candidate);
-  }
-  return accents;
+    const nearby = energy.slice(Math.max(0, i - radius), i + radius + 1);
+    const scale = Math.max(typical * .2, quantile(nearby, .95));
+    const floor = quantile(nearby, .25);
+    const gate = Math.max(.0004, scale * .4, Math.min(floor, scale * .55));
+    // 软门限 + 向下扩展：弱声快速收细，强声仍保留连续包络，不强制抽取重音。
+    const relative = Math.max(0, Math.min(1, (level - gate) / Math.max(.0004, scale - gate)));
+    return relative ** 1.8;
+  });
+  // 对整首曲目一次计算，轻微平滑边缘；窗口滚动不会改变波形或自动放大停顿。
+  return smooth(envelope).map(value => value < .015 ? 0 : value);
 }
