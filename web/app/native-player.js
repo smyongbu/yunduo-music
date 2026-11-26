@@ -789,16 +789,7 @@
       if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}
     });
     action(body,'加入歌单',()=>selectPlaylist(song.id));
-    action(body,'文件信息',()=>{
-      const details=openTool('歌曲信息');
-      Object.entries({歌名:song.title,歌手:song.artist,专辑:song.album,流派:song.genre,时长:time(song.duration),位置:song.path})
-        .forEach(([key,value])=>info(details,key+'：'+(value||'未知')));
-    });
     action(body,'编辑标签',()=>tagEditor(song));
-    const loved=listRows.find(list=>list.id==='1')?.songs.includes(song.id);
-    action(body,loved?'取消收藏':'收藏',async()=>{
-      if(await perform('favorite',{id:song.id})!==null){sheet.close();toast(loved?'已取消收藏':'已收藏')}
-    });
     action(body,'分享',()=>shareSong(song));
     action(body,'设为铃声',()=>{
       const panel=openTool('设为铃声');
