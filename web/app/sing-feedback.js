@@ -295,7 +295,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify}) {
       updateEffects();
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
-      comparison.start(mic);
+      comparison.start(mic, {title:page.querySelector('#singTitle').textContent, referenceUrl:url});
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
       starting=false;button.textContent='结束跟唱';button.setAttribute('aria-pressed','true');status.textContent='跟唱中';
       voice=[]; last=-1; line=-1;

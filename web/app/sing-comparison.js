@@ -1,3 +1,5 @@
+import {saveTake} from './recorded-songs.js';
+
 export const vocalPresets = {
   natural: {name:'自然', low:0, high:0, threshold:-19, ratio:2, room:12},
   warm: {name:'温暖', low:3, high:-1.5, threshold:-22, ratio:2.4, room:18},
@@ -96,7 +98,7 @@ export function setupComparison(settings, audio, notify, effects) {
     raw.disabled = enhanced.disabled = !enabled;
   }
   setPlaybackAvailability(false);
-  function start(stream) {
+  function start(stream, song) {
     clear();
     if (!window.MediaRecorder) { notify('当前浏览器不支持录后试听'); return; }
     try {
@@ -105,7 +107,16 @@ export function setupComparison(settings, audio, notify, effects) {
         rate:audio.playbackRate, delay:Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0)/1000,
         version, keep:false};
       recorder.ondataavailable = ({data}) => { if (data.size) session.chunks.push(data); };
-      recorder.onstop = () => { if (session.keep) prepare(session); };
+      const created = Date.now();
+      recorder.onstop = () => {
+        if (!session.keep || !session.chunks.length) return;
+        const voice = new Blob(session.chunks, {type:recorder.mimeType || session.chunks[0].type});
+        const meta = {...song, id:crypto.randomUUID(), created, offset:session.position,
+          duration:session.duration, delay:session.delay};
+        saveTake(meta, voice).then(() => notify('已保存到「我的录音」'))
+          .catch(() => notify('录音保存失败，请检查浏览器存储空间'));
+        prepare(session);
+      };
       recorder.start(1000);
       capture = session;
     } catch { notify('无法录制试听音频'); }
@@ -115,6 +126,7 @@ export function setupComparison(settings, audio, notify, effects) {
     const session = capture;
     capture = null;
     session.keep = keep;
+    session.duration = Math.max(0, (audio.currentTime - session.position) / session.rate);
     if (session.recorder.state !== 'inactive') session.recorder.stop();
   }
   async function prepare(session) {

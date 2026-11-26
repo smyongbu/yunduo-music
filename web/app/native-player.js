@@ -521,11 +521,64 @@
     $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
   async function recordingsSheet(){
-    const body=openTool('录音作品'),rows=await perform('recordings');if(!rows)return;if(!rows.length){info(body,'还没有录音');return}
-    rows.forEach(row=>action(body,row.title+' · '+time(row.duration),()=>recordingTools(row)));
+    const body = settingsPage('我的录音', () => sheet.close(), '返回曲库');
+    sheet.classList.add('import-page');
+    const list = document.createElement('div');
+    list.className = 'recorded-songs';
+    body.append(list);
+    try {
+      const rows = native ? await perform('recordings') : await (await import('./recorded-songs.js')).listTakes();
+      if (!list.isConnected || !rows) return;
+      if (!rows.length) { info(list, '还没有录音。到 K 歌页完成一次演唱，录音会出现在这里。'); return; }
+      for (const row of rows.sort((a,b) => b.created - a.created)) {
+        const item = action(list, row.title, () => native ? recordingTools(row) : browserRecording(row));
+        const detail = document.createElement('small');
+        detail.textContent = new Date(row.created).toLocaleString('zh-CN') + ' · ' + time(row.duration);
+        item.append(detail);
+      }
+    } catch { if (list.isConnected) info(list, '无法读取录音，请检查浏览器存储权限。'); }
+  }
+  let releaseRecordingAudio;
+  function clearRecordingAudio() {
+    releaseRecordingAudio?.();
+    releaseRecordingAudio = null;
+  }
+  async function browserRecording(row) {
+    const body = settingsPage(row.title, recordingsSheet, '返回我的录音');
+    sheet.classList.add('import-page');
+    const section = document.createElement('section');
+    body.append(section);
+    try {
+      const store = await import('./recorded-songs.js');
+      const blob = await store.loadVoice(row.id);
+      if (!section.isConnected || !sheet.open) return;
+      if (!blob) { info(section, '未找到这次录制的人声文件'); return; }
+      const url = URL.createObjectURL(blob);
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = url;
+      audio.setAttribute('aria-label','试听录音原声');
+      audio.onplay = () => fileAudio.pause();
+      section.append(audio);
+      releaseRecordingAudio = () => { audio.pause(); URL.revokeObjectURL(url); };
+      action(body,'导出录音原声', () => {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = row.title + (blob.type.includes('mp4') ? '.m4a' : blob.type.includes('ogg') ? '.ogg' : '.webm');
+        link.click();
+      });
+      action(body,'删除录音', () => {
+        const confirm = settingsPage('删除录音', () => browserRecording(row), '返回作品');
+        info(confirm, '删除这次录制的《'+row.title+'》？');
+        action(confirm,'确认删除',async () => {
+          try { await store.deleteTake(row.id); recordingsSheet(); }
+          catch { toast('删除录音失败'); }
+        });
+      });
+    } catch { if (section.isConnected) info(section,'录音读取失败'); }
   }
   function recordingTools(row){
-    const body=openTool(row.title);action(body,'试听人声',async()=>{if(await perform('recordPlay',{id:row.id,kind:'voice'})!==null){sheet.close();navigate('music')}});
+    const body=settingsPage(row.title,recordingsSheet,'返回我的录音');sheet.classList.add('import-page');action(body,'试听人声',async()=>{if(await perform('recordPlay',{id:row.id,kind:'voice'})!==null){sheet.close();navigate('music')}});
     if(row.noteScore)info(body,'跟唱得分 '+row.noteScore.score+' / 10000');
     if(row.mixed)action(body,'试听混音',async()=>{if(await perform('recordPlay',{id:row.id,kind:'mix'})!==null){sheet.close();navigate('music')}});
     action(body,'混音',()=>{const b=openTool('混音'),voice=input(b,'人声音量（0–200%）','100','number'),music=input(b,'伴奏音量（0–200%）','70','number'),offset=input(b,'人声延迟校正（毫秒）','0','number');action(b,'生成混音',async()=>{const values=[Number(voice.value),Number(music.value),Number(offset.value)];if(!values.every(Number.isFinite)||values[0]<0||values[0]>200||values[1]<0||values[1]>200||Math.abs(values[2])>1000)return toast('请检查音量和延迟范围');b.setAttribute('aria-busy','true');const result=await perform('recordMix',{id:row.id,voiceGain:values[0]/100,musicGain:values[1]/100,offsetMs:values[2]});b.removeAttribute('aria-busy');if(result!==null){row.mixed=true;recordingTools(row)}})});
@@ -533,6 +586,7 @@
     action(body,'删除录音',()=>{const b=openTool('删除录音');action(b,'确认删除',async()=>{if(await perform('recordDelete',{id:row.id})!==null)recordingsSheet()})});
   }
   function openTool(title){
+    clearRecordingAudio();
     const changing = sheet.open && sheet.dataset.title !== title;
     sheet.removeAttribute('aria-busy');
     sheet.dataset.title = title;
@@ -754,7 +808,7 @@
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
-    const recordings=button('录音作品',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
+    const recordings=button('我的录音',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
     const exitItem=appRoot.querySelector('[data-drawer="exit"]');exitItem.onclick=()=>{closeLibraryDrawer();perform(native?'exit':'pause')};
     $('#drawerImport').onclick=()=>{closeLibraryDrawer();addSongs()};
     appRoot.querySelectorAll('[data-drawer="history"],[data-drawer="recent"]').forEach(b=>b.onclick=()=>{closeLibraryDrawer();libraryScope=b.dataset.drawer;libraryCategory='songs';filter=null;navigate('library')});
@@ -922,7 +976,7 @@
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
   }
-  sheet.addEventListener('close',()=>sheet.removeAttribute('aria-busy'));
+  sheet.addEventListener('close',()=>{clearRecordingAudio();sheet.removeAttribute('aria-busy')});
   let modelCatalog=null;
   let selectedModel='demucs-htdemucs-onnx';
   const modelCatalogReady=fetch('/app/separation-model.json').then(r=>{if(!r.ok)throw Error('无法读取内置模型清单');return r.json()}).then(data=>{modelCatalog=data;if(!data.models.some(m=>m.id===selectedModel))selectedModel=data.defaultModel;if(!native)refreshDevAccompaniment();return data}).catch(()=>null);
