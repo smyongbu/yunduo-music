@@ -1026,10 +1026,8 @@
         if (row.isConnected && sheet.open) sheet.close();
         toast('已添加到「' + current.name + '」');
       });
-      if (list.id === '1') {
-        row.classList.add('favorite-playlist');
-        row.append(uiIcon(added ? 'heart-filled' : 'heart'));
-      }
+      row.classList.add('playlist-membership');
+      row.append(uiIcon(added ? 'heart-filled' : 'heart'));
       row.disabled = added;
     }
   }

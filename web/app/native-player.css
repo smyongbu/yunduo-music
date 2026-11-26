@@ -962,7 +962,7 @@
   color: inherit;
   border-bottom: 0;
 }
-#phoneApp #musicTools.playlist-picker .favorite-playlist {
+#phoneApp #musicTools.playlist-picker .playlist-membership {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -972,7 +972,7 @@
   opacity: 1;
   color: #b8c0c7;
 }
-#phoneApp #musicTools.playlist-picker .favorite-playlist .ui-icon {
+#phoneApp #musicTools.playlist-picker .playlist-membership .ui-icon {
   flex: none;
   width: 20px;
   height: 20px;
