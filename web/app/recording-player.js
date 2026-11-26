@@ -2,7 +2,7 @@
 export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify}) {
   root.className = 'take-player';
   root.innerHTML = `
-    <div class="take-versions" role="group" aria-label="试听版本">
+    <div class="take-versions" role="group" aria-label="试听版本" hidden>
       <button type="button" aria-pressed="true">原声</button>
       <button type="button" aria-pressed="false" disabled>修音后</button>
     </div>
@@ -11,17 +11,22 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <i aria-hidden="true"></i>
       <input type="range" min="0" step="0.01" value="0" aria-label="试听进度">
     </div>
-    <div class="take-transport">
-      <span class="take-clocks"><b></b><span> / </span><span></span></span>
-      <button type="button" class="take-play" aria-label="播放原声"></button>
-    </div>`;
+    <div class="take-clocks"><b></b><span></span></div>
+    <button type="button" class="take-play"><span class="take-play-icon"></span><span class="take-play-label"></span></button>
+    <span class="take-compare-tip" hidden>切换版本，可以接着听同一句。</span>`;
+  const versions = root.querySelector('.take-versions');
+  const tip = root.querySelector('.take-compare-tip');
   const [raw, tuned] = root.querySelectorAll('.take-versions button');
+  raw.prepend(icon('mic'));
+  tuned.prepend(icon('recordings'));
   const range = root.querySelector('input');
   const rail = root.querySelector('.take-timeline');
   const envelope = root.querySelector('.take-envelope');
   const elapsed = root.querySelector('.take-clocks b');
   const total = root.querySelector('.take-clocks span:last-child');
   const play = root.querySelector('.take-play');
+  const playIcon = play.querySelector('.take-play-icon');
+  const playLabel = play.querySelector('.take-play-label');
   let disposed = false;
   const tracks = [];
   let selected = 0;
@@ -41,9 +46,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     rail.style.setProperty('--played', (end ? at / end * 100 : 0) + '%');
     elapsed.textContent = clock(at);
     total.textContent = clock(end);
-    play.setAttribute('aria-label', (audio.paused ? '播放' : '暂停') + (selected ? '修音后' : '原声'));
+    const label = (audio.paused ? '播放' : '暂停') + (selected ? '修音后' : '原声');
+    if (playLabel.textContent !== label) playLabel.textContent = label;
     const symbol = audio.paused ? 'play' : 'pause';
-    if (play.dataset.symbol !== symbol) { play.replaceChildren(icon(symbol)); play.dataset.symbol = symbol; }
+    if (play.dataset.symbol !== symbol) {
+      playIcon.replaceChildren(icon(symbol));
+      play.dataset.symbol = symbol;
+      root.dataset.playing = String(!audio.paused);
+    }
     raw.setAttribute('aria-pressed', String(selected === 0));
     tuned.setAttribute('aria-pressed', String(selected === 1));
   }
@@ -128,6 +138,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       }
       tracks[1] = addTrack(blob);
       tuned.disabled = false;
+      versions.hidden = tip.hidden = false;
       render();
     },
     dispose() { disposed = true; tracks.forEach(release); }

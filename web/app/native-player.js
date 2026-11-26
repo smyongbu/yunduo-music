@@ -570,6 +570,23 @@
     el.dataset.state = state;
     return el;
   }
+  function takeArtwork(row, withRecord = false) {
+    const art = takeElement('span', 'take-art');
+    art.setAttribute('aria-hidden','true');
+    let pattern = row.index;
+    if (pattern === undefined) {
+      pattern = 0;
+      for (const c of row.title || '') pattern = (pattern * 31 + c.codePointAt(0)) >>> 0;
+    }
+    art.dataset.cover = String(pattern % 4);
+    if (withRecord) art.append(takeElement('i','take-vinyl'));
+    art.append(takeElement('i','take-sleeve'));
+    return art;
+  }
+  const takeActions = {
+    ready:'听对比', available:'去修音', unavailable:'听原声', failed:'重试修音',
+    running:'看状态', original:'听原声', mixed:'去试听'
+  };
   function recordingPage(title, back, backLabel) {
     const body = settingsPage(title, back, backLabel);
     sheet.classList.add('recording-page');
@@ -597,7 +614,7 @@
     body.append(filters,list);
     let storedRows = [];
     let activeFilter = view.filter || 'all';
-    const groups = native ? [['all','全部']] : [['all','全部'],['pending','待处理'],['ready','已修音']];
+    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','待修音'],['ready','已修音']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
       control.append(takeElement('span','take-count'));
@@ -619,7 +636,9 @@
       const rows = [...storedRows, ...(showRecordingExamples ? recordingExamples : [])].sort((a,b) => b.created - a.created);
       const ready = rows.filter(row => row.hasCorrection || row.example === 'ready');
       const pending = rows.filter(row => ['available','failed','running'].includes(takeState(row)));
-      const subsets = {all:rows, pending, ready};
+      const latest = rows.find(row => !row.example) || rows[0];
+      const all = latest ? [latest, ...rows.filter(row => row !== latest)] : [];
+      const subsets = {all, pending, ready};
       groups.forEach(([key], i) => {
         buttons[i].setAttribute('aria-pressed', String(key === activeFilter));
         buttons[i].lastChild.textContent = subsets[key].length;
@@ -627,7 +646,11 @@
       let day;
       for (const row of subsets[activeFilter]) {
         const label = recordingDate(row.created);
-        if (day !== label) { list.append(takeElement('h3','take-day',label)); day = label; }
+        const featured = activeFilter === 'all' && row === latest;
+        if (!featured && day !== label) {
+          list.append(takeElement('h3','take-day',label));
+          day = label;
+        }
         const item = button('', () => {
           const sheetScroll = sheet.scrollTop;
           const back = () => recordingsSheet({filter:activeFilter, scroll:sheetScroll, id:row.id});
@@ -636,15 +659,33 @@
         });
         item.className = 'take-row';
         item.dataset.take = row.id;
+        const state = takeState(row);
+        item.dataset.state = state;
         const copy = takeElement('span','take-copy');
-        copy.append(takeElement('strong','take-name',row.title), takeElement('span','take-meta',
-          [takeTime(row.created), time(row.duration), row.example ? '模拟' : ''].filter(Boolean).join(' · ')));
-        item.append(copy, takeBadge(row));
+        copy.append(takeElement('strong','take-name',row.title));
+        const meta = takeElement('span','take-meta');
+        const stamp = (featured ? label + ' ' : '') + takeTime(row.created);
+        meta.textContent = [stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
+        copy.append(meta);
+        const cue = takeElement('span','take-cue',takeActions[state]);
+        cue.append(uiIcon('back'));
+        if (featured) {
+          item.classList.add('take-feature');
+          copy.prepend(takeElement('span','take-latest','最新录音'));
+          copy.append(cue);
+          item.append(copy,takeArtwork(row,true));
+        } else {
+          item.append(takeArtwork(row),copy,cue);
+        }
+        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.title,meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
+        if (['ready','running','failed','unavailable','mixed'].includes(state)) {
+          meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
+        }
         list.append(item);
       }
       if (!subsets[activeFilter].length) {
         const empty = takeElement('div','take-empty');
-        empty.append(uiIcon('mic'), takeElement('strong','',rows.length ? '这里暂时没有录音' : '还没有录音'),
+        empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : '还没有录音'),
           takeElement('span','take-meta',rows.length ? '切换到「全部」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
         list.append(empty);
       }
@@ -675,9 +716,9 @@
   }
   function takeHeading(body,row) {
     const header = takeElement('div','take-heading');
-    header.append(takeElement('h3','',row.title), takeElement('div','take-meta',
-      [recordingDate(row.created) + ' ' + takeTime(row.created), time(row.duration),
-        row.example ? '模拟录音 · 试听 ' + Math.min(8,row.duration) + ' 秒合成片段' : ''].filter(Boolean).join(' · ')));
+    const meta = takeElement('div','take-meta', [recordingDate(row.created) + ' ' + takeTime(row.created),
+      time(row.duration), row.example ? '示例 · 可听 ' + Math.min(8,row.duration) + ' 秒' : ''].filter(Boolean).join(' · '));
+    header.append(takeArtwork(row,true),takeElement('h3','',row.title),meta);
     body.append(header);
   }
   async function runTakeCorrection(row, voice, store) {
@@ -754,7 +795,8 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
-      body.append(panel);
+      if (canCorrect(row)) playerBox.before(panel);
+      else body.append(panel);
 
       const more = document.createElement('details');
       more.className = 'take-more';
@@ -781,17 +823,19 @@
       });
       function refresh() {
         const state = takeState(row);
+        panel.hidden = state === 'ready';
+        panel.dataset.state = state;
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           ready:'切换原声和修音后，播放位置会保留。',
-          available:row.example ? '用模拟录音体验修音和对比试听。' : 'Diff-Pitcher 以分离的原唱为参考，修正这次演唱的音高。',
+          available:row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
           running:row.example ? '正在模拟修音，可返回列表查看状态。' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
           unavailable:'录制时缺少参考人声。用已分离原唱的歌曲跟唱，即可修音。'
         };
         message.textContent = descriptions[state];
         run.hidden = !canCorrect(row) || !['available','failed'].includes(state);
-        run.textContent = state === 'failed' ? '重试修音' : '开始修音';
+        run.textContent = state === 'failed' ? '重试修音' : '一键修音';
         exportTuned.hidden = !corrected;
         repeat.hidden = !canCorrect(row) || state !== 'ready';
         remove.disabled = state === 'running';
