@@ -28,7 +28,7 @@
 #phoneApp .tool-field select{width:100%;min-height:44px;background:#171719;color:#eee;border:1px solid #45454b;border-radius:8px;padding:8px;font:inherit}
 
 #phoneApp {
- .library-heading{gap:8px;min-height:36px;flex-wrap:nowrap;margin:2px 0}
+ .library-heading{gap:8px;min-height:36px;flex-wrap:nowrap;margin:2px 0;margin-inline-start:-6px}
  #shuffleSongs{display:flex;min-height:36px;align-items:center;gap:12px;min-width:0;flex:1;color:#fff;font-size:15px;white-space:nowrap}
  #shuffleSongs span{margin:0;font-size:inherit;color:inherit}
  #shuffleSongs .play-all-icon{display:grid;place-items:center;width:38px;height:28px;flex-shrink:0;background:transparent;color:#00e887}
@@ -328,7 +328,7 @@
 #phoneApp :is(.song-more,.icon-button,#miniPlay,#miniNext,#miniQueue,#drawerClose,.view-switch button,.music-transport button,.flat-back,#newPlaylist) {min-width:48px;min-height:48px}
 
 #phoneApp #libraryList{margin-inline:calc(-1 * var(--library-inset,20px))}
-#phoneApp #libraryList .library-song{padding-inline:var(--library-inset,20px)}
+#phoneApp #libraryList .library-song{padding-inline:calc(var(--library-inset,20px) - 8px) var(--library-inset,20px)}
 #phoneApp #libraryList .library-song.is-current{background:linear-gradient(to right,#142820 var(--play-progress,0%),#101914 var(--play-progress,0%));border:0;border-radius:0;box-shadow:none}
 #phoneApp .library-song.is-current .library-info h3{color:#00e887}
 
