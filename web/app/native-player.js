@@ -788,7 +788,6 @@
       if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}
     });
     action(body,'加入歌单',()=>selectPlaylist(song.id));
-    action(body,'编辑标签',()=>tagEditor(song));
     action(body,'分享',()=>shareSong(song));
     action(body,'设为铃声',()=>{
       const panel=openTool('设为铃声');
@@ -1072,7 +1071,6 @@
     const body=openTool('歌词来源');sources.forEach(source=>action(body,source.name,()=>perform('lyricSource',{id:source.id})));
     action(body,'调整自动搜索优先级',async()=>{const values=await perform('lyricPriority');if(!values)return;const b=openTool('歌词优先级');const order=Array.isArray(values)?values:[];const names={Embedded:'内嵌歌词',Local:'本地歌词',Kugou:'酷狗歌词',Netease:'网易歌词',Qq:'QQ歌词',Ignore:'不再搜索'};function redraw(){b.replaceChildren();order.forEach((id,index)=>{const row=document.createElement('div');row.className='tool-row';row.append(document.createTextNode(names[id]||id));if(index>0)row.append(button('上移',()=>{[order[index-1],order[index]]=[order[index],order[index-1]];redraw()}));b.append(row)});action(b,'保存优先级',()=>perform('lyricPrioritySave',{sources:order}))}redraw()});
   }
-  function tagEditor(song){const body=openTool('歌曲标签');const fields={};['title','artist','album','genre'].forEach((key,i)=>fields[key]=input(body,['歌名','歌手','专辑','流派'][i],song[key]||''));action(body,'保存',async()=>{const args={id:song.id};Object.entries(fields).forEach(([k,v])=>args[k]=v.value);const result=await perform('tagSave',args);if(result){toast(result.message||'已保存');sheet.close();renderLibrary()}})}
   const settingsCategories=[
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
     ['remote','播放远程音乐','连接 WebDAV 或 SMB 共享','server'],['library','曲库','曲库展示与排序方式','library'],
