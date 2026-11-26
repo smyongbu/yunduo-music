@@ -1860,7 +1860,7 @@
     }else if(id==='notification'){
       await nativeFields(['经典通知样式']);if(stillHere()){settingEntry(body,'通知栏背景');if(!native)action(body,'预览通知栏',previewNotification);}
     }else if(id==='other'){
-      action(body,'均衡器',equalizerSheet);action(body,'关于',aboutPage);settingEntry(body,'清除缓存');
+      action(body,'关于',aboutPage);settingEntry(body,'清除缓存');
     }
   }
 
