@@ -28,8 +28,15 @@ export function saveTake(meta, voice) {
   });
 }
 
-export function listTakes() {
-  return transaction(['works'], 'readonly', tx => tx.objectStore('works').getAll());
+export async function listTakes() {
+  let corrected;
+  const rows = await transaction(['works', 'voices'], 'readonly', tx => {
+    // 旧作品也通过已有音频键判断状态，列表不读取音频内容。
+    corrected = tx.objectStore('voices').getAllKeys(IDBKeyRange.bound('corrected:', 'corrected;', false, true));
+    return tx.objectStore('works').getAll();
+  });
+  const keys = new Set(corrected.result);
+  return rows.map(row => ({...row, hasCorrection:keys.has(correctedKey(row.id))}));
 }
 
 export function loadVoice(id) {
@@ -42,12 +49,14 @@ export function loadCorrection(id) {
   return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(correctedKey(id)));
 }
 
-export function saveCorrection(id, blob) {
+export function saveCorrection(id, blob, error = '') {
   return transaction(['works', 'voices'], 'readwrite', tx => {
-    const request = tx.objectStore('works').getKey(id);
+    const works = tx.objectStore('works');
+    const request = works.get(id);
     request.onsuccess = () => {
-      if (request.result !== undefined) tx.objectStore('voices').put(blob, correctedKey(id));
-      else tx.abort();
+      if (!request.result) { tx.abort(); return; }
+      works.put({...request.result, correctionError:error});
+      if (blob) tx.objectStore('voices').put(blob, correctedKey(id));
     };
   });
 }
