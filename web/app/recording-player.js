@@ -25,7 +25,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function addButton(key, label, symbol, missing) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.innerHTML = '<strong></strong><small></small><i aria-hidden="true"></i>';
+    button.innerHTML = '<strong></strong><small></small>';
     button.querySelector('strong').textContent = label;
     button.prepend(icon(symbol));
     find('.take-channels').append(button);
@@ -148,6 +148,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const end = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration || 0;
     range.max = end;
     range.value = Math.min(master.currentTime,end);
+    range.style.setProperty('--played',(end ? 100 * Number(range.value)/end : 0)+'%');
     range.disabled = !end;
     range.setAttribute('aria-valuetext',clock(master.currentTime)+' / '+clock(end));
     elapsed.textContent = clock(master.currentTime); total.textContent = clock(end);

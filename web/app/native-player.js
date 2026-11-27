@@ -811,13 +811,15 @@
     }
   }
   function takeHeading(body,row) {
-    const header = takeElement('div','take-heading');
+    const deck = takeElement('section','take-deck');
+    const header = takeElement('header','take-heading');
     const meta = takeElement('div','take-meta', [recordingDate(row.created) + ' ' + takeTime(row.created),
       time(row.duration), row.example ? '示例 · 可听 ' + Math.min(8,row.duration) + ' 秒' : ''].filter(Boolean).join(' · '));
     const editor = takeElement('div','take-cover-editor');
-    const toggle = takeElement('div','take-cover-toggle');
-
-    toggle.append(takeArtwork(row,true),takeElement('span','take-cover-caption','更换封面'));
+    const toggle = button('',() => pick.click());
+    toggle.className = 'take-cover-toggle';
+    toggle.setAttribute('aria-label','更换封面');
+    toggle.append(takeArtwork(row,true));
     const actions = takeElement('div','take-cover-actions');
     const pick = button(native ? '从相册选择' : '选择本地图片', () => native ? changeCover('pick') : file.click());
     const reset = button('恢复默认', () => changeCover(''));
@@ -833,13 +835,13 @@
     const status = takeElement('span','take-cover-status');
     status.setAttribute('role','status');
     actions.append(pick,reset);
-    editor.append(toggle,actions,file,status);
+    editor.append(takeElement('span','take-field-label','封面'),actions,file,status);
     reset.disabled = !row.customCover;
     let busy = false;
     async function changeCover(value, photo) {
       if (busy) return;
       busy = true;
-      const controls = [pick,reset];
+      const controls = [toggle,pick,reset];
       controls.forEach(control => { control.disabled = true; });
       status.textContent = '正在更换封面…';
       try {
@@ -862,7 +864,7 @@
         onRecordingChange?.(row.id,{customCover:value});
         if (editor.isConnected && sheet.open) {
           toggle.firstElementChild.replaceWith(takeArtwork(row,true));
-          pick.focus({preventScroll:true});
+          (value ? toggle : pick).focus({preventScroll:true});
           toast(value ? '封面已更换' : '已恢复默认封面');
         }
         status.textContent = '';
@@ -874,8 +876,13 @@
         reset.disabled = !row.customCover;
       }
     }
-    header.append(editor,takeElement('h3','',row.work?.title || row.title),meta);
-    body.append(header);
+    const copy = takeElement('div','take-identity');
+    const artist = takeElement('div','take-artist',row.work?.artist ?? row.artist ?? sourceSong(row).artist ?? '');
+    copy.append(takeElement('h3','',row.work?.title || row.title),artist,meta);
+    header.append(toggle,copy);
+    deck.append(header);
+    body.append(deck,editor);
+    return {deck,editor};
   }
   function recordingActions(body) {
     const popup=takeElement('dialog','take-export-dialog');
@@ -889,20 +896,26 @@
       popup.showModal();
     });
     opener.setAttribute('aria-haspopup','dialog');
+    opener.classList.add('take-manage');
+    opener.prepend(uiIcon('save'));
     const header=takeElement('div','row');
     header.append(takeElement('h3','','导出与管理'),button('关闭',()=>popup.close()));
     popup.append(header);
     popup.addEventListener('keydown',event=>event.stopPropagation());
     return popup;
   }
-  function renderWorkFields(container,more,row,versions,backingUrl) {
+  function renderWorkFields(container,more,row,versions,editor,backingUrl) {
     const body=takeElement('section','take-work-form');
-    body.append(takeElement('h3','','作品信息'));
-    container.insertBefore(body,container.lastElementChild);
+    const heading = takeElement('div','take-work-heading');
+    const manage = container.querySelector('.take-manage');
+    heading.append(takeElement('h3','','作品信息'),manage);
+    body.append(heading,editor);
+    container.append(body);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
       fields[key].maxLength=200;
+      if (key !== 'title') fields[key].placeholder='未填写';
     }
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
@@ -927,6 +940,7 @@
       row.work=work;
       const heading=container.querySelector('.take-heading h3');
       heading.textContent=work.title;
+      container.querySelector('.take-artist').textContent=work.artist;
       return work;
     }
     const saveButton=action(more,'保存作品信息',async()=>{
@@ -1015,9 +1029,9 @@
   }
   async function browserRecording(row, back = recordingsSheet) {
     const body = recordingPage('录音详情',back,'返回我的录音');
-    takeHeading(body,row);
+    const {deck,editor} = takeHeading(body,row);
     const playerBox = takeElement('section','', '正在读取试听音频…');
-    body.append(playerBox);
+    deck.append(playerBox);
     let newCorrection;
     onRecordingChange = (id, changes, result) => {
       if (id === row.id) { Object.assign(row,changes); if (result) newCorrection = result; }
@@ -1054,15 +1068,14 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
-      if (canCorrect(row)) playerBox.before(panel);
-      else body.append(panel);
+      body.append(panel);
 
       const more = recordingActions(body);
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(body,more,row,versions(),backingUrl);
+      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1112,7 +1125,7 @@
   }
   function recordingTools(row, back = recordingsSheet){
     const body = recordingPage('录音详情',back,'返回我的录音');
-    takeHeading(body,row);
+    const {editor} = takeHeading(body,row);
     const panel = takeElement('section','take-correction');
     const head = takeElement('div','take-status-head');
     head.append(takeElement('h3','','录音试听'),takeBadge(row));
@@ -1125,7 +1138,7 @@
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     const more = recordingActions(body);
-    renderWorkFields(body,more,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}]);
+    renderWorkFields(body,more,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
     body.append(more);
     {
       const b = takeElement('section','take-work-form');
