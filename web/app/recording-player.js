@@ -161,7 +161,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const playing = !master.paused && !master.ended;
     if (root.dataset.playing !== String(playing)) {
       root.dataset.playing = String(playing);
-      play.replaceChildren(icon(playing ? 'pause':'play'));
+      play.replaceChildren(icon(playing ? 'sing-pause':'sing-play'));
       play.setAttribute('aria-label',playing ? '暂停试听':'播放试听');
       meterLabel.textContent = playing && analyser ? '实时频谱' : '原声波形';
       if (playing && !frame) animate();

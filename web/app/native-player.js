@@ -819,7 +819,13 @@
     const toggle = button('',() => pick.click());
     toggle.className = 'take-cover-toggle';
     toggle.setAttribute('aria-label','更换封面');
-    toggle.append(takeArtwork(row));
+    const backdrop = takeElement('div','take-stage-backdrop');
+    backdrop.setAttribute('aria-hidden','true');
+    function refreshArtwork() {
+      toggle.replaceChildren(takeArtwork(row));
+      backdrop.replaceChildren(takeArtwork(row));
+    }
+    refreshArtwork();
     const actions = takeElement('div','take-cover-actions');
     const pick = button(native ? '从相册选择' : '选择本地图片', () => native ? changeCover('pick') : file.click());
     const reset = button('恢复默认', () => changeCover(''));
@@ -863,7 +869,7 @@
         row.customCover = value;
         onRecordingChange?.(row.id,{customCover:value});
         if (editor.isConnected && sheet.open) {
-          toggle.firstElementChild.replaceWith(takeArtwork(row));
+          refreshArtwork();
           (value ? toggle : pick).focus({preventScroll:true});
           toast(value ? '封面已更换' : '已恢复默认封面');
         }
@@ -882,7 +888,7 @@
     copy.append(takeElement('h3','',row.work?.title || row.title),artist,meta);
     header.append(toggle,copy);
     deck.append(header);
-    body.append(deck,editor);
+    body.append(backdrop,deck,editor);
     return {deck,editor};
   }
   function recordingActions(body) {

@@ -374,7 +374,8 @@
 #phoneApp #homePage{position:relative;isolation:isolate;background:#111917;overflow-x:hidden;overflow-y:auto}
 #phoneApp[data-player-background="1"] #musicPage{position:relative;isolation:isolate;overflow:hidden;background:#111917;color:#f4f3ff;--player-text:#f4f3ff}
 #phoneApp #homePage::before,#phoneApp[data-player-background="1"] #musicPage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/155% 155%;filter:blur(55px) saturate(1.15);opacity:.85}
-#phoneApp #homePage::after,#phoneApp[data-player-background="1"] #musicPage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed)}
+#phoneApp {--stage-shade:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed);--stage-wave:#9391ff;--stage-progress:#dedaff}
+#phoneApp #homePage::after,#phoneApp[data-player-background="1"] #musicPage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--stage-shade)}
 #phoneApp #homePage .pitch-panel[hidden]{display:none}
 #phoneApp #homePage .song-seek-card{display:flex;gap:12px;align-items:center;background:transparent;border-radius:0;padding:0 0 8px;margin:5px 0 10px;height:58px}
 #phoneApp #homePage .song-progress-fill{top:auto;bottom:0;height:2px;background:#69d6ac}
@@ -417,7 +418,7 @@
 #phoneApp #homePage>.sing-feedback{flex:none;margin:0 calc(-1 * var(--stage-inset)) 4px}
 #phoneApp .sing-feedback header{display:flex;align-items:center;gap:10px;margin:0;padding:6px var(--stage-inset);color:#dedced;font-size:12px;min-height:28px}
 #phoneApp .voice-key{display:inline-flex;align-items:center;gap:4px}
-#phoneApp .voice-key i{width:8px;height:8px;border-radius:2px;background:#9391ff}
+#phoneApp .voice-key i{width:8px;height:8px;border-radius:2px;background:var(--stage-wave)}
 #phoneApp .voice-key.reference i{background:#aaa9c4}
 #phoneApp .voice-key.reference{min-width:0}
 #phoneApp .voice-key.reference bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -443,6 +444,8 @@
 #phoneApp .scoring-stage .tune{order:2}
 #phoneApp #homePage.scoring-stage #singPlay{
   order:3;justify-self:center;width:clamp(52px,15cqw,66px);height:auto;aspect-ratio:1;
+}
+#phoneApp #homePage.scoring-stage #singPlay,#phoneApp #musicTools.recording-page .take-play{
   display:grid;place-items:center;padding:0;border-radius:50%;
   border:1px solid #ffffff16;color:#fff;
   background:#ffffff14;
@@ -499,7 +502,7 @@
 #phoneApp .song-seek-card .song-scrubber #seek{inset:auto 0 0;height:48px;pointer-events:auto}
 #phoneApp .song-rail::before,#phoneApp .song-rail i{grid-area:1/1;height:3px;border-radius:3px;pointer-events:none}
 #phoneApp .song-rail::before{content:"";background:#ffffff35}
-#phoneApp .song-rail i{position:relative;width:var(--song-progress);background:#dedaff}
+#phoneApp .song-rail i{position:relative;width:var(--song-progress);background:var(--stage-progress)}
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#f4f1ff}
 #phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
 
@@ -1170,27 +1173,38 @@
   .take-empty strong {font-size:1.1rem;font-weight:500}
   .take-demo-toggle {min-height:48px;width:fit-content;margin:18px 0 0;color:var(--take-muted);cursor:pointer}
   &[data-title="录音详情"] {
-    --take-bg:#192725;--take-surface:#233430;--take-raised:#314640;
-    --take-ink:#f2f5ec;--take-muted:#b1c4ba;--take-line:#40574f;
-
-    padding-inline:16px;
+    --take-bg:#171923;--take-surface:#ffffff0e;--take-raised:#ffffff1c;
+    --take-ink:#f4f3ff;--take-muted:#cecdd9;--take-line:#ffffff28;
+    --take-mint:var(--stage-progress);--take-mint-surface:#ada5ff2b;
+    --take-peach:var(--stage-progress);--take-peach-ink:#211d35;
+    --take-blue:#dedaff;--take-blue-surface:#ada5ff24;
+    --take-glass-header:#17192355;--take-dialog:#262733f5;
+    isolation:isolate;padding-inline:clamp(14px,4.5cqw,22px);
   }
-  &[data-title="录音详情"] > .row:first-child {min-height:52px;margin-inline:-16px;padding-bottom:4px}
-  &[data-title="录音详情"] #toolClose {width:48px;min-height:48px}
+  .take-stage-backdrop {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;mask-image:linear-gradient(#000 84%,transparent)}
+  .take-stage-backdrop .take-art {position:absolute;inset:-28px;width:auto;height:auto;filter:blur(55px) saturate(1.15);opacity:.75}
+  .take-stage-backdrop::after {content:"";position:absolute;inset:0;background:var(--stage-shade)}
+  &[data-title="录音详情"] > .row:first-child {
+    margin-inline:calc(-1 * clamp(14px,4.5cqw,22px));padding-inline:10px;
+    background:var(--take-glass-header);backdrop-filter:blur(22px);
+    min-height:52px;padding-bottom:4px;
+  }
+  &[data-title="录音详情"] #toolClose {width:48px;min-height:48px;background:transparent}
   &[data-title="录音详情"] #toolTitle {font-size:1.13rem;letter-spacing:0}
   &[data-title="录音详情"] #toolBody {margin-top:8px}
   .take-deck {padding:8px 0;color:var(--take-ink)}
   .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:0 0 18px}
   .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
-  .take-heading .take-art {--sleeve:68px}
+  .take-heading .take-art {--sleeve:58px}
   .take-identity {min-width:0}
-  .take-heading h3 {margin:0;color:var(--take-ink);font-size:1.45rem;line-height:1.25;overflow-wrap:anywhere}
+  .take-heading h3 {margin:0;color:var(--take-ink);font-size:1.15rem;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
   .take-artist,.take-heading .take-meta {margin-top:4px;color:var(--take-muted);line-height:1.4;font-size:.8rem;overflow-wrap:anywhere}
   .take-artist:empty {display:none}
-  .take-scope {padding:14px 16px;border-radius:16px;background:var(--take-surface);color:var(--take-ink)}
+  .take-scope {padding:14px;border:1px solid var(--take-line);border-radius:16px;background:var(--take-surface);color:var(--take-ink);backdrop-filter:blur(22px) saturate(155%)}
   .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
-  .take-plot {height:52px;margin:8px 0 2px;display:flex;gap:2px;align-items:center;overflow:hidden}
-  .take-plot i {background:var(--take-mint);flex:1;min-width:0;height:3%;border-radius:2px}
+  .take-plot {height:52px;margin:8px 0 2px;display:flex;gap:2px;align-items:center;overflow:hidden;
+    background:linear-gradient(var(--take-line),var(--take-line)) center/100% 1px no-repeat}
+  .take-plot i {background:var(--stage-wave);flex:1;min-width:0;height:3%;border-radius:2px}
   .take-player[data-playing=true] .take-plot {align-items:flex-end}
   .take-transport {display:flex;align-items:center;gap:13px}
   .take-position {position:relative;flex:1;min-width:0}
@@ -1201,12 +1215,12 @@
   .take-position input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
   .take-clocks {display:flex;justify-content:space-between;margin:-9px 0 0;pointer-events:none;font-variant-numeric:tabular-nums}
   .take-clocks b {font-weight:600;color:var(--take-ink)}
-  .take-play,.take-run {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;background:var(--take-peach);color:var(--take-peach-ink);font-size:1rem;font-weight:600}
-  .take-play {width:48px;padding:0;flex:none;border-radius:50%;background:#ffb597;color:#38291f}
+  .take-run {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;background:var(--take-peach);color:var(--take-peach-ink);font-size:1rem;font-weight:600}
+  .take-play {width:52px;height:52px;flex:none}
   .take-play:disabled {opacity:.5}
-  .take-play .ui-icon {width:21px;height:21px}
+  .take-play .ui-icon {width:26px;height:26px}
   .take-channels {display:grid;grid-template-columns:minmax(0,3fr) minmax(48px,1fr);gap:10px;margin-top:8px}
-  .take-voices {display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));border-radius:12px;background:var(--take-bg);padding:2px}
+  .take-voices {display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);padding:2px}
   .take-channels > button {align-self:center;outline:1px solid var(--take-line);outline-offset:-1px}
   .take-channels button {display:grid;align-content:center;min-width:0;min-height:48px;padding:2px;border:0;border-radius:10px;background:transparent;color:var(--take-muted)}
   .take-channels strong {font-size:.9rem;font-weight:500}
@@ -1240,8 +1254,8 @@
   #toolBody .take-description {margin:7px 0 0;color:var(--take-muted);font-size:.86rem;line-height:1.55}
   .take-run {width:100%;margin:12px 0 0;border-radius:10px}
   .take-export-dialog {position:fixed;inset:auto;margin:0;left:var(--export-x);top:var(--export-y);transform:translate(-50%,-50%);width:var(--export-width);max-height:var(--export-height);overflow:auto;background:var(--take-bg);color:var(--take-ink)}
-  .take-export-dialog {border:1px solid var(--take-line);border-radius:20px;padding:18px;box-sizing:border-box}
-  .take-export-dialog > .row:first-child {background:var(--take-bg);top:-18px;align-items:center}
+  .take-export-dialog {border:1px solid var(--take-line);border-radius:20px;padding:18px;box-sizing:border-box;background:var(--take-dialog);backdrop-filter:blur(22px) saturate(155%)}
+  .take-export-dialog > .row:first-child {background:var(--take-dialog);top:-18px;align-items:center}
   .take-export-dialog::backdrop {background:#0c1a16a6}
   .take-export-dialog > .row {margin-bottom:14px}
   .take-export-dialog > .row button {min-width:48px;border-radius:10px;background:var(--take-surface);color:var(--take-ink)}
@@ -1250,7 +1264,11 @@
 }
 
 #phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] {
-  --take-bg:#f6f7f0;--take-surface:#e7ede4;--take-raised:#dfe8da;
-  --take-ink:#20352b;--take-muted:#52665a;--take-line:#ccd8cc;
+  --take-bg:#f3f3f8;--take-surface:#ffffff78;--take-raised:#e7e6ef;
+  --take-ink:#22212e;--take-muted:#525160;--take-line:#45425238;
+  --take-mint:#514589;--take-mint-surface:#e1dcf8;--take-peach:#514589;--take-peach-ink:#fff;
+  --stage-wave:#6c63ac;--stage-shade:linear-gradient(155deg,#f3f3f8ae,#f3f3f8c9 48%,#f3f3f8);
+  --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;
+  .take-play {background:#393644;color:white}
 }
 #phoneApp #musicTools.import-page audio {width:100%}
