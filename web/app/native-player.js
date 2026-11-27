@@ -1042,16 +1042,13 @@
       if (canCorrect(row)) playerBox.before(panel);
       else body.append(panel);
 
-      const more = document.createElement('details');
+      const more = document.createElement('div');
       more.className = 'take-more';
       action(body,'编辑与导出作品',()=>{
         const versions=[{key:'voice',label:'原声',audio:voice}];
         if (corrected) versions.unshift({key:'tuned',label:'修音后',audio:corrected});
         workPage(row,()=>browserRecording(row,back),versions,(row.backingUrl?.startsWith('blob:') ? sourceSong(row).accompaniment?.url : row.backingUrl) || sourceSong(row).accompaniment?.url);
       });
-      const summary = takeElement('summary','','导出与管理');
-      summary.tabIndex = 0;
-      more.append(summary);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1112,15 +1109,12 @@
     action(panel,'播放原声',() => play('voice')).className = 'take-run';
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
-    const more = document.createElement('details');
+    const more = document.createElement('div');
     more.className = 'take-more';
     action(body,'编辑与导出作品',()=>{
       const versions=[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}];
       workPage(row,()=>recordingTools(row,back),versions);
     });
-    const summary = takeElement('summary','','混音、导出与管理');
-    summary.tabIndex = 0;
-    more.append(summary);
     body.append(more);
     action(more,'混音',() => {
       const b = settingsPage('混音',() => recordingTools(row,back),'返回作品');

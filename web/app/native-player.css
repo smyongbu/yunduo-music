@@ -1238,10 +1238,6 @@
   #toolBody .take-description {margin:7px 0 0;color:var(--take-muted);font-size:.86rem;line-height:1.55}
   .take-run {width:100%;margin:12px 0 0}
   .take-more {margin:14px 0 0}
-  .take-more:not([open]) > :not(summary) {display:none}
-  .take-more summary {display:flex;align-items:center;justify-content:space-between;min-height:50px;cursor:pointer;font-size:.9rem;color:var(--take-muted)}
-  .take-more summary::after {content:"";width:7px;height:7px;margin:0 7px 4px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-  .take-more[open] summary::after {transform:rotate(225deg)}
   .take-more .tool-action {min-height:48px;border:0;border-top:1px solid var(--take-line);border-radius:0;background:transparent;color:var(--take-ink)}
   .take-more .tool-action:last-child {color:var(--take-warning)}
 }
