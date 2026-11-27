@@ -645,7 +645,21 @@
     filters.setAttribute('role','group');
     filters.setAttribute('aria-label','按修音状态筛选');
     const list = takeElement('div','recorded-songs','正在读取录音…');
-    body.append(filters,list);
+    const layouts = takeElement('div','take-layouts');
+    layouts.setAttribute('role','group');
+    layouts.setAttribute('aria-label','录音分组方式');
+    let bySong = webSettings.recordingLayout === 'song';
+    const layoutButtons = ['按日期','按歌曲'].map((label,i) => {
+      const control = button(label, () => {
+        bySong = i === 1;
+        webSettings.recordingLayout = bySong ? 'song' : 'date';
+        save();
+        renderRows();
+      });
+      layouts.append(control);
+      return control;
+    });
+    body.append(layouts,filters,list);
     let storedRows = [];
     let activeFilter = view.filter || 'all';
     const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','未修音'],['ready','已修音']];
@@ -677,11 +691,31 @@
         buttons[i].setAttribute('aria-pressed', String(key === activeFilter));
         buttons[i].lastChild.textContent = subsets[key].length;
       });
+      layoutButtons.forEach((control,i) => control.setAttribute('aria-pressed',String(i === Number(bySong))));
+      const songGroups = new Map();
       let day;
-      for (const row of subsets[activeFilter]) {
+      const visible = bySong && activeFilter === 'all' ? rows : subsets[activeFilter];
+      for (const row of visible) {
         const label = recordingDate(row.created);
-        const featured = activeFilter === 'all' && row === latest;
-        if (!featured && day !== label) {
+        const featured = !bySong && activeFilter === 'all' && row === latest;
+        let parent = list;
+        if (bySong) {
+          const title = row.title?.trim() || '未命名歌曲';
+          const key = row.songId != null ? 'id:' + row.songId : 'title:' + title;
+          let group = songGroups.get(key);
+          if (!group) {
+            const section = takeElement('section','take-song-group');
+            const heading = takeElement('h3','take-song-title');
+            const count = takeElement('span','take-count');
+            heading.append(takeElement('strong','',title),count);
+            section.append(heading);
+            list.append(section);
+            group = {section,count,total:0};
+            songGroups.set(key,group);
+          }
+          group.count.textContent = ++group.total + ' 条录音';
+          parent = group.section;
+        } else if (!featured && day !== label) {
           list.append(takeElement('h3','take-day',label));
           day = label;
         }
@@ -696,10 +730,10 @@
         const state = takeState(row);
         item.dataset.state = state;
         const copy = takeElement('span','take-copy');
-        copy.append(takeElement('strong','take-name',row.title));
+        copy.append(takeElement('strong','take-name',bySong ? label + ' ' + takeTime(row.created) : row.title));
         const meta = takeElement('span','take-meta');
         const stamp = (featured ? label + ' ' : '') + takeTime(row.created);
-        meta.textContent = [stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
+        meta.textContent = [bySong ? '' : stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
         copy.append(meta);
         const cue = takeElement('span','take-cue',takeActions[state]);
         cue.append(uiIcon('back'));
@@ -711,11 +745,11 @@
         } else {
           item.append(takeArtwork(row),copy,cue);
         }
-        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.title,meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
+        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.title,bySong ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
         if (['ready','running','failed','unavailable','mixed'].includes(state)) {
           meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
         }
-        list.append(item);
+        parent.append(item);
       }
       if (!subsets[activeFilter].length) {
         const empty = takeElement('div','take-empty');

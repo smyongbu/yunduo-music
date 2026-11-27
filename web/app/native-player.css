@@ -1115,6 +1115,13 @@
   .take-art:has(.take-vinyl) .take-sleeve {
     border:3px solid #fff1dc;border-radius:8px;transform:rotate(-6deg);box-shadow:1px 5px 9px #2915243d;
   }
+  .take-layouts {display:flex;gap:3px;padding:3px;margin-bottom:4px;border-radius:16px;background:var(--take-surface)}
+  .take-layouts button {flex:1;min-height:48px;border:0;border-radius:13px;background:transparent;color:var(--take-muted);font-size:.95rem}
+  .take-layouts button[aria-pressed=true] {background:var(--take-peach);color:var(--take-peach-ink);font-weight:600}
+  .take-song-title {display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:16px 0 2px;color:var(--take-ink);font-size:1rem}
+  .take-song-title strong {overflow-wrap:anywhere}
+  .take-song-title .take-count {flex:none;color:var(--take-muted)}
+  .take-song-group + .take-song-group {border-top:1px solid var(--take-surface)}
   .take-day {margin:21px 0 3px;font-size:.9rem;font-weight:500;line-height:1.4;color:var(--take-muted)}
   .take-row {
     width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;
