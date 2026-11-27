@@ -10,8 +10,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         <div class="take-position"><input type="range" min="0" step=".01" value="0" aria-label="试听进度">
         <div class="take-clocks"><b></b><span></span></div></div>
       </div>
-    </div>
-    <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>`;
+      <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>
+    </div>`;
   const find = selector => root.querySelector(selector);
   const range = find('input'), play = find('.take-play'), plot = find('.take-plot');
   const meterLabel = find('.take-scope-head span');
