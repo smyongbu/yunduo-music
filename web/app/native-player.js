@@ -819,7 +819,7 @@
     const toggle = button('',() => pick.click());
     toggle.className = 'take-cover-toggle';
     toggle.setAttribute('aria-label','更换封面');
-    toggle.append(takeArtwork(row,true));
+    toggle.append(takeArtwork(row));
     const actions = takeElement('div','take-cover-actions');
     const pick = button(native ? '从相册选择' : '选择本地图片', () => native ? changeCover('pick') : file.click());
     const reset = button('恢复默认', () => changeCover(''));
@@ -863,13 +863,14 @@
         row.customCover = value;
         onRecordingChange?.(row.id,{customCover:value});
         if (editor.isConnected && sheet.open) {
-          toggle.firstElementChild.replaceWith(takeArtwork(row,true));
+          toggle.firstElementChild.replaceWith(takeArtwork(row));
           (value ? toggle : pick).focus({preventScroll:true});
           toast(value ? '封面已更换' : '已恢复默认封面');
         }
         status.textContent = '';
       } catch (error) {
         status.textContent = error instanceof DOMException ? '封面保存失败，请检查可用空间。' : error.message || '封面保存失败，请重试。';
+        if (editor.closest('[hidden]')) toast(status.textContent);
       } finally {
         busy = false;
         controls.forEach(control => { control.disabled = false; });
@@ -897,7 +898,7 @@
     });
     opener.setAttribute('aria-haspopup','dialog');
     opener.classList.add('take-manage');
-    opener.prepend(uiIcon('save'));
+
     const header=takeElement('div','row');
     header.append(takeElement('h3','','导出与管理'),button('关闭',()=>popup.close()));
     popup.append(header);
@@ -908,9 +909,18 @@
     const body=takeElement('section','take-work-form');
     const heading = takeElement('div','take-work-heading');
     const manage = container.querySelector('.take-manage');
-    heading.append(takeElement('h3','','作品信息'),manage);
-    body.append(heading,editor);
-    container.append(body);
+    const edit = button('编辑资料',() => {
+      body.hidden = !body.hidden;
+      edit.setAttribute('aria-expanded',String(!body.hidden));
+      if (!body.hidden) fields.title.focus();
+    });
+    edit.setAttribute('aria-expanded','false');
+    edit.setAttribute('aria-controls','take-work-fields');
+    body.id = 'take-work-fields';
+    body.hidden = true;
+    heading.append(edit,manage);
+    body.append(editor);
+    container.append(heading,body);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
@@ -934,7 +944,13 @@
     feedback.setAttribute('role','status');
     async function persist() {
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
-      if (!work.title) { fields.title.focus(); throw Error('请填写歌名'); }
+      if (!work.title) {
+        if (more.open) more.close();
+        body.hidden=false;
+        edit.setAttribute('aria-expanded','true');
+        fields.title.focus();
+        throw Error('请填写歌名');
+      }
       if (native) await request('recordWork',{id:row.id,work});
       else if (!row.example) await (await import('./recorded-songs.js')).saveWork(row.id,work);
       row.work=work;
@@ -943,8 +959,16 @@
       container.querySelector('.take-artist').textContent=work.artist;
       return work;
     }
-    const saveButton=action(more,'保存作品信息',async()=>{
-      try { await persist(); feedback.textContent="作品信息已保存。"; } catch(e) {feedback.textContent=e.message;}
+    const saveButton=action(body,'保存资料',async()=>{
+      saveButton.disabled=true;
+      try {
+        await persist();
+        body.hidden=true;
+        edit.setAttribute('aria-expanded','false');
+        edit.focus();
+        toast('作品信息已保存');
+      } catch(e) { toast(e.message); }
+      finally { saveButton.disabled=false; }
     });
     const exportButton=action(more,'导出音乐文件（WAV）',async()=>{
       exportButton.disabled=saveButton.disabled=true;
@@ -978,7 +1002,11 @@
           download(name,await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags));
         }
         feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
-      } catch(e) { feedback.textContent=e.message || '导出失败，请重试。'; }
+      } catch(e) {
+        const message=e.message || '导出失败，请重试。';
+        if (more.open) feedback.textContent=message;
+        else toast(message);
+      }
       finally { exportButton.disabled=saveButton.disabled=false; }
     });
     exportButton.classList.add('take-work-export');

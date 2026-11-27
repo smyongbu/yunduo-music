@@ -1172,69 +1172,52 @@
   &[data-title="录音详情"] {
     --take-bg:#192725;--take-surface:#233430;--take-raised:#314640;
     --take-ink:#f2f5ec;--take-muted:#b1c4ba;--take-line:#40574f;
-    --deck-face:#c9decd;--deck-ink:#18342c;--deck-muted:#445f51;
+
     padding-inline:16px;
   }
   &[data-title="录音详情"] > .row:first-child {min-height:52px;margin-inline:-16px;padding-bottom:4px}
   &[data-title="录音详情"] #toolClose {width:48px;min-height:48px}
   &[data-title="录音详情"] #toolTitle {font-size:1.13rem;letter-spacing:0}
   &[data-title="录音详情"] #toolBody {margin-top:8px}
-  .take-deck {
-    padding:18px 14px 14px;border-radius:24px;background:var(--deck-face);color:var(--deck-ink);
-    box-shadow:inset 0 1px 0 #ffffff80,inset 0 -3px 0 #24463726;
-  }
-  .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:17px;padding:3px 5px 18px}
-  .take-heading:only-child {padding-bottom:6px}
-  .take-cover-toggle {display:block;padding:0 17px 0 0;border:0;background:transparent;cursor:pointer}
-  .take-heading .take-art {--sleeve:74px}
-  .take-heading .take-sleeve {transform:rotate(-4deg);border:2px solid #fbf6e3}
+  .take-deck {padding:8px 0;color:var(--take-ink)}
+  .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:0 0 18px}
+  .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
+  .take-heading .take-art {--sleeve:68px}
   .take-identity {min-width:0}
-  .take-heading h3 {margin:0;font-size:1.65rem;line-height:1.18;font-weight:700;letter-spacing:-.035em;overflow-wrap:anywhere;color:var(--deck-ink)}
-  .take-artist {margin-top:5px;font-size:.88rem;color:var(--deck-ink);overflow-wrap:anywhere}
+  .take-heading h3 {margin:0;color:var(--take-ink);font-size:1.45rem;line-height:1.25;overflow-wrap:anywhere}
+  .take-artist,.take-heading .take-meta {margin-top:4px;color:var(--take-muted);line-height:1.4;font-size:.8rem;overflow-wrap:anywhere}
   .take-artist:empty {display:none}
-  .take-heading .take-meta {margin-top:6px;line-height:1.4;font-size:.74rem;color:var(--deck-muted)}
-  .take-player {color:var(--deck-ink)}
-  .take-scope {padding:13px 14px 10px;border-radius:14px;background:#213b33;color:#edf5df;box-shadow:inset 0 2px 5px #11241e77}
-  .take-scope-head {display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-  .take-scope-head strong {font-size:1rem;font-weight:600}
-  .take-scope-head span,.take-clocks {font-size:.72rem;color:#b9d6c4}
-  .take-plot {
-    height:68px;margin:7px 0 4px;display:flex;gap:2px;align-items:center;overflow:hidden;
-    background:radial-gradient(circle,#c7f3cd27 .7px,transparent .9px) 0 50% / 7px 7px;
-  }
-  .take-plot i {background:#d3f1ba;flex:1;min-width:0;height:3%;border-radius:3px}
+  .take-scope {padding:14px 16px;border-radius:16px;background:var(--take-surface);color:var(--take-ink)}
+  .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
+  .take-plot {height:52px;margin:8px 0 2px;display:flex;gap:2px;align-items:center;overflow:hidden}
+  .take-plot i {background:var(--take-mint);flex:1;min-width:0;height:3%;border-radius:2px}
   .take-player[data-playing=true] .take-plot {align-items:flex-end}
   .take-transport {display:flex;align-items:center;gap:13px}
   .take-position {position:relative;flex:1;min-width:0}
   .take-position input[type=range] {
     display:block;appearance:none;width:100%;height:48px;margin:0;padding:0;border:0;cursor:pointer;
-    background:linear-gradient(to right,#d3f1ba var(--played,0%),#587066 var(--played,0%)) left center / 100% 3px no-repeat
+    background:linear-gradient(to right,var(--take-mint) var(--played,0%),var(--take-line) var(--played,0%)) left center / 100% 3px no-repeat
   }
-  .take-position input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:#eff4df}
+  .take-position input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
   .take-clocks {display:flex;justify-content:space-between;margin:-9px 0 0;pointer-events:none;font-variant-numeric:tabular-nums}
-  .take-clocks b {font-weight:600;color:#eff4df}
+  .take-clocks b {font-weight:600;color:var(--take-ink)}
   .take-play,.take-run {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;background:var(--take-peach);color:var(--take-peach-ink);font-size:1rem;font-weight:600}
   .take-play {width:48px;padding:0;flex:none;border-radius:50%;background:#ffb597;color:#38291f}
   .take-play:disabled {opacity:.5}
   .take-play .ui-icon {width:21px;height:21px}
-  .take-channels {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:11px}
-  .take-channels button {
-    position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-width:0;min-height:72px;
-    padding:6px 1px;border:1px solid #94ae9d;border-radius:10px;background:#e2ebdc;color:#354b3e;
-    box-shadow:0 2px 0 #8da594;
-  }
-  .take-channels .ui-icon {width:17px;height:17px}
-  .take-channels strong {font-size:.88rem;line-height:1.35}
-  .take-channels small {font-size:.65rem;line-height:1.2}
-
-  .take-channels button[aria-pressed=true] {background:#355a48;border-color:#355a48;color:#fff9e7;box-shadow:inset 0 2px 3px #173f2d70}
-  .take-channels button:disabled {background:#c8d7cb;color:#51645a;border-color:#acbcae;box-shadow:none}
-  .take-channels button:active:not(:disabled),.take-play:active {transform:translateY(1px)}
+  .take-channels {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+  .take-channels button {display:grid;align-content:center;min-width:0;min-height:48px;padding:2px;border:0;border-radius:10px;background:transparent;color:var(--take-muted)}
+  .take-channels strong {font-size:.9rem;font-weight:500}
+  .take-channels small {font-size:.65rem;line-height:1.25}
+  .take-channels button[aria-pressed=true] {background:var(--take-mint-surface);color:var(--take-mint)}
+  .take-channels button[aria-pressed=true] strong::before {content:"✓";margin-right:.2em}
+  .take-channels button:disabled {opacity:.72}
   .take-correction {margin:14px 0 0;padding:14px 16px;border-radius:14px;background:var(--take-surface)}
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
-  .take-work-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .take-work-heading h3 {margin:0;font-size:1.08rem;font-weight:600;color:var(--take-ink)}
+  .take-work-heading {display:flex;justify-content:space-evenly;margin-top:16px;border-top:1px solid var(--take-line)}
+  .take-work-heading > button,.take-work-heading > .tool-action {flex:1;width:auto;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--take-ink);font-size:.88rem;text-align:center}
+  .take-work-form > .tool-action {text-align:center;color:var(--take-mint);min-height:48px}
   #toolBody > .take-work-form :is(.take-cover-editor,.tool-field) {
     display:grid;grid-template-columns:3.3em minmax(0,1fr);align-items:center;column-gap:8px;
     min-height:50px;margin:0;padding:0 4px;border-bottom:1px solid var(--take-line);
@@ -1248,8 +1231,7 @@
   .take-cover-actions button:disabled {color:var(--take-muted);opacity:.65}
   .take-cover-status {grid-column:1/-1;font-size:.8rem}
   .take-cover-status:empty {display:none}
-  .tool-action.take-manage {display:flex;width:auto;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 12px;background:var(--take-surface);color:var(--take-ink);border:1px solid var(--take-line);border-radius:14px;font-size:.84rem;font-weight:600}
-  .take-manage .ui-icon {width:18px;height:18px}
+
   .take-status-head {display:flex;align-items:center;justify-content:space-between;gap:10px}
   .take-status-head h3 {margin:0;font-size:1.03rem;font-weight:500;color:var(--take-ink)}
   .take-badge {border-radius:10px;padding:4px 9px;background:var(--take-raised);color:var(--take-ink)}
@@ -1264,10 +1246,7 @@
   .take-export-dialog .tool-action:not(.take-work-export) {min-height:48px;border:0;border-top:1px solid var(--take-line);border-radius:0;background:transparent;color:var(--take-ink)}
   .take-export-dialog > .tool-action:last-child {color:var(--take-warning)}
 }
-@media (prefers-reduced-motion:no-preference) {
-  #phoneApp .recording-page:has(.take-player[data-playing=true]) .take-heading .take-vinyl {animation:take-vinyl-turn 7s linear infinite}
-}
-@keyframes take-vinyl-turn {to {transform:rotate(1turn)}}
+
 #phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] {
   --take-bg:#f6f7f0;--take-surface:#e7ede4;--take-raised:#dfe8da;
   --take-ink:#20352b;--take-muted:#52665a;--take-line:#ccd8cc;

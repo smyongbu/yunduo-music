@@ -3,7 +3,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
-      <div class="take-scope-head"><strong>录音试听</strong><span>原声波形</span></div>
+      <div class="take-scope-head"><span>原声波形</span></div>
       <div class="take-plot" aria-hidden="true"></div>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>
@@ -22,12 +22,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   let context, analyser, bins, frame, disposed = false;
   const selected = new Set(['raw']);
 
-  function addButton(key, label, symbol, missing) {
+  function addButton(key, label, missing) {
     const button = document.createElement('button');
     button.type = 'button';
     button.innerHTML = '<strong></strong><small></small>';
     button.querySelector('strong').textContent = label;
-    button.prepend(icon(symbol));
+
     find('.take-channels').append(button);
     tracks.set(key,{button, missing, label});
     button.onclick = () => {
@@ -42,10 +42,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       render();
     };
   }
-  addButton('raw','原声','mic','无录音');
-  addButton('reference','原唱','sing-play','缺少原唱');
-  addButton('tuned','修音','tune','未生成');
-  addButton('backing','伴奏','note','缺少伴奏');
+  addButton('raw','原声','无录音');
+  addButton('reference','原唱','缺少原唱');
+  addButton('tuned','修音','未生成');
+  addButton('backing','伴奏','缺少伴奏');
 
   function attach(key, source) {
     if (!source) return;
@@ -156,7 +156,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const [key,t] of tracks) {
       t.button.disabled = !t.audio || !!t.audio.error;
       t.button.setAttribute('aria-pressed',String(selected.has(key)));
-      t.button.querySelector('small').textContent = t.button.disabled ? t.missing : selected.has(key) ? '已开启' : '已关闭';
+      t.button.querySelector('small').textContent = t.button.disabled ? t.missing : '';
     }
     const playing = !master.paused && !master.ended;
     if (root.dataset.playing !== String(playing)) {
