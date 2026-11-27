@@ -96,10 +96,39 @@ class ComposeActivity : BaseMusicActivity() {
         if(granted&&id!=null)lifecycleScope.launch{runCatching{startRecording(resolve(id))}.onFailure{karaoke.failStart(it.message?:"录音启动失败");emit("notice",it.message?:"录音启动失败")}}
         else {karaoke.failStart("请允许麦克风权限后重试");emit("notice","请允许麦克风权限后重试")}
     }
-    private var exportingAudio:File?=null
+    private data class AudioExport(val file:File,val tags:ByteArray?)
+    private var exportingAudio:AudioExport?=null
+    private fun saveWave(file:File,name:String,tags:ByteArray?=null) {
+        check(exportingAudio==null) { "请先完成上一次保存" }
+        exportingAudio=AudioExport(file,tags)
+        try { saveAudio.launch(name) } catch(e:Exception) {
+            exportingAudio=null
+            throw e
+        }
+    }
     private val saveAudio=registerForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
-        val file=exportingAudio;exportingAudio=null
-        if(uri!=null&&file!=null)lifecycleScope.launch{val success=withContext(Dispatchers.IO){runCatching{contentResolver.openOutputStream(uri)?.use{output->file.inputStream().use{it.copyTo(output)}}?:error("无法写入目标文件")}.isSuccess};emit("notice",if(success)"音轨已保存" else "音轨保存失败")}
+        val pending=exportingAudio
+        exportingAudio=null
+        if(uri!=null && pending!=null) lifecycleScope.launch {
+          val (file,tags)=pending
+          val success=withContext(Dispatchers.IO) {
+            runCatching { contentResolver.openOutputStream(uri)?.use { output ->
+            java.io.DataInputStream(file.inputStream()).use { input ->
+                if (tags!=null) {
+                    val header=ByteArray(8)
+                    input.readFully(header)
+                    val size=file.length()-8+tags.size
+                    require(size in 0..0xffffffffL && String(header,0,4,Charsets.US_ASCII)=="RIFF") { "WAV 大小或格式无效" }
+                    java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(4,size.toInt())
+                    output.write(header)
+                }
+                input.copyTo(output)
+                if(tags!=null) output.write(tags)
+            }
+            } ?: error("无法写入目标文件") }.isSuccess
+          }
+          emit("notice",if(success) "音轨已保存" else "音轨保存失败")
+        }
     }
     private val mediaScanner by lazy { MediaScanner(this) }
     private lateinit var web: WebView
@@ -401,7 +430,9 @@ class ComposeActivity : BaseMusicActivity() {
         playKaraoke(original,"accompaniment",position)
         MusicServiceRemote.service?.playback?.pause()
         val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
-        val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0,lyricTimes)
+        val source=JSONObject().put("artist",original.artist).put("album",original.album).put("genre",original.genre)
+        if(original.isLocal()) source.put("sourceCover","$origin/cover/${original.id}")
+        val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0,lyricTimes,source)
         try{androidx.core.content.ContextCompat.startForegroundService(this,Intent(this,remix.myplayer.karaoke.RecordingService::class.java).putExtra("id",id).putExtra("position",position))}catch(e:Throwable){karaoke.failStart(e.message?:"录音服务启动失败");throw e}
     }
     private suspend fun lyricOriginal():Song {
@@ -435,12 +466,24 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordStop" -> {karaoke.stop();true}
                         "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
                         "recordPickCover" -> chooseRecordingCover(args.getString("id"))
+                        "recordWork" -> withContext(Dispatchers.IO) {
+                            karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
+                        }
+                        "recordExportWork" -> {
+                            check(exportingAudio==null) { "请先完成上一次保存" }
+                            val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))}
+                            check(exportingAudio==null) { "请先完成上一次保存" }
+                            val tags=android.util.Base64.decode(args.getString("tags"),android.util.Base64.NO_WRAP)
+                            require(tags.size in 12..1_000_000 && String(tags,0,4,Charsets.US_ASCII)=="LIST") { "作品标签无效" }
+                            saveWave(file,args.getString("name"),tags)
+                            true
+                        }
                         "recordSetCover" -> withContext(Dispatchers.IO){karaoke.setCover(args.getString("id"),args.getString("cover"))}
                         "recordDelete" -> {withContext(Dispatchers.IO){karaoke.remove(args.getString("id"))};true}
                         "recordMix" -> {karaoke.mix(args.getString("id"),args.optDouble("voiceGain",.7),args.optDouble("musicGain",.7),args.optLong("offsetMs",0));true}
                         "recordPlay" -> {val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};val song=Song.Remote("K歌录音", "录音作品", "我的录音",0,Uri.fromFile(file).toString(),file.length(),"","",null,0,"","");recordingSources[song.id]=args.getString("id");remoteSongs[song.id.toString()]=song;MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true}
-                        "recordExport" -> {check(exportingAudio==null){"请先完成上一次保存"};exportingAudio=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};saveAudio.launch("K歌录音-${args.getString("id").take(8)}-${args.getString("kind")}.wav");true}
-                        "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));exportingAudio=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudio.launch(song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
+                        "recordExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};saveWave(file,"K歌录音-${args.getString("id").take(8)}-${args.getString("kind")}.wav");true}
+                        "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveWave(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
                         "library" -> refresh()
                         "importAudio" -> { audioImportMode = args.optString("mode", "copy"); require(audioImportMode in setOf("copy", "move", "link")); pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }

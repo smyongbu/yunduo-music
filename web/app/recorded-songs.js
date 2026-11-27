@@ -64,6 +64,15 @@ export function saveCover(id, customCover, image) {
   });
 }
 
+export function saveWork(id,work) {
+  return transaction(['works'],'readwrite',tx=>{
+    const works=tx.objectStore('works'), current=works.get(id);
+    current.onsuccess=()=>{
+      if (!current.result) { tx.abort(); return; }
+      works.put({...current.result,work});
+    };
+  });
+}
 export function loadCorrection(id) {
   return transaction(['voices'], 'readonly', tx => tx.objectStore('voices').get(correctedKey(id)));
 }

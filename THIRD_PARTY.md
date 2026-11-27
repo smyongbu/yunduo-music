@@ -6,6 +6,8 @@
 - 思源黑体简体中文：沿用本项目原界面资产，许可见web/assets/LICENSE.txt。
 - 网页主界面：来自上级UI预览当前黑绿界面，本轮接入播放功能后以web/app为正式唯一来源。旧静态预览保留用于历史对照。
 
+网页导入歌曲时使用 jsmediatags 3.9.7 读取内嵌封面及标签。浏览器构建来自同版本 npm 包，BSD-3-Clause 许可证随附于 web/app/vendor/jsmediatags/LICENSE.md。
+
 ## 手机离线分离
 - sherpa-onnx v2.0.1：Apache-2.0，https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.1 。C API头文件及许可证保留在app/src/main/cpp/separation；Android预编译SDK归档SHA-256为39003753ec293425ed56723ea9b972b98841a490af3311670c3060548d654330，由准备脚本下载校验，不提交二进制。
 - ONNX Runtime：MIT，随上述官方SDK提供，https://github.com/microsoft/onnxruntime 。

@@ -54,10 +54,10 @@ class KaraokeSession private constructor(private val context:Context){
   synchronized(pitches){data.put("pitches",JSONArray(pitches.map{JSONArray(listOf(it.first,it.second))}))}
   return data
  }
- @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>):String {
+ @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>,source:JSONObject=JSONObject()):String {
   check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
   val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
-  File(dir,"record.json").writeText(JSONObject().put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
+  File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
  }
  fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
@@ -102,6 +102,19 @@ class KaraokeSession private constructor(private val context:Context){
  fun coverFile(id:String, version:String):File {
   require(version.matches(Regex("[a-f0-9-]{36}"))) { "封面编号无效" }
   return File(directory(id),"cover-$version.jpg")
+ }
+ @Synchronized fun saveWork(id:String, work:JSONObject) {
+  val dir=directory(id)
+  val meta=JSONObject(File(dir,"record.json").readText())
+  check(meta.optString("status")=="complete") { "录音尚未保存" }
+  require(work.getString("title").isNotBlank()) { "请填写歌名" }
+  val fields=JSONObject()
+  for(key in listOf("title","artist","album","genre")) {
+   val value=work.getString(key)
+   require(value.length<=200) { "作品信息过长" }
+   fields.put(key,value)
+  }
+  atomicMeta(dir,meta.put("work",fields))
  }
  @Synchronized fun setCover(id:String, preset:String, jpeg:ByteArray? = null):String {
   require(preset.isEmpty() || preset.matches(Regex("preset:[0-3]"))) { "封面选项无效" }
