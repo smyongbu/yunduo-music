@@ -164,7 +164,7 @@
       if(event==='library')applyLibrary(data);
       if(event==='state')applyState(data);
     },
-    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
+    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-export-dialog[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
   };
   function applyLibrary(data){tracks=data.songs||[];listRows=data.playlists||[];browserHistories=data.history||browserHistories;renderLibrary();}
   function track(id){return tracks.find(t=>t.id===id)||player.song;}
@@ -877,10 +877,28 @@
     header.append(editor,takeElement('h3','',row.work?.title || row.title),meta);
     body.append(header);
   }
-  function renderWorkFields(container,row,versions,backingUrl) {
+  function recordingActions(body) {
+    const popup=takeElement('dialog','take-export-dialog');
+    popup.setAttribute('aria-label','导出与管理');
+    const opener=action(body,'导出与管理',()=>{
+      const area=sheet.getBoundingClientRect();
+      popup.style.setProperty('--export-width',Math.min(420,area.width-32)+'px');
+      popup.style.setProperty('--export-height',Math.max(100,area.height-32)+'px');
+      popup.style.setProperty('--export-x',area.left+area.width/2+'px');
+      popup.style.setProperty('--export-y',area.top+area.height/2+'px');
+      popup.showModal();
+    });
+    opener.setAttribute('aria-haspopup','dialog');
+    const header=takeElement('div','row');
+    header.append(takeElement('h3','','导出与管理'),button('关闭',()=>popup.close()));
+    popup.append(header);
+    popup.addEventListener('keydown',event=>event.stopPropagation());
+    return popup;
+  }
+  function renderWorkFields(container,more,row,versions,backingUrl) {
     const body=takeElement('section','take-work-form');
-    body.append(takeElement('h3','','编辑与导出作品'));
-    container.append(body);
+    body.append(takeElement('h3','','作品信息'));
+    container.insertBefore(body,container.lastElementChild);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
@@ -896,8 +914,8 @@
     }
     updateVersions(versions);
     audioField.append(version);
-    body.append(audioField);
-    const backing = backingUrl && input(body,'加入伴奏','','checkbox');
+    more.append(audioField);
+    const backing = backingUrl && input(more,'加入伴奏','','checkbox');
     if (backing) backing.checked=true;
     const feedback=takeElement('p','take-meta');
     feedback.setAttribute('role','status');
@@ -911,10 +929,10 @@
       heading.textContent=work.title;
       return work;
     }
-    const saveButton=action(body,'保存作品信息',async()=>{
+    const saveButton=action(more,'保存作品信息',async()=>{
       try { await persist(); feedback.textContent="作品信息已保存。"; } catch(e) {feedback.textContent=e.message;}
     });
-    const exportButton=action(body,'导出音乐文件（WAV）',async()=>{
+    const exportButton=action(more,'导出音乐文件（WAV）',async()=>{
       exportButton.disabled=saveButton.disabled=true;
       try {
         feedback.textContent='正在准备音乐文件…';
@@ -950,7 +968,7 @@
       finally { exportButton.disabled=saveButton.disabled=false; }
     });
     exportButton.classList.add('take-work-export');
-    body.append(feedback);
+    more.append(feedback);
     return updateVersions;
   }
   async function runTakeCorrection(row, voice, store) {
@@ -1030,15 +1048,14 @@
       if (canCorrect(row)) playerBox.before(panel);
       else body.append(panel);
 
-      const more = document.createElement('div');
-      more.className = 'take-more';
+      const more = recordingActions(body);
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
       const songBacking=sourceSong(row).accompaniment?.url;
       const backingUrl=row.backingUrl?.startsWith('blob:') ? songBacking : row.backingUrl || songBacking;
-      const updateVersions=renderWorkFields(body,row,versions(),backingUrl);
+      const updateVersions=renderWorkFields(body,more,row,versions(),backingUrl);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1047,7 +1064,8 @@
       const exportTuned = action(more,'导出修音版 WAV', () => download(row.title + ' - 修音.wav',corrected));
       const repeat = action(more,'重新修音', () => runTakeCorrection(row,voice,store));
       const remove = action(more,'删除录音', () => {
-        const confirm = settingsPage('删除录音', () => browserRecording(row,back),'返回作品');
+        more.close();
+      const confirm = settingsPage('删除录音', () => browserRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
         action(confirm,'确认删除',async () => {
           try {
@@ -1099,9 +1117,8 @@
     action(panel,'播放原声',() => play('voice')).className = 'take-run';
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
-    const more = document.createElement('div');
-    more.className = 'take-more';
-    renderWorkFields(body,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}]);
+    const more = recordingActions(body);
+    renderWorkFields(body,more,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}]);
     body.append(more);
     {
       const b = takeElement('section','take-work-form');
@@ -1117,12 +1134,13 @@
         b.setAttribute('aria-busy','true');
         const result = await perform('recordMix',{id:row.id,voiceGain:values[0]/100,musicGain:values[1]/100,offsetMs:values[2]});
         b.removeAttribute('aria-busy');
-        if (result !== null) { row.mixed = true; recordingTools(row,back); }
+        if (result !== null) { row.mixed = true; more.close(); recordingTools(row,back); }
       });
     }
     action(more,'导出人声',() => perform('recordExport',{id:row.id,kind:'voice'}));
     if (row.mixed) action(more,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
     action(more,'删除录音',() => {
+      more.close();
       const b = settingsPage('删除录音',() => recordingTools(row,back),'返回作品');
       info(b, '删除这次录制的《'+row.title+'》？');
       action(b,'确认删除',async () => { if (await perform('recordDelete',{id:row.id}) !== null) back(); });
