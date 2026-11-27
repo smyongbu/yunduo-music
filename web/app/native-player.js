@@ -907,20 +907,9 @@
   }
   function renderWorkFields(container,more,row,versions,editor,backingUrl) {
     const body=takeElement('section','take-work-form');
-    const heading = takeElement('div','take-work-heading');
     const manage = container.querySelector('.take-manage');
-    const edit = button('编辑资料',() => {
-      body.hidden = !body.hidden;
-      edit.setAttribute('aria-expanded',String(!body.hidden));
-      if (!body.hidden) fields.title.focus();
-    });
-    edit.setAttribute('aria-expanded','false');
-    edit.setAttribute('aria-controls','take-work-fields');
-    body.id = 'take-work-fields';
-    body.hidden = true;
-    heading.append(edit,manage);
-    body.append(editor);
-    container.append(heading,body);
+    body.append(takeElement('h3','','作品资料'),editor);
+    container.insertBefore(body,manage);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
@@ -946,8 +935,6 @@
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
       if (!work.title) {
         if (more.open) more.close();
-        body.hidden=false;
-        edit.setAttribute('aria-expanded','true');
         fields.title.focus();
         throw Error('请填写歌名');
       }
@@ -963,9 +950,6 @@
       saveButton.disabled=true;
       try {
         await persist();
-        body.hidden=true;
-        edit.setAttribute('aria-expanded','false');
-        edit.focus();
         toast('作品信息已保存');
       } catch(e) { toast(e.message); }
       finally { saveButton.disabled=false; }
