@@ -11,7 +11,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         <div class="take-clocks"><b></b><span></span></div></div>
       </div>
     </div>
-    <div class="take-channels" role="group" aria-label="试听音轨"></div>`;
+    <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>`;
   const find = selector => root.querySelector(selector);
   const range = find('input'), play = find('.take-play'), plot = find('.take-plot');
   const meterLabel = find('.take-scope-head span');
@@ -20,7 +20,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const peaks = new Float32Array(bars.length);
   const tracks = new Map();
   let context, analyser, bins, frame, disposed = false;
-  const selected = new Set(['raw']);
+  let selectedVoice = 'raw';
+  let backingOn = false;
+  const isOn = key => key === 'backing' ? backingOn : selectedVoice === key;
+  function fallback(key) {
+    if (key === 'backing') backingOn = false;
+    else if (key === selectedVoice) selectedVoice = 'raw';
+  }
 
   function addButton(key, label, missing) {
     const button = document.createElement('button');
@@ -28,16 +34,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     button.innerHTML = '<strong></strong><small></small>';
     button.querySelector('strong').textContent = label;
 
-    find('.take-channels').append(button);
+    find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
     tracks.set(key,{button, missing, label});
     button.onclick = () => {
-      if (selected.has(key)) selected.delete(key);
-      else {
-        if (key === 'raw') selected.delete('tuned');
-        if (key === 'tuned') selected.delete('raw');
-        selected.add(key);
-      }
-      if (!selected.size) master.pause();
+      if (key === 'backing') backingOn = !backingOn;
+      else if (selectedVoice === key) return;
+      else selectedVoice = key;
       sync(true);
       render();
     };
@@ -61,9 +63,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     audio.onerror = () => {
       if (disposed || t.audio !== audio) return;
       t.missing = '读取失败';
-      selected.delete(key);
-      if (key === 'tuned') selected.add('raw');
-      if (!selected.size || key === 'raw') master.pause();
+      fallback(key);
+      if (key === 'raw') master.pause();
       sync(true);
       render();
     };
@@ -85,7 +86,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function mix() {
     for (const [key,t] of tracks) {
       if (!t.audio) continue;
-      const volume = !selected.has(key) ? 0 : selected.size === 1 ? 1 :
+      const volume = !isOn(key) ? 0 : !backingOn ? 1 :
         (key === 'backing' ? .45 : key === 'reference' ? .6 : .85);
       if (t.gain) t.gain.gain.value = volume;
       else t.audio.volume = volume;
@@ -110,14 +111,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       if (key === 'raw' || !t.audio) continue;
       const a = t.audio;
       const at = songTrack(key) ? offset + (master.currentTime - delay) * rate : master.currentTime;
-      if (!selected.has(key) || a.error || at < 0 || at >= a.duration) { a.pause(); continue; }
+      if (!isOn(key) || a.error || at < 0 || at >= a.duration) { a.pause(); continue; }
       if (a.readyState < 1) continue;
       if (Math.abs(a.currentTime - at) > (force ? .025 : .12)) a.currentTime = at;
       if (master.paused || master.ended || master.seeking || master.readyState < 3) a.pause();
       else if (a.paused) a.play().catch(e => {
-        if (!disposed && e.name !== 'AbortError' && selected.delete(key)) {
-          if (key === 'tuned') selected.add('raw');
-          if (!selected.size) master.pause();
+        if (!disposed && t.audio === a && e.name !== 'AbortError' && isOn(key)) {
+          fallback(key);
           notify(t.label+'暂时无法播放'); mix(); render();
         }
       });
@@ -152,10 +152,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     range.disabled = !end;
     range.setAttribute('aria-valuetext',clock(master.currentTime)+' / '+clock(end));
     elapsed.textContent = clock(master.currentTime); total.textContent = clock(end);
-    play.disabled = !selected.size || !!master.error;
+    play.disabled = !!master.error;
     for (const [key,t] of tracks) {
       t.button.disabled = !t.audio || !!t.audio.error;
-      t.button.setAttribute('aria-pressed',String(selected.has(key)));
+      t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
       t.button.querySelector('small').textContent = t.button.disabled ? t.missing : '';
     }
     const playing = !master.paused && !master.ended;
