@@ -1030,8 +1030,17 @@
       ] : await Promise.all([store.loadVoice(row.id), store.loadCorrection(row.id)]);
       if (!playerBox.isConnected || !sheet.open) return;
       if (!voice) { playerBox.textContent = '未找到这次录制的人声文件'; return; }
-      const player = recordingPlayer(playerBox, voice, row.example ? Math.min(8,row.duration) : row.duration,
-        {clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast});
+      const stems = sourceSong(row).accompaniment || {};
+      const backingUrl = row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
+      const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
+      const duration = row.example ? Math.min(8,row.duration) : row.duration;
+      const demoStems = row.example && row.example !== 'unavailable';
+      const player = recordingPlayer(playerBox, voice, duration, {
+        clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast,
+        reference:demoStems ? previewAudioBlob(row.index+1,duration) : reference,
+        backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
+        offset:row.offset, rate:row.rate, delay:row.delay
+      });
       releaseRecordingAudio = player.dispose;
       let corrected = newCorrection || savedCorrection;
       row.hasCorrection = !!corrected;
@@ -1053,8 +1062,6 @@
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const songBacking=sourceSong(row).accompaniment?.url;
-      const backingUrl=row.backingUrl?.startsWith('blob:') ? songBacking : row.backingUrl || songBacking;
       const updateVersions=renderWorkFields(body,more,row,versions(),backingUrl);
       body.append(more);
       action(more,'导出原声',() => {
