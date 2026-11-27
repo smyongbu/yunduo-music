@@ -814,10 +814,9 @@
     const header = takeElement('div','take-heading');
     const meta = takeElement('div','take-meta', [recordingDate(row.created) + ' ' + takeTime(row.created),
       time(row.duration), row.example ? '示例 · 可听 ' + Math.min(8,row.duration) + ' 秒' : ''].filter(Boolean).join(' · '));
-    const editor = takeElement('details','take-cover-editor');
-    const toggle = takeElement('summary','take-cover-toggle');
-    toggle.setAttribute('aria-label','更换封面');
-    toggle.tabIndex = 0;
+    const editor = takeElement('div','take-cover-editor');
+    const toggle = takeElement('div','take-cover-toggle');
+
     toggle.append(takeArtwork(row,true),takeElement('span','take-cover-caption','更换封面'));
     const choices = takeElement('div','take-cover-choices');
     choices.setAttribute('role','group');
@@ -877,8 +876,7 @@
         onRecordingChange?.(row.id,{customCover:value});
         if (editor.isConnected && sheet.open) {
           toggle.firstElementChild.replaceWith(takeArtwork(row,true));
-          editor.open = false;
-          toggle.focus({preventScroll:true});
+          pick.focus({preventScroll:true});
           toast(value ? '封面已更换' : '已恢复默认封面');
         }
         status.textContent = '';
@@ -890,18 +888,14 @@
         selection();
       }
     }
-    editor.onkeydown = event => {
-      if (event.key === 'Escape' && editor.open) {
-        event.preventDefault(); event.stopPropagation(); editor.open = false; toggle.focus();
-      }
-    };
     selection();
     header.append(editor,takeElement('h3','',row.work?.title || row.title),meta);
     body.append(header);
   }
-  function workPage(row,back,versions,backingUrl) {
-    const body = recordingPage('编辑与导出作品',back,'返回录音详情');
-    takeHeading(body,row);
+  function renderWorkFields(container,row,versions,backingUrl) {
+    const body=takeElement('section','take-work-form');
+    body.append(takeElement('h3','','编辑与导出作品'));
+    container.append(body);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
@@ -909,7 +903,13 @@
     }
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
-    for (const item of versions) version.add(new Option(item.label,item.key));
+    function updateVersions(items) {
+      const selected=version.value;
+      versions=items;
+      version.replaceChildren(...items.map(item=>new Option(item.label,item.key)));
+      if (items.some(item=>item.key===selected)) version.value=selected;
+    }
+    updateVersions(versions);
     audioField.append(version);
     body.append(audioField);
     const backing = backingUrl && input(body,'加入伴奏','','checkbox');
@@ -922,10 +922,12 @@
       if (native) await request('recordWork',{id:row.id,work});
       else if (!row.example) await (await import('./recorded-songs.js')).saveWork(row.id,work);
       row.work=work;
+      const heading=container.querySelector('.take-heading h3');
+      heading.textContent=work.title;
       return work;
     }
     const saveButton=action(body,'保存作品信息',async()=>{
-      try { await persist(); back(); } catch(e) {feedback.textContent=e.message;}
+      try { await persist(); feedback.textContent="作品信息已保存。"; } catch(e) {feedback.textContent=e.message;}
     });
     const exportButton=action(body,'导出音乐文件（WAV）',async()=>{
       exportButton.disabled=saveButton.disabled=true;
@@ -964,6 +966,7 @@
     });
     exportButton.classList.add('take-work-export');
     body.append(feedback);
+    return updateVersions;
   }
   async function runTakeCorrection(row, voice, store) {
     if (correctionJobs.has(row.id)) return;
@@ -1044,11 +1047,13 @@
 
       const more = document.createElement('div');
       more.className = 'take-more';
-      action(body,'编辑与导出作品',()=>{
-        const versions=[{key:'voice',label:'原声',audio:voice}];
-        if (corrected) versions.unshift({key:'tuned',label:'修音后',audio:corrected});
-        workPage(row,()=>browserRecording(row,back),versions,(row.backingUrl?.startsWith('blob:') ? sourceSong(row).accompaniment?.url : row.backingUrl) || sourceSong(row).accompaniment?.url);
-      });
+      const versions=()=>[
+        ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
+        {key:'voice',label:'原声',audio:voice}
+      ];
+      const songBacking=sourceSong(row).accompaniment?.url;
+      const backingUrl=row.backingUrl?.startsWith('blob:') ? songBacking : row.backingUrl || songBacking;
+      const updateVersions=renderWorkFields(body,row,versions(),backingUrl);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1090,7 +1095,7 @@
       onRecordingChange = (id, changes, result) => {
         if (id !== row.id) return;
         Object.assign(row,changes);
-        if (result) { corrected = result; player.setCorrection(result); }
+        if (result) { corrected = result; player.setCorrection(result); updateVersions(versions()); }
         refresh();
       };
     } catch { if (playerBox.isConnected && sheet.open) playerBox.textContent = '录音读取失败，请返回后重试。'; }
@@ -1111,13 +1116,12 @@
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     const more = document.createElement('div');
     more.className = 'take-more';
-    action(body,'编辑与导出作品',()=>{
-      const versions=[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}];
-      workPage(row,()=>recordingTools(row,back),versions);
-    });
+    renderWorkFields(body,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}]);
     body.append(more);
-    action(more,'混音',() => {
-      const b = settingsPage('混音',() => recordingTools(row,back),'返回作品');
+    {
+      const b = takeElement('section','take-work-form');
+      b.append(takeElement('h3','','混音'));
+      more.append(b);
       const voice = input(b,'人声音量（0–200%）','100','number');
       const music = input(b,'伴奏音量（0–200%）','70','number');
       const offset = input(b,'人声延迟校正（毫秒）','0','number');
@@ -1130,7 +1134,7 @@
         b.removeAttribute('aria-busy');
         if (result !== null) { row.mixed = true; recordingTools(row,back); }
       });
-    });
+    }
     action(more,'导出人声',() => perform('recordExport',{id:row.id,kind:'voice'}));
     if (row.mixed) action(more,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
     action(more,'删除录音',() => {

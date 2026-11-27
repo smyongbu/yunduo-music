@@ -1122,9 +1122,9 @@
   .take-song-title strong {overflow-wrap:anywhere}
   .take-song-title .take-count {flex:none;color:var(--take-muted)}
   .take-song-group + .take-song-group {border-top:1px solid var(--take-surface)}
-  &[data-title="编辑与导出作品"] .tool-field {display:grid;gap:5px;margin:0 0 12px;color:var(--take-muted);font-size:.86rem}
-  &[data-title="编辑与导出作品"] .tool-field :is(input:not([type=checkbox]),select) {width:100%;min-width:0;min-height:48px;box-sizing:border-box;border:1px solid var(--take-line);border-radius:12px;padding:0 13px;background:var(--take-surface);color:var(--take-ink);font:inherit;font-size:1rem}
-  &[data-title="编辑与导出作品"] .tool-field:has(input[type=checkbox]) {display:flex;align-items:center;justify-content:space-between;min-height:48px}
+  .take-work-form .tool-field {display:grid;gap:5px;margin:0 0 12px;color:var(--take-muted);font-size:.86rem}
+  .take-work-form .tool-field :is(input:not([type=checkbox]),select) {width:100%;min-width:0;min-height:48px;box-sizing:border-box;border:1px solid var(--take-line);border-radius:12px;padding:0 13px;background:var(--take-surface);color:var(--take-ink);font:inherit;font-size:1rem}
+  .take-work-form .tool-field:has(input[type=checkbox]) {display:flex;align-items:center;justify-content:space-between;min-height:48px}
   .tool-action.take-work-export {min-height:48px;justify-content:center;background:var(--take-peach);color:var(--take-peach-ink);border-radius:14px}
   .take-day {margin:21px 0 3px;font-size:.9rem;font-weight:500;line-height:1.4;color:var(--take-muted)}
   .take-row {
@@ -1181,7 +1181,6 @@
     position:absolute;right:0;bottom:7px;padding:4px 9px;border:2px solid var(--take-bg);
     border-radius:20px;background:var(--take-peach);color:var(--take-peach-ink);font-size:.76rem;font-weight:500;
   }
-  .take-cover-editor:not([open]) > :not(summary) {display:none}
   .take-cover-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
   .take-cover-choices button {
     display:grid;justify-items:center;align-content:center;gap:6px;min-width:48px;min-height:74px;
