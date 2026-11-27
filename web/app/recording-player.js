@@ -45,8 +45,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     };
   }
   addButton('raw','原声','无录音');
-  addButton('reference','原唱','缺少原唱');
   addButton('tuned','修音','未生成');
+  addButton('reference','原唱','缺少原唱');
   addButton('backing','伴奏','缺少伴奏');
 
   function attach(key, source) {
