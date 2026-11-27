@@ -889,7 +889,7 @@
     header.append(toggle,copy);
     deck.append(header);
     body.append(backdrop,deck,editor);
-    return {deck,editor};
+    return editor;
   }
   function recordingActions(body) {
     const popup=takeElement('dialog','take-export-dialog');
@@ -911,11 +911,10 @@
     popup.addEventListener('keydown',event=>event.stopPropagation());
     return popup;
   }
-  function renderWorkFields(container,more,row,versions,editor,backingUrl) {
+  function renderWorkFields(container,more,row,versions,editor,backingUrl,before=container.querySelector('.take-manage')) {
     const body=takeElement('section','take-work-form');
-    const manage = container.querySelector('.take-manage');
     body.append(takeElement('h3','','作品资料'),editor);
-    container.insertBefore(body,manage);
+    container.insertBefore(body,before);
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
       fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
@@ -1047,9 +1046,9 @@
   }
   async function browserRecording(row, back = recordingsSheet) {
     const body = recordingPage('录音详情',back,'返回我的录音');
-    const {deck,editor} = takeHeading(body,row);
+    const editor = takeHeading(body,row);
     const playerBox = takeElement('section','', '正在读取试听音频…');
-    deck.append(playerBox);
+    body.append(playerBox);
     let newCorrection;
     onRecordingChange = (id, changes, result) => {
       if (id === row.id) { Object.assign(row,changes); if (result) newCorrection = result; }
@@ -1086,14 +1085,14 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
-      body.append(panel);
+      playerBox.before(panel);
 
       const more = recordingActions(body);
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl);
+      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl,playerBox);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1143,7 +1142,7 @@
   }
   function recordingTools(row, back = recordingsSheet){
     const body = recordingPage('录音详情',back,'返回我的录音');
-    const {editor} = takeHeading(body,row);
+    const editor = takeHeading(body,row);
     const panel = takeElement('section','take-correction');
     const head = takeElement('div','take-status-head');
     head.append(takeElement('h3','','录音试听'),takeBadge(row));
