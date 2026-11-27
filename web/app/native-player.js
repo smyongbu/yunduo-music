@@ -529,7 +529,7 @@
   }
   const recordingExamples = native ? [] : [
     ['晚风经过', 192, 'ready'],
-    ['写给明天的歌 · 一次唱到最后一句才放下麦克风的深夜练习', 238, 'available'],
+    ['写给明天的歌', 238, 'available'],
     ['雨后的街道', 3, 'unavailable'],
     ['City Lights (Acoustic Session)', 164, 'ready'],
     ['晚风经过', 188, 'available'],
@@ -715,14 +715,21 @@
       const songGroups = new Map();
       let day;
       const visible = bySong && activeFilter === 'all' ? rows : subsets[activeFilter];
+      const songKeys = new Map(), songCounts = new Map();
+      if (bySong) for (const row of visible) {
+        const songId = row.songId ?? sourceSong(row).id;
+        const key = songId != null ? 'id:' + songId : 'title:' + row.title?.trim();
+        songKeys.set(row,key);
+        songCounts.set(key,(songCounts.get(key) || 0)+1);
+      }
       for (const row of visible) {
+        const key = songKeys.get(row);
+        const grouped = songCounts.get(key)>1;
         const label = recordingDate(row.created);
         const featured = !bySong && activeFilter === 'all' && row === latest;
         let parent = list;
-        if (bySong) {
+        if (grouped) {
           const title = row.title?.trim() || '未命名歌曲';
-          const songId = row.songId ?? sourceSong(row).id;
-          const key = songId != null ? 'id:' + songId : 'title:' + title;
           let group = songGroups.get(key);
           if (!group) {
             const section = takeElement('section','take-song-group');
@@ -736,7 +743,7 @@
           }
           group.count.textContent = ++group.total + ' 条录音';
           parent = group.section;
-        } else if (!featured && day !== label) {
+        } else if (!bySong && !featured && day !== label) {
           list.append(takeElement('h3','take-day',label));
           day = label;
         }
@@ -751,10 +758,10 @@
         const state = takeState(row);
         item.dataset.state = state;
         const copy = takeElement('span','take-copy');
-        copy.append(takeElement('strong','take-name',bySong ? (row.work?.title || label + ' ' + takeTime(row.created)) : (row.work?.title || row.title)));
+        copy.append(takeElement('strong','take-name',grouped ? (row.work?.title || label + ' ' + takeTime(row.created)) : (row.work?.title || row.title)));
         const meta = takeElement('span','take-meta');
-        const stamp = (featured ? label + ' ' : '') + takeTime(row.created);
-        meta.textContent = [bySong ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
+        const stamp = (featured || bySong ? label + ' ' : '') + takeTime(row.created);
+        meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
         copy.append(meta);
         const cue = takeElement('span','take-cue',takeActions[state]);
         cue.append(uiIcon('back'));
@@ -766,7 +773,7 @@
         } else {
           item.append(takeArtwork(row),copy,cue);
         }
-        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,bySong ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
+        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
         if (['ready','running','failed','unavailable','mixed'].includes(state)) {
           meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
         }
