@@ -1181,13 +1181,6 @@
     position:absolute;right:0;bottom:7px;padding:4px 9px;border:2px solid var(--take-bg);
     border-radius:20px;background:var(--take-peach);color:var(--take-peach-ink);font-size:.76rem;font-weight:500;
   }
-  .take-cover-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0 0}
-  .take-cover-choices button {
-    display:grid;justify-items:center;align-content:center;gap:6px;min-width:48px;min-height:74px;
-    padding:6px 1px;border:2px solid transparent;border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.74rem;
-  }
-  .take-cover-choices button[aria-pressed=true] {border-color:var(--take-peach)}
-  .take-heading .take-cover-choices .take-art {--sleeve:40px;margin:0}
   .take-cover-actions {display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0}
   .take-cover-actions button {min-height:48px;padding:0 14px;border-radius:13px;background:var(--take-surface);color:var(--take-ink)}
   .take-cover-actions button:first-child {background:var(--take-peach);color:var(--take-peach-ink)}

@@ -818,16 +818,6 @@
     const toggle = takeElement('div','take-cover-toggle');
 
     toggle.append(takeArtwork(row,true),takeElement('span','take-cover-caption','更换封面'));
-    const choices = takeElement('div','take-cover-choices');
-    choices.setAttribute('role','group');
-    choices.setAttribute('aria-label','内置插画');
-    const options = ['耳机小猫','月夜小屋','草莓磁带','海边帆船'].map((name,index) => {
-      const choice = button('',() => changeCover('preset:' + index));
-      choice.setAttribute('aria-label',name);
-      choice.append(takeArtwork({index}),takeElement('span','',name));
-      choices.append(choice);
-      return choice;
-    });
     const actions = takeElement('div','take-cover-actions');
     const pick = button(native ? '从相册选择' : '选择本地图片', () => native ? changeCover('pick') : file.click());
     const reset = button('恢复默认', () => changeCover(''));
@@ -843,17 +833,13 @@
     const status = takeElement('span','take-cover-status');
     status.setAttribute('role','status');
     actions.append(pick,reset);
-    editor.append(toggle,choices,actions,file,status);
-    function selection() {
-      options.forEach((choice,index) => choice.setAttribute('aria-pressed',String(
-        !row.customCover?.startsWith('photo:') && (!!row.customCover || !originalArt(row)) && index === sleeveIndex(row))));
-      reset.disabled = !row.customCover;
-    }
+    editor.append(toggle,actions,file,status);
+    reset.disabled = !row.customCover;
     let busy = false;
     async function changeCover(value, photo) {
       if (busy) return;
       busy = true;
-      const controls = [...options,pick,reset];
+      const controls = [pick,reset];
       controls.forEach(control => { control.disabled = true; });
       status.textContent = '正在更换封面…';
       try {
@@ -885,10 +871,9 @@
       } finally {
         busy = false;
         controls.forEach(control => { control.disabled = false; });
-        selection();
+        reset.disabled = !row.customCover;
       }
     }
-    selection();
     header.append(editor,takeElement('h3','',row.work?.title || row.title),meta);
     body.append(header);
   }
