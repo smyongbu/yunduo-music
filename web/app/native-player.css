@@ -1202,10 +1202,9 @@
   .take-artist:empty {display:none}
   .take-scope {padding:18px 0 4px;color:var(--take-ink)}
   .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
-  .take-plot {height:64px;margin:8px 0;display:flex;gap:2px;align-items:flex-end;overflow:hidden}
+  .take-plot {height:64px;margin:8px 0;display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden}
   .take-plot i {
-    flex:1;min-width:0;height:3px;
-    background:repeating-linear-gradient(to top,var(--stage-wave) 0 3px,transparent 3px 4px);
+    width:2px;height:0;border-radius:1px;background:var(--player-accent,#00e887);
   }
   .take-transport {display:flex;align-items:center;gap:13px}
   .take-position {position:relative;flex:1;min-width:0}
@@ -1269,7 +1268,8 @@
   --take-bg:#f3f3f8;--take-surface:#ffffff78;--take-raised:#e7e6ef;
   --take-ink:#22212e;--take-muted:#525160;--take-line:#45425238;
   --take-mint:#514589;--take-mint-surface:#e1dcf8;--take-peach:#514589;--take-peach-ink:#fff;
-  --stage-wave:#6c63ac;--stage-shade:linear-gradient(155deg,#f3f3f8ae,#f3f3f8c9 48%,#f3f3f8);
+  --stage-shade:linear-gradient(155deg,#f3f3f8ae,#f3f3f8c9 48%,#f3f3f8);
+  .take-plot i {background:color-mix(in srgb,var(--player-accent,#00e887) 65%,#202329)}
   --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;
   .take-play {background:#393644;color:white}
 }

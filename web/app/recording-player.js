@@ -134,8 +134,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         for (let j=start;j<end;j++) max = Math.max(max,bins[j]);
         level = max/255;
       }
-      const segments = Math.max(1,Math.round(level*16));
-      bars[i].style.height = (segments*4-1)+'px';
+      bars[i].style.height = (level*100)+'%';
     }
   }
   function animate() {
