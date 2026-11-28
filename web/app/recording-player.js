@@ -16,7 +16,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const range = find('input'), play = find('.take-play'), plot = find('.take-plot');
   const meterLabel = find('.take-scope-head span');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
-  const bars = Array.from({length:48}, () => plot.appendChild(document.createElement('i')));
+  const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
   const peaks = new Float32Array(bars.length);
   const tracks = new Map();
   let context, analyser, bins, frame, disposed = false;
@@ -134,7 +134,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         for (let j=start;j<end;j++) max = Math.max(max,bins[j]);
         level = max/255;
       }
-      bars[i].style.height = Math.max(3,level*100)+'%';
+      const segments = Math.max(1,Math.round(level*16));
+      bars[i].style.height = (segments*4-1)+'px';
     }
   }
   function animate() {

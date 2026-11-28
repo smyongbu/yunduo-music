@@ -1202,10 +1202,11 @@
   .take-artist:empty {display:none}
   .take-scope {padding:18px 0 4px;color:var(--take-ink)}
   .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
-  .take-plot {height:52px;margin:8px 0 2px;display:flex;gap:2px;align-items:center;overflow:hidden;
-    background:linear-gradient(var(--take-line),var(--take-line)) center/100% 1px no-repeat}
-  .take-plot i {background:var(--stage-wave);flex:1;min-width:0;height:3%;border-radius:2px}
-  .take-player[data-playing=true] .take-plot {align-items:flex-end}
+  .take-plot {height:64px;margin:8px 0;display:flex;gap:2px;align-items:flex-end;overflow:hidden}
+  .take-plot i {
+    flex:1;min-width:0;height:3px;
+    background:repeating-linear-gradient(to top,var(--stage-wave) 0 3px,transparent 3px 4px);
+  }
   .take-transport {display:flex;align-items:center;gap:13px}
   .take-position {position:relative;flex:1;min-width:0}
   .take-position input[type=range] {
