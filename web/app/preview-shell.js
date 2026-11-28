@@ -30,6 +30,11 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
   const guide=document.querySelector('.preview-guide');
   if(!guide)return;
+  const correction=document.createElement('button');
+  correction.type='button';
+  correction.textContent='歌曲修音';
+  correction.onclick=()=>window.dispatchEvent(new CustomEvent('karaoke-dev-test',{detail:'recording-correction'}));
+  guide.querySelector('[data-state="empty"]').after(correction);
   const section=document.createElement('section');
   section.className='dev-test-panel';
   const heading=document.createElement('h2');heading.textContent='功能测试';

@@ -200,6 +200,14 @@
   }
   if(!native)window.addEventListener('karaoke-dev-test',event=>{
     if(event.detail==='notification')previewNotification();
+    if(event.detail==='recording-correction'){
+      setPreviewState('library');
+      closeLibraryDrawer();
+      browserRecording({
+        id:'preview-correction-' + crypto.randomUUID(), title:'晚风经过',
+        duration:8, example:'available', index:0, created:Date.now()
+      });
+    }
   });
   function syncCurrentSong(){
     const library=appRoot.querySelector('#libraryPage');
@@ -545,7 +553,7 @@
     created:Date.now() - (index * 5 * 3600 + 90) * 1000
   }));
   const recordingLabels = {
-    ready:'已修音', available:'待修音', unavailable:'缺少参考', failed:'修音失败',
+    ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
     running:'修音中', original:'仅原声', mixed:'已有混音'
   };
   const correctionJobs = new Set();
@@ -1116,7 +1124,10 @@
         info(confirm, '删除这次录制的《'+row.title+'》？');
         action(confirm,'确认删除',async () => {
           try {
-            if (row.example) recordingExamples.splice(recordingExamples.indexOf(row),1);
+            if (row.example) {
+              const index = recordingExamples.indexOf(row);
+              if (index >= 0) recordingExamples.splice(index,1);
+            }
             else await store.deleteTake(row.id);
             back();
           } catch { toast('删除录音失败'); }
@@ -1129,7 +1140,7 @@
         const descriptions = {
           ready:'修音已完成，可以切换原声和修音版试听。',
           available:row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
-          running:row.example ? '正在模拟修音，可返回列表查看状态。' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
+          running:row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
           unavailable:'录制时缺少参考人声。用已分离原唱的歌曲跟唱，即可修音。'
         };
