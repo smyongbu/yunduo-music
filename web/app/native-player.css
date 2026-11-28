@@ -1234,6 +1234,7 @@
   #toolBody > .take-work-form h3 {margin:0 0 6px;color:var(--take-ink);font-size:1rem}
   .tool-action.take-manage {width:100%;min-height:48px;margin-top:14px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center}
   .take-work-form > .tool-action {text-align:center;color:var(--take-mint);min-height:48px}
+  .take-work-form > .take-work-export {margin-top:6px;color:var(--take-peach-ink)}
   #toolBody > .take-work-form :is(.take-cover-editor,.tool-field) {
     display:grid;grid-template-columns:3.3em minmax(0,1fr);align-items:center;column-gap:8px;
     min-height:50px;margin:0;padding:0 4px;border-bottom:1px solid var(--take-line);

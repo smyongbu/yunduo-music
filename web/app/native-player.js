@@ -840,7 +840,7 @@
     };
     const status = takeElement('span','take-cover-status');
     status.setAttribute('role','status');
-    actions.append(pick,reset);
+    actions.append(toggle,pick,reset);
     editor.append(takeElement('span','take-field-label','封面'),actions,file,status);
     reset.disabled = !row.customCover;
     let busy = false;
@@ -884,9 +884,12 @@
       }
     }
     const copy = takeElement('div','take-identity');
-    const artist = takeElement('div','take-artist',row.work?.artist ?? row.artist ?? sourceSong(row).artist ?? '');
-    copy.append(takeElement('h3','',row.work?.title || row.title),artist,meta);
-    header.append(toggle,copy);
+    const source = sourceSong(row);
+    const credits = [row.artist || source.artist,row.album || source.album].filter(Boolean).join(' · ');
+    const artist = takeElement('div','take-artist',credits ? '原曲 · ' + credits : '原曲');
+    copy.append(takeElement('h3','',row.title || source.title),artist,meta);
+    header.append(takeArtwork({...row,customCover:''}),copy);
+    deck.setAttribute('aria-label','原曲信息');
     deck.append(header);
     body.append(backdrop,deck,editor);
     return editor;
@@ -911,23 +914,26 @@
     popup.addEventListener('keydown',event=>event.stopPropagation());
     return popup;
   }
-  function renderWorkFields(container,more,row,versions,editor,backingUrl,before=container.querySelector('.take-manage')) {
+  function renderWorkFields(container,more,row,versions,editor,backingUrl) {
     const body=takeElement('section','take-work-form');
-    body.append(takeElement('h3','','作品资料'),editor);
-    container.insertBefore(body,before);
+    body.append(takeElement('h3','','我的歌曲信息'),editor);
+    container.insertBefore(body,container.querySelector('.take-manage'));
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
-      fields[key] = input(body,label,row.work?.[key] ?? row[key] ?? source[key] ?? '');
+      const initial = key === 'artist' ? '' : row[key] ?? source[key] ?? '';
+      fields[key] = input(body,label,row.work?.[key] ?? initial);
       fields[key].maxLength=200;
-      if (key !== 'title') fields[key].placeholder='未填写';
+      if (key !== 'title') fields[key].placeholder=key === 'artist' ? '填写你的名字' : '未填写';
     }
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
+    let chosenVersion=false;
+    version.onchange=()=>{ chosenVersion=true; };
     function updateVersions(items) {
       const selected=version.value;
       versions=items;
       version.replaceChildren(...items.map(item=>new Option(item.label,item.key)));
-      if (items.some(item=>item.key===selected)) version.value=selected;
+      if (chosenVersion && items.some(item=>item.key===selected)) version.value=selected;
     }
     updateVersions(versions);
     audioField.append(version);
@@ -946,12 +952,9 @@
       if (native) await request('recordWork',{id:row.id,work});
       else if (!row.example) await (await import('./recorded-songs.js')).saveWork(row.id,work);
       row.work=work;
-      const heading=container.querySelector('.take-heading h3');
-      heading.textContent=work.title;
-      container.querySelector('.take-artist').textContent=work.artist;
       return work;
     }
-    const saveButton=action(body,'保存资料',async()=>{
+    const saveButton=action(body,'仅保存资料',async()=>{
       saveButton.disabled=true;
       try {
         await persist();
@@ -960,7 +963,8 @@
       finally { saveButton.disabled=false; }
     });
     const exportButton=action(more,'导出音乐文件（WAV）',async()=>{
-      exportButton.disabled=saveButton.disabled=true;
+      publish.disabled=exportButton.disabled=saveButton.disabled=true;
+      publish.textContent='正在生成音乐文件…';
       try {
         feedback.textContent='正在准备音乐文件…';
         const work=await persist();
@@ -991,14 +995,20 @@
           download(name,await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags));
         }
         feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
+        if (!more.open) toast(feedback.textContent);
       } catch(e) {
         const message=e.message || '导出失败，请重试。';
         if (more.open) feedback.textContent=message;
         else toast(message);
       }
-      finally { exportButton.disabled=saveButton.disabled=false; }
+      finally {
+        publish.textContent='保存为我的歌曲（WAV）';
+        publish.disabled=exportButton.disabled=saveButton.disabled=false;
+      }
     });
     exportButton.classList.add('take-work-export');
+    const publish=action(body,'保存为我的歌曲（WAV）',()=>exportButton.click());
+    publish.classList.add('take-work-export');
     more.append(feedback);
     return updateVersions;
   }
@@ -1079,7 +1089,7 @@
 
       const panel = takeElement('section','take-correction');
       const statusHead = takeElement('div','take-status-head');
-      statusHead.append(takeElement('h3','','AI 修音'),takeBadge(row));
+      statusHead.append(takeElement('h3','','AI 人声修音'),takeBadge(row));
       const message = takeElement('p','take-description');
       panel.setAttribute('aria-live','polite');
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
@@ -1092,7 +1102,7 @@
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl,playerBox);
+      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl);
       body.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -1114,11 +1124,10 @@
       });
       function refresh() {
         const state = takeState(row);
-        panel.hidden = state === 'ready';
         panel.dataset.state = state;
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
-          ready:'切换原声和修音后，播放位置会保留。',
+          ready:'修音已完成，可以切换原声和修音版试听。',
           available:row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
           running:row.example ? '正在模拟修音，可返回列表查看状态。' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
