@@ -282,21 +282,28 @@
 }
 #phoneApp .queue-rows { list-style:none; padding:0; margin:0; }
 #phoneApp .queue-task {
-  display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:8px 12px;
+  display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:8px 12px;
   align-items:center; padding:10px 4px; border-bottom:1px solid #80808026;
 }
-#phoneApp .queue-mark {
-  display:grid; place-items:center; height:32px; color:var(--player-muted);
-  font-size:14px; font-variant-numeric:tabular-nums;
+#phoneApp #musicTools {
+  .take-art {--sleeve:48px;display:block;position:relative;width:var(--sleeve);height:var(--sleeve);flex:none;isolation:isolate}
+  .take-sleeve {
+    position:absolute;inset:0;z-index:1;border-radius:11px;background:#edbb84 url('take-sleeves.jpg') 0 0/200% 200% no-repeat;
+    box-shadow:inset 0 0 0 1px #ffffff30;
+  }
+  .take-art[data-cover="1"] .take-sleeve {background-position:100% 0}
+  .take-art[data-cover="2"] .take-sleeve {background-position:0 100%}
+  .take-art[data-cover="3"] .take-sleeve {background-position:100% 100%}
+  .take-sleeve img {display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 }
-#phoneApp .queue-mark .ui-icon { width:20px; height:20px; }
+#phoneApp .queue-position {color:var(--player-muted);font-size:12px;white-space:nowrap}
 #phoneApp .queue-copy strong { display:block; overflow-wrap:anywhere; font-size:15px; line-height:1.4; }
 #phoneApp .queue-copy small { display:block; margin-top:2px; color:var(--player-muted); font-size:12px; }
 #phoneApp .queue-progress-task {
   padding:16px 14px; border:1px solid #295646; border-radius:12px;
   background:#122b22; color:#f4faf6; margin-bottom:4px;
 }
-#phoneApp .queue-progress-task .queue-mark, #phoneApp .queue-percent {color:#66edac}
+#phoneApp .queue-percent {color:#66edac}
 #phoneApp .queue-progress-task small {color:#b1c9bb}
 #phoneApp .queue-percent { font-size:22px; font-variant-numeric:tabular-nums; }
 #phoneApp .queue-bar { grid-column:1/-1; appearance:none; width:100%; height:4px; border:0; border-radius:4px; overflow:hidden; }
@@ -1136,15 +1143,6 @@
   .take-filters button[aria-pressed=true] {color:var(--take-peach-ink)}
   .take-filters button[aria-pressed=true]::before {background:var(--take-peach)}
   .take-count {font-size:.75rem;font-weight:400;font-variant-numeric:tabular-nums}
-  .take-art {--sleeve:48px;display:block;position:relative;width:var(--sleeve);height:var(--sleeve);flex:none;isolation:isolate}
-  .take-sleeve {
-    position:absolute;inset:0;z-index:1;border-radius:11px;background:#edbb84 url('take-sleeves.jpg') 0 0/200% 200% no-repeat;
-    box-shadow:inset 0 0 0 1px #ffffff30;
-  }
-  .take-art[data-cover="1"] .take-sleeve {background-position:100% 0}
-  .take-art[data-cover="2"] .take-sleeve {background-position:0 100%}
-  .take-art[data-cover="3"] .take-sleeve {background-position:100% 100%}
-  .take-sleeve img {display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
   .take-vinyl {
     position:absolute;width:94%;height:94%;top:3%;left:28%;border-radius:50%;
     background:radial-gradient(circle,#322536 0 3%,#f0a58e 3.5% 22%,transparent 22.5%),
@@ -1312,13 +1310,20 @@
 }
 #phoneApp #musicTools.import-page audio {width:100%}
 
+#phoneApp #libraryMenu {
+  transform:translateX(-15px);
+}
 #phoneApp .preparation-flight {
   position:absolute;
   z-index:5;
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border-radius:50%;
   pointer-events:none;
-  white-space:nowrap;
-  padding:5px 10px;
-  border-radius:8px;
-  color:#101813;
-  background:var(--player-accent,#00e887);
+  color:var(--player-accent,#00e887);
+  background:#153329;
+  box-shadow:inset 0 0 0 1px #387359;
 }
+#phoneApp .preparation-flight .ui-icon{width:17px;height:17px}

@@ -1505,15 +1505,24 @@
     const dy=(target.top+target.height/2-bounds.top)/scale-y;
     const cue=document.createElement('span');
     cue.className='preparation-flight';
-    cue.textContent=button.textContent;
+    cue.append(uiIcon('note'));
     cue.setAttribute('aria-hidden','true');
     cue.style.left=x+'px';
     cue.style.top=y+'px';
     layer.append(cue);
-    const flight=cue.animate([
-      {transform:'translate(-50%, -50%)',opacity:1},
-      {transform:'translate(-50%, -50%) translate('+dx+'px,'+dy+'px) scale(.12)',opacity:0}
-    ],{duration:460,easing:'cubic-bezier(.38,0,.55,1)'});
+    // A quadratic arc rises first, then converges on the menu.
+    const frames=Array.from({length:25},(_,index)=>{
+      const t=index/24;
+      const along=t*t;
+      const bend=2*(1-t)*t;
+      const left=dx*(along+.14*bend);
+      const top=dy*along+(dy*.82-18)*bend;
+      return {
+        transform:`translate(-50%, -50%) translate(${left}px, ${top}px) scale(${1-.74*along})`,
+        opacity:Math.min(1,(1-t)*5)
+      };
+    });
+    const flight=cue.animate(frames,{duration:510,easing:'cubic-bezier(.35,.04,.22,1)'});
     flight.onfinish=flight.oncancel=()=>cue.remove();
   }
 
@@ -1649,10 +1658,10 @@
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
   const queueKinds = {
-    separation: ['分离人声与伴奏', 'recordings'],
-    pitch: ['分析原唱音高', 'note'],
-    lyrics: ['生成或对齐歌词', 'lyric'],
-    correction: ['修正演唱音准', 'tune']
+    separation: '分离人声与伴奏',
+    pitch: '分析原唱音高',
+    lyrics: '生成或对齐歌词',
+    correction: '修正演唱音准'
   };
   const queueExamples = [
     {title:'午后练习', kind:'separation', percent:42, state:'running'},
@@ -1676,7 +1685,7 @@
           ? Math.floor(Math.max(0, Math.min(1, Number(active.progress)||0))*100) : undefined});
     }
     for (const [kind,jobs] of [['pitch',referenceJobs],['lyrics',lyricJobs],['correction',correctionJobs]]) {
-      for (const song of jobs.values()) tasks.push({id:song.id, title:song.title, kind, state:'running', simulated:!!song.example});
+      for (const song of jobs.values()) tasks.push({id:song.id, title:song.title, media:song, kind, state:'running', simulated:!!song.example});
     }
     for (const song of waiting) tasks.push({id:song.songId ?? song.id, title:songTitle(song), kind:'separation', state:'waiting', simulated:!native});
     return tasks;
@@ -1686,7 +1695,14 @@
     const body = $('#toolBody');
     const current = preparationTasks();
     const demo = !native && !current.length;
-    const tasks = demo ? queueExamples : current;
+    let tasks = current;
+    if (demo) {
+      const withCovers = tracks.filter(song => song.cover);
+      const samples = [...withCovers, ...tracks.filter(song => !song.cover)];
+      let nextSong = 0;
+      tasks = queueExamples.map(task => task.kind === 'correction' ? task :
+        {...task, media:samples[nextSong++]});
+    }
     body.replaceChildren();
     if (!tasks.length) {
       info(body,'当前没有处理或等待的任务');
@@ -1712,27 +1728,34 @@
       const list = takeElement(state === 'waiting'?'ol':'ul','queue-rows');
       Array.from(groups.values()).forEach((steps,index) => {
         const task = steps[0];
-        const icon = queueKinds[task.kind][1];
+        const recording = task.kind === 'correction';
+        const media = task.media || tracks.find(song => String(song.id) === String(task.id)) || task;
         const progress = Number.isFinite(task.percent);
         const row = takeElement('li','queue-task' + (progress?' queue-progress-task':''));
-        const mark = takeElement('span','queue-mark');
-        if (state === 'waiting') mark.textContent = String(index + 1).padStart(2,'0');
-        else mark.append(uiIcon(icon));
+        const art = recording ? takeArtwork(media) : takeElement('span','mini-cover');
+        if (!recording) cover(art,media);
         const copy = takeElement('div','queue-copy');
-        const name = takeElement('strong','',task.title);
+        const name = takeElement('strong','',recording ? task.title : displaySongTitle(media));
         name.dataset.userText = '';
         copy.append(name);
+        const artist = media.artist || (recording ? sourceSong(media).artist : '');
+        if (artist) {
+          const credits = takeElement('small','queue-artist',artist);
+          credits.dataset.userText = '';
+          copy.append(credits);
+        }
         for (const step of steps) {
-          const label = queueKinds[step.kind][0];
+          const label = queueKinds[step.kind];
           const detail = state === 'waiting' ? '等待'+label : label;
           copy.append(takeElement('small','',[detail,step.detail,step.simulated?'模拟':''].filter(Boolean).join(' · ')));
         }
-        row.append(mark,copy);
+        row.append(art,copy);
+        if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
         if (progress) {
           row.append(takeElement('strong','queue-percent',task.percent+'%'));
           const bar = takeElement('progress','queue-bar');
           bar.max=100; bar.value=task.percent;
-          bar.setAttribute('aria-label',task.title+'分离进度');
+          bar.setAttribute('aria-label',name.textContent+'分离进度');
           row.append(bar);
         }
         list.append(row);
