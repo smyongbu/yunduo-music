@@ -849,16 +849,16 @@
 #phoneApp #musicLyricPanel { user-select:none; }
 #phoneApp #lyricPlayhead:not([hidden]) {
   grid-area:3/1; place-self:start end; position:relative; top:19%; transform:translateY(-50%); z-index:2;
-  display:flex; align-items:center; justify-content:center; gap:4px; min-width:70px; min-height:48px;
+  display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:78px; min-height:48px;
   padding:0 8px 0 16px; border:0; background:transparent; color:#fff; isolation:isolate;
-  font:400 13px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  font:400 11px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
 }
 #phoneApp #lyricPlayhead::before {
-  content:""; position:absolute; inset:10px 0; z-index:-1; border-radius:0 5px 5px 0;
-  clip-path:polygon(0 50%, 12px 0, 100% 0, 100% 100%, 12px 100%); background:#354452;
+  content:""; position:absolute; inset:14px 0; z-index:-1; border-radius:0 3px 3px 0;
+  clip-path:polygon(0 50%, 16px 0, 100% 0, 100% 100%, 16px 100%); background:#354452;
 }
 #phoneApp #lyricPlayhead:active::before { background:#425363; }
-#phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel { padding-right:78px; }
+#phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel { padding-right:84px; }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button span { background:none; color:rgba(209,222,241,.46); }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button.scrub-selected span { color:white; }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::before{height:calc(19% - 1.5em)}
