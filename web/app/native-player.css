@@ -269,6 +269,7 @@
 }
 #phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
 
+#phoneApp #libraryMenu .queue-drawer-count,
 #phoneApp #libraryDrawer .queue-drawer-count { margin-left:auto; width:auto; min-width:22px; line-height:22px; padding:0 6px; border-radius:999px; background:#63eaa6; color:#092719; font-weight:700; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
 #phoneApp .queue-section { margin: 18px 0 24px; }
 #phoneApp .queue-heading {
@@ -1322,6 +1323,8 @@
 #phoneApp #libraryMenu {
   transform:translateX(-15px);
 }
+#phoneApp #libraryMenu { position:relative; }
+#phoneApp #libraryMenu .queue-drawer-count { position:absolute; top:0; right:0; min-width:17px; line-height:17px; padding:0 3px; font-size:10px; pointer-events:none; }
 .preparation-flight {
   position:fixed;
   z-index:10000;

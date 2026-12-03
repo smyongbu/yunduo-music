@@ -1709,16 +1709,22 @@
     const demo = !native && !current.length;
     const visibleTasks = demo ? queueExamples : current;
     const count = visibleTasks.filter(task => task.state !== 'held').length;
-    let badge = entry.querySelector('.queue-drawer-count');
-    if (count && !badge) {
-      badge = takeElement('span','queue-drawer-count');
-      entry.append(badge);
+    const menu = $('#libraryMenu');
+    const description = count+(demo?' 项模拟任务':' 项待处理任务');
+    for (const button of [entry,menu]) {
+      let badge = button.querySelector('.queue-drawer-count');
+      if (count && !badge) {
+        badge = takeElement('span','queue-drawer-count');
+        button.append(badge);
+      }
+      if (badge) {
+        badge.hidden = !count;
+        badge.textContent = count || '';
+        badge.setAttribute('aria-label',description);
+      }
     }
-    if (badge) {
-      badge.hidden = !count;
-      badge.textContent = count || '';
-      badge.setAttribute('aria-label',count+(demo?' 项模拟任务':' 项待处理任务'));
-    }
+    if (count) menu.setAttribute('aria-description',description);
+    else menu.removeAttribute('aria-description');
     if (!sheet.open || sheet.dataset.title !== '排队列表') return;
     const body = $('#toolBody');
     let tasks = current;
