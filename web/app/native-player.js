@@ -1264,11 +1264,8 @@
     else if(libraryScope==='recent')songs.sort((a,b)=>(b.modified||0)-(a.modified||0));
     else songs.sort((a,b)=>sortDirection*(sortKey==='duration'?(a.duration||0)-(b.duration||0):String(a[sortKey]||'').localeCompare(String(b[sortKey]||''),'zh-CN')));
     if(filter){if(filter.type==='playlist'){const list=listRows.find(l=>l.id===filter.id);songs=songs.filter(t=>(list?.songs||[]).includes(t.id));const order=playlistSort[filter.id];if(order)songs.sort((a,b)=>order.direction*(order.key==='duration'?(a.duration||0)-(b.duration||0):String(a[order.key]||'').localeCompare(String(b[order.key]||''),'zh-CN')));else songs.sort((a,b)=>(list?.songs||[]).indexOf(a.id)-(list?.songs||[]).indexOf(b.id));}else songs=songs.filter(t=>t[filter.type]===filter.id)}
-    if(!listenOnly && category()==='songs' && libraryScope==='all' && !filter){
-      const unclassified = /^(?:<unknown>|unknown|未知(?:歌手|专辑|流派)?|本地导入|未分类|无分类)?$/i;
-      const hasCategory = song => [song.artist, song.album, song.genre]
-        .some(value => !unclassified.test(String(value ?? '').trim()));
-      songs.sort((a,b) => Number(hasCategory(b)) - Number(hasCategory(a)));
+    if(!listenOnly){
+      songs.sort((a,b) => Number(hasPlayableAccompaniment(b)) - Number(hasPlayableAccompaniment(a)));
     }
     if(category()==='ready')songs=songs.filter(song=>song.accompaniment?.status==='ready');
     return songs;
