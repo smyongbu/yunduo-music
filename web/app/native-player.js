@@ -166,7 +166,7 @@
   lyricPlayhead.id = 'lyricPlayhead';
   lyricPlayhead.hidden = true;
   const headTime = document.createElement('span');
-  lyricPlayhead.append(headTime);
+  lyricPlayhead.append(uiIcon('play'), headTime);
   lyricPanel.after(lyricPlayhead);
   new MutationObserver(() => { if (musicPage.hidden) clearLyricPreview(); })
     .observe(musicPage, {attributes:true, attributeFilter:['hidden']});
@@ -186,8 +186,15 @@
     headTime.textContent = time(lyricSeconds(row));
     lyricPlayhead.setAttribute('aria-label', '从 ' + headTime.textContent + ' 播放');
   }
+  function lyricSelectionBaseline() {
+    const panel = lyricPanel.getBoundingClientRect();
+    const head = lyricPlayhead.getBoundingClientRect();
+    const scale = panel.height / lyricPanel.offsetHeight || 1;
+    // 预览缩放时，选中句仍位于播放头左上方。
+    return (head.top + head.height / 2 - panel.top - musicPage.getBoundingClientRect().width * .052) / scale;
+  }
   function alignLyric(row) {
-    lyricPanel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricPanel.clientHeight*.19, behavior:'instant'});
+    lyricPanel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricSelectionBaseline(), behavior:'instant'});
   }
   function clearLyricPreview() {
     selectedLyric?.classList.remove('scrub-selected');
@@ -508,7 +515,7 @@
       }
       const scale = lyricPanel.getBoundingClientRect().height / lyricPanel.offsetHeight || 1;
       lyricPanel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
-      const focus = lyricPanel.scrollTop + lyricPanel.clientHeight * .19;
+      const focus = lyricPanel.scrollTop + lyricSelectionBaseline();
       const rows = lyricPanel.children;
       let low = 0, high = rows.length-1;
       // 以相邻两行中心的中点划分选区，换行和翻译都会改变行高。
@@ -2237,7 +2244,7 @@
       }
       appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
-        if(el.matches('#homePage.scoring-stage .mode button,#homePage .stage-tool,.lyrics[data-style=apple] p,#musicLyricPanel button,#musicTitle,#musicArtist,#musicAlbum')) {
+        if(el.matches('#homePage.scoring-stage .mode button,#homePage .stage-tool,.lyrics[data-style=apple] p,#musicLyricPanel button,#lyricPlayhead,#musicTitle,#musicArtist,#musicAlbum')) {
           el.style.removeProperty('font-size');
           return;
         }
