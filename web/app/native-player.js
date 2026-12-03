@@ -1269,6 +1269,7 @@
     if(category()==='ready')songs=songs.filter(song=>song.accompaniment?.status==='ready');
     return songs;
   }
+  const preparingRows=new Set();
   let lastLibraryView;
   renderLibrary = function(){
     drawLibrary();
@@ -1303,6 +1304,7 @@
     $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='打开左上角菜单，选择“导入音乐”。';$('#libraryImport').hidden=true;
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
+      if(preparingRows.has(String(song.id)))row.classList.add('preparation-source');
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
@@ -1490,49 +1492,70 @@
       }
     }catch{status.textContent='无法读取歌曲音频。'}
   }
-  function animatePreparationShortcut(songId){
-    const artwork=$('#libraryList').querySelector('[data-song-id="'+CSS.escape(String(songId))+'"] .mini-cover');
-    if(!artwork?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const layer=sheet.parentElement;
-    const bounds=layer.getBoundingClientRect();
-    const source=artwork.getBoundingClientRect();
+  async function animatePreparationShortcut(songId){
+    const id=String(songId);
+    const selector='[data-song-id="'+CSS.escape(id)+'"]';
+    const list=$('#libraryList');
+    const row=list.querySelector(selector);
+    if(!row?.animate || preparingRows.has(id) || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const bounds=appRoot.getBoundingClientRect();
+    const source=row.getBoundingClientRect();
     const target=$('#libraryMenu').getBoundingClientRect();
-    if(!bounds.width || !target.width)return;
-    const scale=bounds.width/layer.clientWidth;
-    const x=(source.left+source.width/2-bounds.left)/scale;
-    const y=(source.top+source.height/2-bounds.top)/scale;
-    const dx=(target.left+target.width/2-bounds.left)/scale-x;
-    const dy=(target.top+target.height/2-bounds.top)/scale-y;
-    const cue=document.createElement('span');
+    if(!bounds.width || !source.width || !target.width)return;
+    const scale=bounds.width/appRoot.offsetWidth;
+    const x=source.left+source.width/2;
+    const y=source.top+source.height/2;
+    const dx=(target.left+target.width/2-x)/scale;
+    const dy=(target.top+target.height/2-y)/scale;
+
+    const cue=document.createElement('div');
     cue.className='preparation-flight';
-    cue.append(uiIcon('note'));
+    cue.inert=true;
     cue.setAttribute('aria-hidden','true');
-    cue.style.left=(source.left+source.width/2)+'px';
-    cue.style.top=(source.top+source.height/2)+'px';
-    document.body.append(cue);
-    const frames=Array.from({length:25},(_,index)=>{
-      const t=index/24;
-      const along=t*t;
-      const bend=2*(1-t)*t;
-      const left=dx*(along+.14*bend)+Math.min(116,Math.abs(dy)*.52)*bend;
-      const top=dy*along+(dy*.82-18)*bend;
-      return {
-        offset:.15+.85*t,
-        transform:`translate(-50%, -50%) translate(${left*scale}px, ${top*scale}px) scale(${scale*(1.08-.66*along)})`,
-        opacity:Math.min(1,(1-t)*10)
-      };
-    });
-    frames.unshift({offset:0,transform:`translate(-50%, -50%) scale(${scale*.68})`,opacity:1});
-    const flight=cue.animate(frames,{duration:760,easing:'cubic-bezier(.28,.06,.38,1)'});
-    flight.oncancel=()=>cue.remove();
-    flight.onfinish=()=>{
-      cue.remove();
+    cue.style.left=((x-bounds.left)/scale+appRoot.scrollLeft)+'px';
+    cue.style.top=((y-bounds.top)/scale+appRoot.scrollTop)+'px';
+    const snapshot=row.cloneNode(true);
+    snapshot.removeAttribute('data-song-id');
+    snapshot.style.width=row.offsetWidth+'px';
+    snapshot.style.height=row.offsetHeight+'px';
+    snapshot.style.padding=getComputedStyle(row).padding;
+    const note=uiIcon('note');
+    cue.append(snapshot,note);
+    appRoot.append(cue);
+    preparingRows.add(id);
+    row.classList.add('preparation-source');
+
+    try{
+      const collapse={duration:330,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
+      snapshot.animate([{opacity:1,scale:'1'},{opacity:0,scale:'.56'}],collapse);
+      note.animate([{opacity:0,offset:0},{opacity:0,offset:.45},{opacity:1,offset:1}],collapse);
+      await cue.animate([
+        {width:source.width/scale+'px',height:source.height/scale+'px',borderRadius:'6px',backgroundColor:'#1b2520'},
+        {width:'38px',height:'38px',borderRadius:'19px',backgroundColor:'#48f5a4'}
+      ],collapse).finished;
+
+      const frames=Array.from({length:25},(_,index)=>{
+        const t=index/24;
+        const along=t*t;
+        const bend=2*(1-t)*t;
+        const left=dx*(along+.14*bend)+Math.min(116,Math.abs(dy)*.52)*bend;
+        const top=dy*along+(dy*.82-18)*bend;
+        return {
+          transform:`translate(-50%, -50%) translate(${left}px,${top}px) scale(${1-.58*along})`,
+          opacity:Math.min(1,(1-t)*10)
+        };
+      });
+      await cue.animate(frames,{duration:640,easing:'cubic-bezier(.28,.06,.38,1)',fill:'forwards'}).finished;
       $('#libraryMenu svg').animate([
         {transform:'scale(1)',color:'inherit'},
         {transform:'scale(1.2)',color:'var(--player-accent,#00e887)',offset:.35},
         {transform:'scale(1)',color:'inherit'}
       ],{duration:240,easing:'ease-out'});
-    };
+    }finally{
+      cue.remove();
+      preparingRows.delete(id);
+      list.querySelector(selector)?.classList.remove('preparation-source');
+    }
   }
 
   function songActions(song, anchor){

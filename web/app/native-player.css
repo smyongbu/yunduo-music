@@ -1325,17 +1325,21 @@
 }
 #phoneApp #libraryMenu { position:relative; }
 #phoneApp #libraryMenu .queue-drawer-count { position:absolute; top:0; right:0; min-width:17px; line-height:17px; padding:0 3px; font-size:10px; pointer-events:none; }
-.preparation-flight {
-  position:fixed;
+#phoneApp .preparation-source{opacity:0}
+#phoneApp .preparation-flight {
+  position:absolute;
   z-index:10000;
-  display:grid;
-  place-items:center;
-  width:38px;
-  height:38px;
-  border-radius:50%;
+  transform:translate(-50%,-50%);
+  overflow:hidden;
   pointer-events:none;
-  color:#062116;
   background:#48f5a4;
-  box-shadow:0 2px 8px #0007, inset 0 0 0 1px #abffda;
+  box-shadow:inset 0 0 0 1px #82ffc56b;
 }
-.preparation-flight .ui-icon{width:23px;height:23px;fill:currentColor}
+#phoneApp .preparation-flight > .library-song,
+#phoneApp .preparation-flight > .ui-icon {
+  position:absolute;
+  left:50%;
+  top:50%;
+  translate:-50% -50%;
+}
+#phoneApp .preparation-flight > .ui-icon{width:23px;height:23px;fill:#062116;opacity:0}
