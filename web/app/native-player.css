@@ -94,9 +94,11 @@
 
 #phoneApp {
  .library-header-leading{display:flex;align-items:center;gap:10px;min-width:0}
- .karaoke-mode-badge{display:inline-flex;align-items:center;gap:6px;color:var(--player-accent,#00e887);font-size:13px;white-space:nowrap}
- .karaoke-mode-badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
- .karaoke-mode-badge[hidden]{display:none}
+ .karaoke-mode-toggle{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 4px;border:0;background:transparent;color:inherit;font-size:13px;white-space:nowrap}
+ .karaoke-switch-track{display:inline-flex;align-items:center;width:28px;height:16px;padding:2px;border-radius:999px;background:#55585e;color:#fff}
+ .karaoke-switch-track::before{content:'';width:12px;height:12px;border-radius:50%;background:currentColor}
+ .karaoke-mode-toggle[aria-checked="true"]{color:var(--player-accent,#00e887)}
+ .karaoke-mode-toggle[aria-checked="true"] .karaoke-switch-track{justify-content:flex-end;background:var(--player-accent,#00e887);color:#102018}
 }
 
 #phoneApp[data-ui-theme="black"],#phoneApp[data-ui-theme="dark"]{color-scheme:dark}

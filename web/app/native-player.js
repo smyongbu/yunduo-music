@@ -1398,6 +1398,10 @@
   }
   function installControls(){
     $('#songSearch').oninput=()=>renderLibrary();
+    $('#karaokeModeToggle').onclick=()=>{
+      setKaraokeMode(listenOnly);
+      save();
+    };
     $('#miniOpen').onclick=()=>navigate(!listenOnly&&player.song?.sourceSongId&&!player.song?.recordingId?'home':'music');
     ['#musicPlay','#miniPlay'].forEach(id=>$(id).onclick=()=>perform('toggle'));
     $('#singPlay').onclick=()=>{
@@ -1873,8 +1877,6 @@
   }
   function quickSettings(){
     const body=openTool('简单设置');
-    const karaoke=input(body,'K歌模式','','checkbox');karaoke.setAttribute('role','switch');karaoke.checked=!listenOnly;
-    karaoke.onchange=()=>{if(karaoke.checked===listenOnly){setKaraokeMode(karaoke.checked);save()}karaoke.checked=!listenOnly;edit.checked=editMode;karaoke.focus({preventScroll:true})};
     const keepScreen=input(body,'屏幕常亮','','checkbox');keepScreen.setAttribute('role','switch');keepScreen.checked=!!playbackPrefs['屏幕常亮'];
     keepScreen.onchange=async()=>{await savePlayback('屏幕常亮',keepScreen.checked,false);keepScreen.checked=!!playbackPrefs['屏幕常亮']};
     const edit=input(body,'编辑曲库','','checkbox');edit.checked=editMode;
@@ -2350,7 +2352,7 @@
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();
-  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeBadge').hidden=listenOnly};
+  const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeToggle').setAttribute('aria-checked',String(!listenOnly))};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   $('#pick').onclick=addSongs;
