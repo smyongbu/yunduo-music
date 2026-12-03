@@ -132,6 +132,7 @@
     return !musicPage.hidden && musicPage.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   function showMusicView(lyrics) {
+    if (!lyrics) clearLyricPreview();
     if (lyrics === lyricVisible && !viewSlide) return;
     const start = canSlide() ? beginMusicSlide() : null;
     lyricVisible = lyrics;
@@ -152,6 +153,47 @@
   const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
+  let selectedLyric = null;
+  const lyricPlayhead = button('', async () => {
+    if (!selectedLyric || lyricPageLocked()) return;
+    const songId = player.song?.id;
+    const seconds = lyricSeconds(selectedLyric);
+    clearLyricPreview();
+    if (await perform('seek', {seconds}) === null || player.song?.id !== songId) return;
+    if (!(native ? player.playing : !fileAudio.paused)) await perform('toggle');
+    centerMusicLyric('instant');
+  });
+  lyricPlayhead.id = 'lyricPlayhead';
+  lyricPlayhead.hidden = true;
+  const headTime = document.createElement('span');
+  lyricPlayhead.append(uiIcon('play'), headTime);
+  lyricPanel.after(lyricPlayhead);
+  new MutationObserver(() => { if (musicPage.hidden) clearLyricPreview(); })
+    .observe(musicPage, {attributes:true, attributeFilter:['hidden']});
+
+  function lyricPageLocked() {
+    return ['starting','recording'].includes(player.karaoke?.status);
+  }
+  function lyricSeconds(row) {
+    return Math.max(0, Number(row.dataset.time) + lyricOffset);
+  }
+  function selectLyric(row) {
+    if (!row || lyricPageLocked()) return;
+    selectedLyric?.classList.remove('scrub-selected');
+    selectedLyric = row;
+    row.classList.add('scrub-selected');
+    lyricPlayhead.hidden = false;
+    headTime.textContent = time(lyricSeconds(row));
+    lyricPlayhead.setAttribute('aria-label', '从 ' + headTime.textContent + ' 播放');
+  }
+  function alignLyric(row) {
+    lyricPanel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricPanel.clientHeight*.19, behavior:'instant'});
+  }
+  function clearLyricPreview() {
+    selectedLyric?.classList.remove('scrub-selected');
+    selectedLyric = null;
+    lyricPlayhead.hidden = true;
+  }
   const addToPlaylist = button('', () => {
     if (player.song?.id) selectPlaylist(player.song.id);
   });
@@ -259,6 +301,7 @@
     });
   }
   function applyState(data){
+    if (selectedLyric && (player.song?.id !== data.song?.id || ['starting','recording'].includes(data.karaoke?.status))) clearLyricPreview();
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     practice?.setReferenceArtist(song?.artist);
     if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
@@ -301,7 +344,7 @@
   }
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
-    if(!current||!lyricPanel.clientHeight||musicViews.hasAttribute('data-scrub-time'))return;
+    if(!current||!lyricPanel.clientHeight||selectedLyric)return;
     const top=current.offsetTop+current.offsetHeight/2-lyricPanel.clientHeight*.19;
     lyricPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
@@ -311,11 +354,12 @@
 
     const key=JSON.stringify(lines);
     if(lyricPanel.dataset.lines!==key){
+      clearLyricPreview();
       lyricPanel.dataset.lines=key;
       lyricPanel.replaceChildren();
       if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
       for(const line of lines){
-        const row=button('',()=>perform('seek',{seconds:Math.max(0,Number(line.time)+lyricOffset)}));
+        const row=button('',()=>{selectLyric(row); if (selectedLyric) alignLyric(row);});
         row.dataset.time = line.time;
         const segments=line.words?.length?line.words:[line];
         for(const segment of segments){
@@ -456,6 +500,12 @@
     let gesture = null;
     let suppressClick = false;
     function previewLyric(y) {
+      if (!selectedLyric) {
+        const current = lyricPanel.querySelector('.current') || lyricPanel.firstElementChild;
+        selectLyric(current);
+        alignLyric(current);
+        gesture.scrollTop = lyricPanel.scrollTop;
+      }
       const scale = lyricPanel.getBoundingClientRect().height / lyricPanel.offsetHeight || 1;
       lyricPanel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
       const focus = lyricPanel.scrollTop + lyricPanel.clientHeight * .19;
@@ -470,20 +520,11 @@
         else low = mid+1;
       }
       const selected = rows[low];
-      if (gesture.selected !== selected) {
-        gesture.selected?.classList.remove('scrub-selected');
-        selected?.classList.add('scrub-selected');
-        gesture.selected = selected;
-      }
-      if (selected) musicViews.dataset.scrubTime = time(Math.max(0,Number(selected.dataset.time)+lyricOffset));
-    }
-    function clearPreview() {
-      gesture?.selected?.classList.remove('scrub-selected');
-      delete musicViews.dataset.scrubTime;
+      if (selected !== selectedLyric) selectLyric(selected);
     }
     function cancelSwipe() {
-      if (gesture?.selected) {
-        clearPreview();
+      if (gesture?.axis === 'y') {
+        clearLyricPreview();
         centerMusicLyric('instant');
       }
       if (gesture?.start !== undefined) showMusicView(lyricVisible);
@@ -524,15 +565,11 @@
     musicPage.addEventListener('pointerup', event => {
       if (!gesture || event.pointerId !== gesture.id) return;
       const dx = event.clientX - gesture.x;
-      if (gesture.selected) {
-        const valid = lyricVisible && gesture.selected.isConnected && gesture.songId === player.song?.id &&
-          !['starting','recording'].includes(player.karaoke?.status);
-        if (valid) {
+      if (gesture.axis === 'y' && selectedLyric) {
+        if (lyricVisible && gesture.songId === player.song?.id && !lyricPageLocked()) {
           previewLyric(event.clientY);
-          const seconds = Math.max(0, Number(gesture.selected.dataset.time) + lyricOffset);
-          clearPreview();
-          if (Number.isFinite(seconds)) perform('seek',{seconds}).then(()=>centerMusicLyric('instant'));
-        } else clearPreview();
+          alignLyric(selectedLyric);
+        } else clearLyricPreview();
         gesture = null;
         return;
       }
@@ -563,8 +600,14 @@
     function stepLyric(direction){
       const lines=player.lyric||[];
       if(!lines.length||['starting','recording'].includes(player.karaoke?.status))return;
-      const index=Array.from(root.children).findIndex(row=>row.classList.contains('current'));
+      const current = root === lyricPanel && selectedLyric ? selectedLyric : root.querySelector('.current');
+      const index = Array.from(root.children).indexOf(current);
       const target=Math.max(0,Math.min(lines.length-1,index+direction));
+      if (root === lyricPanel) {
+        const row = root.children[target];
+        if (row) { selectLyric(row); alignLyric(row); }
+        return;
+      }
       if(target!==index)perform('seek',{seconds:Math.max(0,Number(lines[target].time)+lyricOffset)});
     }
     root.addEventListener('wheel',event=>{

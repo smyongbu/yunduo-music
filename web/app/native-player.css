@@ -847,16 +847,21 @@
   mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%);
 }
 #phoneApp #musicLyricPanel { user-select:none; }
-#phoneApp .music-views[data-scrub-time] { position:relative; }
-#phoneApp .music-views[data-scrub-time] button { visibility:hidden; }
-#phoneApp .music-views[data-scrub-time]::after {
-  content:attr(data-scrub-time); position:absolute; inset:0; display:grid; place-items:center;
-  font-variant-numeric:tabular-nums; pointer-events:none;
+#phoneApp #lyricPlayhead:not([hidden]) {
+  grid-area:3/1; place-self:start end; position:relative; top:19%; transform:translateY(-50%); z-index:2;
+  display:flex; align-items:center; justify-content:center; gap:4px; min-width:70px; min-height:48px;
+  padding:0 8px; border:0; background:transparent; color:#fff; isolation:isolate;
+  font:600 13px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
 }
-#phoneApp #musicPage.lyrics-view:has([data-scrub-time]) #musicLyricPanel button span {
-  background:none; color:rgba(209,222,241,.46);
+#phoneApp #lyricPlayhead::before {
+  content:""; position:absolute; inset:9px 0; z-index:-1; border-radius:99px;
+  border:1px solid #ffffff50; background:#27313c;
 }
-#phoneApp #musicPage.lyrics-view:has([data-scrub-time]) #musicLyricPanel button.scrub-selected span { color:white; }
+#phoneApp #lyricPlayhead:active::before { background:#425363; }
+#phoneApp #lyricPlayhead .ui-icon { width:14px; height:14px; }
+#phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel { padding-right:78px; }
+#phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button span { background:none; color:rgba(209,222,241,.46); }
+#phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button.scrub-selected span { color:white; }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::before{height:calc(19% - 1.5em)}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::after{height:81%}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel button{
