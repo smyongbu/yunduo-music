@@ -849,22 +849,22 @@
 #phoneApp #musicLyricPanel { user-select:none; }
 #phoneApp #lyricPlayhead:not([hidden]) {
   position:absolute; top:50.8%; right:6.4%; transform:translateY(-50%); z-index:2;
-  display:flex; align-items:center; justify-content:center; gap:.65cqw;
-  box-sizing:border-box; width:12.4cqw; min-width:48px; height:48px;
-  padding:0 0 0 1.4cqw; border:0; background:transparent; color:rgb(255 255 255 / 58%);
-  font:400 calc(2.35cqw * var(--lyric-font-scale,1))/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  display:flex; align-items:center; justify-content:center; gap:0.78cqw;
+  box-sizing:border-box; width:14.88cqw; min-width:48px; height:48px;
+  padding:0 0 0 1.68cqw; border:0; background:transparent; color:rgb(255 255 255 / 58%);
+  font:400 calc(2.82cqw * var(--lyric-font-scale,1))/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
 }
 #phoneApp #lyricPlayhead::before {
   content:""; position:absolute; right:0; top:50%; transform:translateY(-50%); z-index:-1;
-  width:12.4cqw; height:4.2cqw; border-radius:0 .65cqw .65cqw 0;
+  width:14.88cqw; height:5.04cqw; border-radius:0 0.78cqw 0.78cqw 0;
   clip-path:polygon(0 50%, 17% 0, 100% 0, 100% 100%, 17% 100%);
   background:rgb(255 255 255 / 10%);
   -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
 }
 #phoneApp #lyricPlayhead > span { font:inherit; color:inherit; }
-#phoneApp #lyricPlayhead .ui-icon { width:3.5cqw; height:3.5cqw; flex:none; opacity:.75; }
+#phoneApp #lyricPlayhead .ui-icon { width:4.2cqw; height:4.2cqw; flex:none; opacity:.75; }
 #phoneApp #lyricPlayhead:active::before { background-color:rgb(255 255 255 / 18%); }
-#phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel { padding-right:15cqw; }
+#phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel { padding-right:18cqw; }
 #phoneApp #musicPage.lyrics-view:has(#lyricPlayhead:not([hidden])) #musicLyricPanel::before { height:50%; }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button span { background:none; color:rgba(209,222,241,.46); }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel:has(.scrub-selected) button.scrub-selected span { color:white; }
