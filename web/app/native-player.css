@@ -94,8 +94,9 @@
 
 #phoneApp {
  .library-page > header{align-items:center}
+ .library-page > header .icon-button{display:grid;place-items:center;padding:0}
  .library-header-leading{display:flex;align-items:center;gap:10px;min-width:0}
- .karaoke-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 4px;border:0;background:transparent;color:inherit;font-size:13px;font-weight:400;line-height:1;white-space:nowrap}
+ .karaoke-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 4px;border:0;background:transparent;color:inherit;font-size:16px;font-weight:400;line-height:1.25;white-space:nowrap}
  .karaoke-switch-track{display:inline-flex;align-items:center;width:36px;height:20px;padding:2px;border-radius:999px;background:#55585e;color:#fff}
  .karaoke-switch-track::before{content:'';width:16px;height:16px;border-radius:50%;background:currentColor}
  .karaoke-mode-toggle[aria-checked="true"]{color:var(--player-accent,#00e887)}
