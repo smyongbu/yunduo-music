@@ -271,6 +271,34 @@
 
 #phoneApp #libraryMenu .queue-drawer-count,
 #phoneApp #libraryDrawer .queue-drawer-count { margin-left:auto; width:auto; min-width:22px; line-height:22px; padding:0 6px; border-radius:999px; background:#63eaa6; color:#092719; font-weight:700; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
+#phoneApp #musicTools[data-title="排队列表"] {
+  padding-top:0;
+}
+#phoneApp #musicTools[data-title="排队列表"] > .row:first-child {
+  top:0;
+  display:grid;
+  grid-template-columns:48px minmax(0,1fr) 48px;
+  align-items:center;
+  gap:0;
+  min-height:56px;
+  padding:0 8px;
+  background:var(--player-page);
+}
+#phoneApp #musicTools[data-title="排队列表"] #toolTitle {
+  grid-area:1 / 2;
+  margin:0;
+  text-align:center;
+  font-size:18px;
+  line-height:1.35;
+  font-weight:600;
+}
+#phoneApp #musicTools[data-title="排队列表"] #toolClose {
+  grid-area:1 / 1;
+  display:grid;
+  place-items:center;
+  padding:0;
+}
+
 #phoneApp .queue-section { margin: 18px 0 24px; }
 #phoneApp .queue-heading {
   display:flex; align-items:center; gap:8px; margin:0 0 10px;
