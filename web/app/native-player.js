@@ -300,7 +300,7 @@
   }
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
-    if(!current||!lyricPanel.clientHeight)return;
+    if(!current||!lyricPanel.clientHeight||musicViews.hasAttribute('data-scrub-time'))return;
     const top=current.offsetTop+current.offsetHeight/2-lyricPanel.clientHeight*.19;
     lyricPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
@@ -315,6 +315,7 @@
       if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
       for(const line of lines){
         const row=button('',()=>perform('seek',{seconds:Math.max(0,Number(line.time)+lyricOffset)}));
+        row.dataset.time = line.time;
         const segments=line.words?.length?line.words:[line];
         for(const segment of segments){
           const span=document.createElement('span');
@@ -450,10 +451,40 @@
     section.append(preview);
     return begin;
   }
-  function bindMusicSwipe(stepLyric) {
+  function bindMusicSwipe() {
     let gesture = null;
     let suppressClick = false;
+    function previewLyric(y) {
+      const scale = lyricPanel.getBoundingClientRect().height / lyricPanel.offsetHeight || 1;
+      lyricPanel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
+      const focus = lyricPanel.scrollTop + lyricPanel.clientHeight * .19;
+      const rows = lyricPanel.children;
+      let low = 0, high = rows.length-1;
+      // 以相邻两行中心的中点划分选区，换行和翻译都会改变行高。
+      while (low < high) {
+        const mid = (low+high) >>> 1;
+        const a = rows[mid], b = rows[mid+1];
+        const boundary = (a.offsetTop+a.offsetHeight/2 + b.offsetTop+b.offsetHeight/2)/2;
+        if (focus < boundary) high = mid;
+        else low = mid+1;
+      }
+      const selected = rows[low];
+      if (gesture.selected !== selected) {
+        gesture.selected?.classList.remove('scrub-selected');
+        selected?.classList.add('scrub-selected');
+        gesture.selected = selected;
+      }
+      if (selected) musicViews.dataset.scrubTime = time(Math.max(0,Number(selected.dataset.time)+lyricOffset));
+    }
+    function clearPreview() {
+      gesture?.selected?.classList.remove('scrub-selected');
+      delete musicViews.dataset.scrubTime;
+    }
     function cancelSwipe() {
+      if (gesture?.selected) {
+        clearPreview();
+        centerMusicLyric('instant');
+      }
       if (gesture?.start !== undefined) showMusicView(lyricVisible);
       gesture = null;
     }
@@ -464,7 +495,7 @@
       gesture = null;
       const onLyrics = lyricPanel.contains(event.target);
       if (event.button !== 0 || (!onLyrics && event.target.closest('button,input,a,select,textarea,.music-progress'))) return;
-      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, lastY:event.clientY,
+      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, scrollTop:lyricPanel.scrollTop, songId:player.song?.id,
         onLyrics, axis:null, width:musicPage.getBoundingClientRect().width};
     });
     musicPage.addEventListener('pointermove', event => {
@@ -482,18 +513,28 @@
         }
         if (gesture.start !== undefined) setSlidePosition(gesture.start + delta);
       }
-      if (gesture.axis === 'y' && gesture.onLyrics && event.pointerType !== 'mouse') {
-        const distance = gesture.lastY - event.clientY;
-        if (Math.abs(distance) >= 40) {
-          stepLyric(Math.sign(distance));
-          gesture.lastY = event.clientY;
-          suppressClick = true;
-        }
+      if (gesture.axis === 'y' && gesture.onLyrics && lyricVisible && lyricPanel.childElementCount &&
+          gesture.songId === player.song?.id && !['starting','recording'].includes(player.karaoke?.status)) {
+        if (!musicPage.hasPointerCapture(event.pointerId)) musicPage.setPointerCapture(event.pointerId);
+        suppressClick = true;
+        previewLyric(event.clientY);
       }
     });
     musicPage.addEventListener('pointerup', event => {
       if (!gesture || event.pointerId !== gesture.id) return;
       const dx = event.clientX - gesture.x;
+      if (gesture.selected) {
+        const valid = lyricVisible && gesture.selected.isConnected && gesture.songId === player.song?.id &&
+          !['starting','recording'].includes(player.karaoke?.status);
+        if (valid) {
+          previewLyric(event.clientY);
+          const seconds = Math.max(0, Number(gesture.selected.dataset.time) + lyricOffset);
+          clearPreview();
+          if (Number.isFinite(seconds)) perform('seek',{seconds}).then(()=>centerMusicLyric('instant'));
+        } else clearPreview();
+        gesture = null;
+        return;
+      }
       const horizontal = gesture.axis === 'x';
       const flip = horizontal && Math.abs(dx) >= Math.max(28,gesture.width * .12);
       gesture = null;
@@ -539,7 +580,7 @@
       }
     },{passive:false});
     if (root === lyricPanel) {
-      bindMusicSwipe(stepLyric);
+      bindMusicSwipe();
       continue;
     }
     root.addEventListener('touchstart',event=>{
@@ -1885,7 +1926,7 @@
         const recording = task.kind === 'correction';
         const media = task.media || tracks.find(song => String(song.id) === String(task.id)) || task;
         const progress = Number.isFinite(task.percent);
-        const row = takeElement('li','queue-task' + (progress?' queue-progress-task':''));
+        const row = takeElement('li',recording ? 'queue-task' : 'queue-task queue-song-task');
         const art = recording ? takeArtwork(media) : takeElement('span','mini-cover');
         if (!recording) cover(art,media);
         const copy = takeElement('div','queue-copy');
@@ -1900,8 +1941,7 @@
         }
         for (const step of steps) {
           const label = queueKinds[step.kind];
-          const detail = state === 'waiting' ? '等待'+label : label;
-          copy.append(takeElement('small','',[detail,step.detail,step.simulated?'模拟':''].filter(Boolean).join(' · ')));
+          copy.append(takeElement('small','',[label,step.detail,step.simulated?'模拟':''].filter(Boolean).join(' · ')));
         }
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));

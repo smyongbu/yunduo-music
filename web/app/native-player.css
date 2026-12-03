@@ -297,11 +297,11 @@
   .take-art[data-cover="3"] .take-sleeve {background-position:100% 100%}
   .take-sleeve img {display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 }
-#phoneApp .queue-position {color:var(--player-muted);font-size:12px;white-space:nowrap}
+#phoneApp .queue-position {min-width:44px;text-align:center;color:var(--player-muted);font-size:12px;white-space:nowrap}
 #phoneApp .queue-copy strong { display:block; overflow-wrap:anywhere; font-size:15px; line-height:1.4; }
 #phoneApp .queue-copy small { display:block; margin-top:2px; color:var(--player-muted); font-size:12px; }
-#phoneApp .queue-progress-task .queue-copy small { display:inline; line-height:1.5; }
-#phoneApp .queue-progress-task .queue-copy small + small::before { content:' · '; }
+#phoneApp .queue-song-task .queue-copy small { display:inline; line-height:1.5; }
+#phoneApp .queue-song-task .queue-copy small + small::before { content:' · '; }
 #phoneApp .queue-progress-ring {
   position:relative;
   display:grid;
@@ -818,6 +818,17 @@
   margin:0;padding:0 1.4%;overflow-anchor:none;text-align:left;
   mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%);
 }
+#phoneApp #musicLyricPanel { user-select:none; }
+#phoneApp .music-views[data-scrub-time] { position:relative; }
+#phoneApp .music-views[data-scrub-time] button { visibility:hidden; }
+#phoneApp .music-views[data-scrub-time]::after {
+  content:attr(data-scrub-time); position:absolute; inset:0; display:grid; place-items:center;
+  font-variant-numeric:tabular-nums; pointer-events:none;
+}
+#phoneApp #musicPage.lyrics-view:has([data-scrub-time]) #musicLyricPanel button span {
+  background:none; color:rgba(209,222,241,.46);
+}
+#phoneApp #musicPage.lyrics-view:has([data-scrub-time]) #musicLyricPanel button.scrub-selected span { color:white; }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::before{height:calc(19% - 1.5em)}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::after{height:81%}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel button{
