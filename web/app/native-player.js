@@ -72,48 +72,82 @@
   const folderTab = document.createElement('button');
   folderTab.dataset.category = 'folder'; folderTab.role = 'tab'; folderTab.textContent = '文件夹';
   folderTab.setAttribute('aria-selected','false'); $('.library-tabs').append(folderTab);
-  let viewAnimations = [];
   const musicPage = $('#musicPage');
   const musicInfo = $('.music-info');
   const musicCover = $('.music-cover');
+  let viewSlide = null;
+  const slideTime = 320;
 
-  function showMusicView(showLyrics) {
-    if (showLyrics === lyricVisible) return;
-    const shared = [musicCover, $('#musicTitle'), musicCredits, addToPlaylist];
-    const motion = musicPage.animate && !musicPage.hidden &&
-      !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // 先读取屏幕上的实际位置，连续点按时从当前动画帧折返。
-    const before = motion && shared.map(element => element.getBoundingClientRect());
-    viewAnimations.forEach(animation => animation.cancel());
-    viewAnimations = [];
-
-    lyricVisible = showLyrics;
-    if (showLyrics) musicInfo.prepend(musicCover);
+  function layoutMusicView(lyrics) {
+    if (lyrics) musicInfo.prepend(musicCover);
     else lyricPanel.before(musicCover);
-    musicPage.classList.toggle('lyrics-view', showLyrics);
-    lyricPanel.hidden = !showLyrics;
-    lyricsButton.setAttribute('aria-pressed', String(showLyrics));
-    coverButton.setAttribute('aria-pressed', String(!showLyrics));
-    if (showLyrics) centerMusicLyric('instant');
-    if (!motion) return;
-
-    // 开发页的手机框可能经过缩放，位移需换算回框内的 CSS 像素。
-    const pageScale = musicPage.getBoundingClientRect().width / musicPage.offsetWidth;
-    const after = shared.map(element => element.getBoundingClientRect());
-    const timing = {duration: 400, easing: 'cubic-bezier(.22,.75,.18,1)'};
-    shared.forEach((element, i) => {
-      const start = before[i], end = after[i];
-      if (!end.height || !start.height || !pageScale) return;
-      const x = (start.left - end.left) / pageScale;
-      const y = (start.top - end.top) / pageScale;
-      viewAnimations.push(element.animate([
-        {translate: x + 'px ' + y + 'px', scale: String(start.height / end.height)},
-        {translate: '0px 0px', scale: '1'}
-      ], timing));
+    musicPage.classList.toggle('lyrics-view', lyrics);
+    lyricPanel.hidden = !lyrics;
+  }
+  function setSlidePosition(position) {
+    viewSlide.position = Math.min(1, Math.max(0,position));
+    for (const animation of viewSlide.animations) animation.currentTime = viewSlide.position * slideTime;
+  }
+  function beginMusicSlide() {
+    if (viewSlide) {
+      cancelAnimationFrame(viewSlide.frame);
+      return viewSlide.position;
+    }
+    const shared = [musicCover, $('#musicTitle'), musicCredits, addToPlaylist];
+    layoutMusicView(false);
+    const before = shared.map(el => el.getBoundingClientRect());
+    layoutMusicView(true);
+    centerMusicLyric('instant');
+    const after = shared.map(el => el.getBoundingClientRect());
+    const scale = musicPage.getBoundingClientRect().width / musicPage.offsetWidth || 1;
+    const timing = {duration:slideTime, fill:'both'};
+    const animations = [];
+    shared.forEach((el,i) => {
+      if (!after[i].height || !before[i].height) return;
+      const dx = (before[i].left - after[i].left) / scale;
+      const dy = (before[i].top - after[i].top) / scale;
+      animations.push(el.animate([
+        {translate:dx+'px '+dy+'px', scale:String(before[i].height/after[i].height)},
+        {translate:'0px 0px', scale:'1'}
+      ],timing));
     });
-    const incoming = showLyrics ? lyricPanel : $('.music-progress');
-    viewAnimations.push(incoming.animate([{opacity: 0}, {opacity: 1}],
-      {duration: 250, easing: 'ease-out'}));
+    animations.push(lyricPanel.animate([
+      {translate:musicPage.offsetWidth+'px 0'}, {translate:'0px 0'}
+    ],timing));
+    for (const animation of animations) animation.pause();
+    viewSlide = {animations,frame:0,position:0};
+    setSlidePosition(lyricVisible ? 1 : 0);
+    return viewSlide.position;
+  }
+  function finishMusicSlide(lyrics) {
+    if (viewSlide) {
+      cancelAnimationFrame(viewSlide.frame);
+      for (const animation of viewSlide.animations) animation.cancel();
+      viewSlide = null;
+    }
+    layoutMusicView(lyrics);
+    if (lyrics) centerMusicLyric('instant');
+  }
+  function canSlide() {
+    return !musicPage.hidden && musicPage.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  function showMusicView(lyrics) {
+    if (lyrics === lyricVisible && !viewSlide) return;
+    const start = canSlide() ? beginMusicSlide() : null;
+    lyricVisible = lyrics;
+    lyricsButton.setAttribute('aria-pressed',String(lyrics));
+    coverButton.setAttribute('aria-pressed',String(!lyrics));
+    const end = lyrics ? 1 : 0;
+    if (start === null || start === end) return finishMusicSlide(lyrics);
+    const duration = slideTime * Math.sqrt(Math.abs(end-start));
+    const since = performance.now();
+    function settle(now) {
+      const t = Math.min(1, (now-since)/duration);
+      setSlidePosition(end + (start-end) * (1-t)**3);
+      if (t < 1) viewSlide.frame = requestAnimationFrame(settle);
+      else finishMusicSlide(lyrics);
+    }
+    viewSlide.frame = requestAnimationFrame(settle);
   }
   const lyricsButton=button('歌词',()=>showMusicView(true));
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
@@ -419,9 +453,13 @@
   function bindMusicSwipe(stepLyric) {
     let gesture = null;
     let suppressClick = false;
+    function cancelSwipe() {
+      if (gesture?.start !== undefined) showMusicView(lyricVisible);
+      gesture = null;
+    }
     musicCover.addEventListener('dragstart', event => event.preventDefault());
     musicPage.addEventListener('pointerdown', event => {
-      if (!event.isPrimary) { gesture = null; return; }
+      if (!event.isPrimary) { cancelSwipe(); return; }
       suppressClick = false;
       gesture = null;
       const onLyrics = lyricPanel.contains(event.target);
@@ -437,6 +475,13 @@
         else if (dy > dx * 1.25) gesture.axis = 'y';
         if (gesture.axis === 'x') musicPage.setPointerCapture(event.pointerId);
       }
+      if (gesture.axis === 'x' && canSlide()) {
+        const delta = (gesture.x - event.clientX) / gesture.width;
+        if (gesture.start === undefined && (viewSlide || (lyricVisible ? delta < 0 : delta > 0))) {
+          gesture.start = beginMusicSlide();
+        }
+        if (gesture.start !== undefined) setSlidePosition(gesture.start + delta);
+      }
       if (gesture.axis === 'y' && gesture.onLyrics && event.pointerType !== 'mouse') {
         const distance = gesture.lastY - event.clientY;
         if (Math.abs(distance) >= 40) {
@@ -449,14 +494,18 @@
     musicPage.addEventListener('pointerup', event => {
       if (!gesture || event.pointerId !== gesture.id) return;
       const dx = event.clientX - gesture.x;
-      const flip = gesture.axis === 'x' && Math.abs(dx) >= Math.max(28,gesture.width * .12);
+      const horizontal = gesture.axis === 'x';
+      const flip = horizontal && Math.abs(dx) >= Math.max(28,gesture.width * .12);
       gesture = null;
-      if (flip) {
+      if (horizontal) {
         suppressClick = true;
-        showMusicView(dx < 0);
+        showMusicView(flip ? dx < 0 : lyricVisible);
       }
     });
-    musicPage.addEventListener('pointercancel', () => { gesture = null; });
+    musicPage.addEventListener('pointercancel', cancelSwipe);
+    musicPage.addEventListener('lostpointercapture', event => {
+      if (gesture?.id === event.pointerId && event.target === musicPage) cancelSwipe();
+    });
     musicPage.addEventListener('click', event => {
       if (suppressClick && event.detail) {
         suppressClick = false;
@@ -1577,7 +1626,7 @@
     preparingRows.add(id);
 
     try{
-      const collapse={duration:330,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
+      const collapse={duration:220,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
       snapshot.animate([{opacity:1,scale:'1'},{opacity:0,scale:'.56'}],collapse);
       note.animate([{opacity:0,offset:0},{opacity:0,offset:.45},{opacity:1,offset:1}],collapse);
       await cue.animate([
