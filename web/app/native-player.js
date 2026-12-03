@@ -1706,7 +1706,9 @@
   function renderPreparationQueue() {
     const current = preparationTasks();
     const entry = appRoot.querySelector('[data-drawer="preparation-queue"]');
-    const count = current.filter(task => task.state !== 'held').length;
+    const demo = !native && !current.length;
+    const visibleTasks = demo ? queueExamples : current;
+    const count = visibleTasks.filter(task => task.state !== 'held').length;
     let badge = entry.querySelector('.queue-drawer-count');
     if (count && !badge) {
       badge = takeElement('span','queue-drawer-count');
@@ -1715,11 +1717,10 @@
     if (badge) {
       badge.hidden = !count;
       badge.textContent = count || '';
-      badge.setAttribute('aria-label',count+' 项待处理任务');
+      badge.setAttribute('aria-label',count+(demo?' 项模拟任务':' 项待处理任务'));
     }
     if (!sheet.open || sheet.dataset.title !== '排队列表') return;
     const body = $('#toolBody');
-    const demo = !native && !current.length;
     let tasks = current;
     if (demo) {
       const withCovers = tracks.filter(song => song.cover);
@@ -2351,6 +2352,7 @@
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();
+  renderPreparationQueue();
   const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{originalApplyMode();$('#karaokeModeToggle').setAttribute('aria-checked',String(!listenOnly))};
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
