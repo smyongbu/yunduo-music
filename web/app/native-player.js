@@ -2386,8 +2386,15 @@
   listRows=saved.playlists||[];
   if (!listRows.some(list=>list.id==='1')) listRows.unshift({id:'1',name:'我的最爱',songs:[]});
   renderLibrary();
+  if(!native) $('[data-category="ready"]')?.remove();
   if(saved.tabOrder)saved.tabOrder.forEach(id=>{const tab=[...appRoot.querySelectorAll('[data-category]')].find(t=>t.dataset.category===id);if(tab)tab.parentElement.append(tab)});
   if(Array.isArray(saved.tabs)&&saved.tabs.length)appRoot.querySelectorAll('[data-category]').forEach(tab=>tab.hidden=!saved.tabs.includes(tab.dataset.category));
-  const enabledTabs=[...appRoot.querySelectorAll('[data-category]')].filter(tab=>!tab.hidden);if(!enabledTabs.some(tab=>tab.dataset.category===libraryCategory)&&enabledTabs.length){libraryCategory=enabledTabs[0].dataset.category;renderLibrary()}
+  const enabledTabs=[...appRoot.querySelectorAll('[data-category]')].filter(tab=>!tab.hidden);
+  if(!enabledTabs.length){
+    const songsTab=$('[data-category="songs"]');
+    songsTab.hidden=false;
+    enabledTabs.push(songsTab);
+  }
+  if(!enabledTabs.some(tab=>tab.dataset.category===libraryCategory)){libraryCategory=enabledTabs[0].dataset.category;renderLibrary()}
   if(native)setTimeout(()=>perform('library'),500);else restoreFiles();
 })();
