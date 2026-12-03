@@ -113,7 +113,6 @@
 #phoneApp {
  #toolBody progress{display:block;width:100%;height:7px;margin:14px 0;accent-color:var(--player-accent,#00e887)}
  #toolBody progress[hidden]{display:none}
- .separation-error{color:#ff8e8e;line-height:1.7}
  #toolBody .tool-action.primary{margin-top:12px;background:var(--player-accent,#00e887);color:#071b12;text-align:center;border-radius:12px}
 }
 
@@ -1081,8 +1080,6 @@
 #phoneApp .song-dropdown #toolBody{margin:0}
 #phoneApp .song-dropdown .tool-action{min-height:48px;padding:0 16px;border:0}
 
-#phoneApp .karaoke-preparation-steps{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin:12px 0;font-size:.875rem}
-#phoneApp .karaoke-preparation-steps dd{margin:0;color:#a8a8af;overflow-wrap:anywhere;text-align:right;font-variant-numeric:tabular-nums}
 
 #phoneApp #musicTools.recording-page {
   --take-bg:#241f29;
@@ -1313,9 +1310,9 @@
 #phoneApp #libraryMenu {
   transform:translateX(-15px);
 }
-#phoneApp .preparation-flight {
-  position:absolute;
-  z-index:5;
+.preparation-flight {
+  position:fixed;
+  z-index:10000;
   display:grid;
   place-items:center;
   width:28px;
@@ -1326,4 +1323,4 @@
   background:#153329;
   box-shadow:inset 0 0 0 1px #387359;
 }
-#phoneApp .preparation-flight .ui-icon{width:17px;height:17px}
+.preparation-flight .ui-icon{width:17px;height:17px;fill:currentColor}
