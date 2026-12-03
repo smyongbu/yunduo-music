@@ -1311,3 +1311,14 @@
   .take-play {background:#393644;color:white}
 }
 #phoneApp #musicTools.import-page audio {width:100%}
+
+#phoneApp .preparation-flight {
+  position:absolute;
+  z-index:5;
+  pointer-events:none;
+  white-space:nowrap;
+  padding:5px 10px;
+  border-radius:8px;
+  color:#101813;
+  background:var(--player-accent,#00e887);
+}

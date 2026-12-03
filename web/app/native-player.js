@@ -1491,6 +1491,32 @@
       }
     }catch{status.textContent='无法读取歌曲音频。'}
   }
+  function animatePreparationShortcut(button){
+    if(!button.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const layer=sheet.parentElement;
+    const bounds=layer.getBoundingClientRect();
+    const source=button.getBoundingClientRect();
+    const target=$('#libraryMenu').getBoundingClientRect();
+    if(!bounds.width || !target.width)return;
+    const scale=bounds.width/layer.clientWidth;
+    const x=(source.left+source.width/2-bounds.left)/scale;
+    const y=(source.top+source.height/2-bounds.top)/scale;
+    const dx=(target.left+target.width/2-bounds.left)/scale-x;
+    const dy=(target.top+target.height/2-bounds.top)/scale-y;
+    const cue=document.createElement('span');
+    cue.className='preparation-flight';
+    cue.textContent=button.textContent;
+    cue.setAttribute('aria-hidden','true');
+    cue.style.left=x+'px';
+    cue.style.top=y+'px';
+    layer.append(cue);
+    const flight=cue.animate([
+      {transform:'translate(-50%, -50%)',opacity:1},
+      {transform:'translate(-50%, -50%) translate('+dx+'px,'+dy+'px) scale(.12)',opacity:0}
+    ],{duration:460,easing:'cubic-bezier(.38,0,.55,1)'});
+    flight.onfinish=flight.oncancel=()=>cue.remove();
+  }
+
   function songActions(song, anchor){
     const body = openTool(song.title);
     $('#toolTitle').dataset.userText = 'true';
@@ -1520,9 +1546,13 @@
     });
     if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
-    action(body,label,async()=>{
+    action(body,label,async event=>{
       const current=track(song.id)||song;
-      if(!hasPlayableAccompaniment(current)){openGeneration(current);return}
+      if(!hasPlayableAccompaniment(current)){
+        animatePreparationShortcut(event.currentTarget);
+        openGeneration(current);
+        return;
+      }
       if(await startKaraoke(current.id))sheet.close();
     });
     if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
