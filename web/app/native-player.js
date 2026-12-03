@@ -1304,7 +1304,6 @@
     $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='打开左上角菜单，选择“导入音乐”。';$('#libraryImport').hidden=true;
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
-      if(preparingRows.has(String(song.id)))row.classList.add('preparation-source');
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
@@ -1523,7 +1522,6 @@
     cue.append(snapshot,note);
     appRoot.append(cue);
     preparingRows.add(id);
-    row.classList.add('preparation-source');
 
     try{
       const collapse={duration:330,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
@@ -1554,7 +1552,6 @@
     }finally{
       cue.remove();
       preparingRows.delete(id);
-      list.querySelector(selector)?.classList.remove('preparation-source');
     }
   }
 

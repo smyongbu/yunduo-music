@@ -1325,7 +1325,6 @@
 }
 #phoneApp #libraryMenu { position:relative; }
 #phoneApp #libraryMenu .queue-drawer-count { position:absolute; top:0; right:0; min-width:17px; line-height:17px; padding:0 3px; font-size:10px; pointer-events:none; }
-#phoneApp .preparation-source{opacity:0}
 #phoneApp .preparation-flight {
   position:absolute;
   z-index:10000;
