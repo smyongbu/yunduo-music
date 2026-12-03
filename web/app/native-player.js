@@ -5,6 +5,8 @@
   const pending = new Map();
   let serial = 0, tracks = [], listRows = [], queue = [], activeId = '', player = {}, filter = null;
   let separationState=null,generationPane=null,separationRevision=null;
+  const referenceJobs = new Map();
+  const lyricJobs = new Map();
   let lyricVisible = false, lyricOffset = 0, sortKey = 'title', sortDirection = 1;
   const native = !!host;
   const fileAudio = new Audio();
@@ -380,6 +382,8 @@
     const preview=document.createElement('div');
     const begin=action(section,mode,async()=>{
       begin.disabled=true;
+      lyricJobs.set(begin, song);
+      renderPreparationQueue();
       onStatus('处理中');
       status.textContent='正在本机分析人声，整首可能需要几分钟…';
       try{
@@ -405,6 +409,10 @@
           toast('歌词已应用');
         });
       }catch(error){onStatus('处理失败，可重试');status.textContent=error.message;begin.disabled=false}
+      finally {
+        lyricJobs.delete(begin);
+        renderPreparationQueue();
+      }
     });
     section.append(preview);
     return begin;
@@ -556,7 +564,7 @@
     ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
     running:'修音中', original:'仅原声', mixed:'已有混音'
   };
-  const correctionJobs = new Set();
+  const correctionJobs = new Map();
   let showRecordingExamples = true;
   let onRecordingChange, releaseRecordingAudio;
   function clearRecordingAudio() {
@@ -1022,7 +1030,8 @@
   }
   async function runTakeCorrection(row, voice, store) {
     if (correctionJobs.has(row.id)) return;
-    correctionJobs.add(row.id);
+    correctionJobs.set(row.id, row);
+    renderPreparationQueue();
     onRecordingChange?.(row.id, {});
     let changes, corrected;
     try {
@@ -1058,6 +1067,7 @@
       }
     } finally {
       correctionJobs.delete(row.id);
+      renderPreparationQueue();
     }
     Object.assign(row, changes);
     onRecordingChange?.(row.id, changes, corrected);
@@ -1431,7 +1441,13 @@
     const recordings=button('我的录音',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
     const exitItem=appRoot.querySelector('[data-drawer="exit"]');exitItem.onclick=()=>{closeLibraryDrawer();perform(native?'exit':'pause')};
     $('#drawerImport').onclick=()=>{closeLibraryDrawer();addSongs()};
-    appRoot.querySelectorAll('[data-drawer="history"],[data-drawer="recent"]').forEach(b=>b.onclick=()=>{closeLibraryDrawer();libraryScope=b.dataset.drawer;libraryCategory='songs';filter=null;navigate('library')});
+    appRoot.querySelector('[data-drawer="recent"]').onclick=()=>{closeLibraryDrawer();libraryScope='recent';libraryCategory='songs';filter=null;navigate('library')};
+    appRoot.querySelector('[data-drawer="preparation-queue"]').onclick=()=>{
+      closeLibraryDrawer();
+      settingsPage('排队列表',()=>sheet.close(),'返回曲库');
+      renderPreparationQueue();
+      if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
+    };
     $('#deleteSongs').onclick=()=>{const body=openTool('从曲库隐藏');info(body,'仅隐藏选中歌曲，不删除手机原文件。');action(body,'确认隐藏',()=>{checkedSongs.forEach(id=>deletedSongs.add(id));checkedSongs.clear();sheet.close();renderLibrary()})};
   }
   async function shareSong(song){
@@ -1588,9 +1604,54 @@
   }
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
+  function renderPreparationQueue(){
+    if(!sheet.open||sheet.dataset.title!=='排队列表')return;
+    const body=$('#toolBody');
+    const active=native?separationState?.task:previewActive&&{
+      ...previewActive.accompaniment,title:previewActive.title
+    };
+    const waiting=native?separationState?.queue||[]:previewQueue;
+    const statusLabels={
+      queued:'准备中',downloading:'下载模型中',installing:'安装模型中',
+      decoding:'解码中',verifying:'校验中',paused:'已暂停',failed:'失败，可重试'
+    };
+    const songTitle=task=>task.title||tracks.find(song=>String(song.id)===String(task.songId))?.title||'未知歌曲';
+    const separation=waiting.map((task,index)=>[songTitle(task),'排队第 '+(index+1)+' 位']);
+    if(active?.status==='generating'){
+      const percent=Math.floor(Math.min(1,Math.max(0,Number(active.progress)||0))*100);
+      separation.unshift([songTitle(active),'分离中 · '+percent+'%']);
+    }else if(statusLabels[active?.status]){
+      separation.unshift([songTitle(active),statusLabels[active.status]]);
+    }
+    const groups=[
+      ['人声与伴奏分离',separation],
+      ['参考音高分析',Array.from(referenceJobs.values(),song=>[song.title,'分析中'])],
+      ['歌词生成与对齐',Array.from(lyricJobs.values(),song=>[song.title,'处理中'])],
+      ['录音修音',Array.from(correctionJobs.values(),row=>[row.title,'修音中'])]
+    ];
+    body.replaceChildren();
+    for(const [title,tasks] of groups){
+      const section=document.createElement('section');
+      section.className='preparation-queue-group';
+      section.append(takeElement('h3','',title));
+      if(!tasks.length)info(section,'暂无任务');
+      else{
+        const list=document.createElement('ul');
+        for(const [name,status] of tasks){
+          const row=document.createElement('li');
+          const label=takeElement('span','',name);
+          label.dataset.userText='';
+          row.append(label,takeElement('small','',(!native&&tasks===separation?'模拟 · ':'')+status));
+          list.append(row);
+        }
+        section.append(list);
+      }
+      body.append(section);
+    }
+  }
   function updateSeparation(data){
     const previous=JSON.stringify(separationState);separationState=data;
-    if(previous!==JSON.stringify(data))renderLibrary();
+    if(previous!==JSON.stringify(data)){renderLibrary();renderPreparationQueue()}
     if(separationRevision!==data.revision){const old=separationRevision;separationRevision=data.revision;if(native&&old!==null)perform('library')}
     if(generationPane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
   }
@@ -1667,6 +1728,7 @@
       advancePreviewQueue();
     }
     renderLibrary();
+    renderPreparationQueue();
     if(sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
   },250);
   function advancePreviewQueue(){
@@ -1683,18 +1745,19 @@
     song.accompaniment={status:'queued',position:previewQueue.length+1,simulated:true};
     previewQueue.push(song);
     advancePreviewQueue();
-    renderLibrary();renderGeneration();
+    renderLibrary();renderGeneration();renderPreparationQueue();
   }
   async function prepareDevReference(pane,song){
     const stem=song.accompaniment.vocalsUrl;
     pane.pitchStatus='分析中';
+    referenceJobs.set(pane,song);
+    renderPreparationQueue();
     renderGeneration();
     try{
       for(let attempt=0;attempt<200;attempt++){
         const response=await fetch(stem+'/pitch/rmvpe.json',{headers:{'X-Karaoke-Pitch':'1'}});
         if(response.status===202){
           await new Promise(resolve=>setTimeout(resolve,1500));
-          if(generationPane!==pane||!sheet.open||sheet.dataset.title!=='演唱素材准备')return;
           continue;
         }
         if(!response.ok)throw Error('参考音高分析失败');
@@ -1708,6 +1771,8 @@
       pane.pitchStatus='分析失败，可重试';
       pane.error.textContent=error.message;
     }finally{
+      referenceJobs.delete(pane);
+      renderPreparationQueue();
       if(pane.pitchStatus==='分析中')pane.pitchStatus=null;
       if(generationPane===pane&&sheet.open&&sheet.dataset.title==='演唱素材准备')renderGeneration();
     }

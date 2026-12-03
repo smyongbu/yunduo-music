@@ -265,6 +265,25 @@
   background:var(--player-page);
 }
 #phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
+
+#phoneApp .preparation-queue-group {
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+#phoneApp .preparation-queue-group h3 { margin: 0 0 8px; font-size: 15px; }
+#phoneApp .preparation-queue-group p,
+#phoneApp .preparation-queue-group small { color: #afb4b1; }
+#phoneApp .preparation-queue-group p { margin: 0; font-size: 13px; }
+#phoneApp .preparation-queue-group ul { list-style: none; margin: 0; padding: 0; }
+#phoneApp .preparation-queue-group li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+#phoneApp .preparation-queue-group small { flex-shrink: 0; }
 #phoneApp .settings-page .setting-category {
   min-height:72px;
   padding:14px 8px;
