@@ -269,6 +269,7 @@
 }
 #phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
 
+#phoneApp .queue-drawer-count { margin-left:auto; min-width:22px; padding:2px 6px; border-radius:999px; background:#133b2a; color:#72efb2; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
 #phoneApp .queue-section { margin: 18px 0 24px; }
 #phoneApp .queue-heading {
   display:flex; align-items:center; gap:8px; margin:0 0 10px;
@@ -1326,12 +1327,12 @@
   z-index:10000;
   display:grid;
   place-items:center;
-  width:28px;
-  height:28px;
+  width:38px;
+  height:38px;
   border-radius:50%;
   pointer-events:none;
-  color:var(--player-accent,#00e887);
-  background:#153329;
-  box-shadow:inset 0 0 0 1px #387359;
+  color:#062116;
+  background:#48f5a4;
+  box-shadow:0 2px 8px #0007, inset 0 0 0 1px #abffda;
 }
-.preparation-flight .ui-icon{width:17px;height:17px;fill:currentColor}
+.preparation-flight .ui-icon{width:23px;height:23px;fill:currentColor}

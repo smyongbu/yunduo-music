@@ -1510,20 +1510,29 @@
     cue.style.left=(source.left+source.width/2)+'px';
     cue.style.top=(source.top+source.height/2)+'px';
     document.body.append(cue);
-    // A quadratic arc rises first, then converges on the menu.
     const frames=Array.from({length:25},(_,index)=>{
       const t=index/24;
       const along=t*t;
       const bend=2*(1-t)*t;
-      const left=dx*(along+.14*bend)+Math.min(48,Math.abs(dy)*.2)*bend;
+      const left=dx*(along+.14*bend)+Math.min(116,Math.abs(dy)*.52)*bend;
       const top=dy*along+(dy*.82-18)*bend;
       return {
-        transform:`translate(-50%, -50%) translate(${left*scale}px, ${top*scale}px) scale(${scale*(1-.74*along)})`,
-        opacity:Math.min(1,(1-t)*5)
+        offset:.15+.85*t,
+        transform:`translate(-50%, -50%) translate(${left*scale}px, ${top*scale}px) scale(${scale*(1.08-.66*along)})`,
+        opacity:Math.min(1,(1-t)*10)
       };
     });
-    const flight=cue.animate(frames,{duration:510,easing:'cubic-bezier(.35,.04,.22,1)'});
-    flight.onfinish=flight.oncancel=()=>cue.remove();
+    frames.unshift({offset:0,transform:`translate(-50%, -50%) scale(${scale*.68})`,opacity:1});
+    const flight=cue.animate(frames,{duration:760,easing:'cubic-bezier(.28,.06,.38,1)'});
+    flight.oncancel=()=>cue.remove();
+    flight.onfinish=()=>{
+      cue.remove();
+      $('#libraryMenu svg').animate([
+        {transform:'scale(1)',color:'inherit'},
+        {transform:'scale(1.2)',color:'var(--player-accent,#00e887)',offset:.35},
+        {transform:'scale(1)',color:'inherit'}
+      ],{duration:240,easing:'ease-out'});
+    };
   }
 
   function songActions(song, anchor){
@@ -1662,7 +1671,7 @@
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
   const queueKinds = {
-    separation: '分离人声与伴奏',
+    separation: '准备K歌素材',
     pitch: '分析原唱音高',
     lyrics: '生成或对齐歌词',
     correction: '修正演唱音准'
@@ -1695,9 +1704,21 @@
     return tasks;
   }
   function renderPreparationQueue() {
+    const current = preparationTasks();
+    const entry = appRoot.querySelector('[data-drawer="preparation-queue"]');
+    const count = current.filter(task => task.state !== 'held').length;
+    let badge = entry.querySelector('.queue-drawer-count');
+    if (count && !badge) {
+      badge = takeElement('span','queue-drawer-count');
+      entry.append(badge);
+    }
+    if (badge) {
+      badge.hidden = !count;
+      badge.textContent = count || '';
+      badge.setAttribute('aria-label',count+' 项待处理任务');
+    }
     if (!sheet.open || sheet.dataset.title !== '排队列表') return;
     const body = $('#toolBody');
-    const current = preparationTasks();
     const demo = !native && !current.length;
     let tasks = current;
     if (demo) {
@@ -1759,7 +1780,7 @@
           const ring = takeElement('span','queue-progress-ring',task.percent+'%');
           ring.style.setProperty('--queue-progress',task.percent+'%');
           ring.setAttribute('role','progressbar');
-          ring.setAttribute('aria-label',name.textContent+'分离进度');
+          ring.setAttribute('aria-label',name.textContent+'K歌素材准备进度');
           ring.setAttribute('aria-valuenow',String(task.percent));
           row.append(ring);
         }
