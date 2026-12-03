@@ -266,7 +266,7 @@
     playing=!!data.playing; clearInterval(playTimer);
     if(data.separation)updateSeparation(data.separation);
     const duration=Math.max(0,Number(data.duration||song?.duration)||0),position=Math.max(0,Number(data.position)||0);
-    if(song?.title){$('#singTitle').textContent=song.title;$('#miniTitle').textContent=song.title;$('#musicTitle').textContent=song.title;$('#drawerSong').textContent=song.title;}
+    if(song?.title){$('#singTitle').textContent=song.title;$('#miniTitle').textContent=song.title;$('#musicTitle').textContent=song.title;}
     const meta=[song?.artist,song?.album].filter(Boolean).join(' · ');
     $('#miniMeta').textContent=meta;$('#musicArtist').textContent=song?.artist||'未知歌手';$('#musicAlbum').textContent=song?.album||'未知专辑';
     ['#seek','#musicSeek'].forEach(s=>{const el=$(s);el.max=duration||1;if(document.activeElement!==el)el.value=position;el.setAttribute('aria-valuetext',time(position)+' / '+time(duration));});
@@ -284,7 +284,8 @@
     setUiIcon($('#musicRepeat'), modeIcons[native?data.mode-1:data.mode] || 'repeat');$('#musicRepeat').setAttribute('aria-label',['列表循环','随机播放','单曲循环'][native?data.mode-1:data.mode]||'列表循环');
     addToPlaylist.disabled = !song?.id || ['-1', '0'].includes(String(song.id));
     paintQueueState();
-    $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
+    $('#drawerSong').textContent=song?.title||'尚未选择歌曲';
+    $('#drawerArtist').textContent=song?.title ? song.artist||'未知歌手' : '';
     $('#singStatus').textContent=(playing?'播放中':'已暂停')+' · '+time(position)+' / '+time(duration);
     renderKaraoke(data,position);
     const nextCover=song?.cover||'';if($('.music-cover').dataset.cover!==nextCover){$('.music-cover').dataset.cover=nextCover;cover($('.music-cover'),song);cover($('.mini-open .mini-cover'),song);cover($('.drawer-cover'),song)}

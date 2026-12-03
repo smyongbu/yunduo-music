@@ -299,8 +299,6 @@ function closeLibraryDrawer(){
  $('#libraryMenu').setAttribute('aria-expanded','false');$('#libraryMenu').focus({preventScroll:true});
 }
 function openLibraryDrawer(){
- $('#drawerSong').textContent=$('#singTitle').textContent;
- $('#drawerSongStatus').textContent=playing?'正在播放':'当前歌曲';
  $('#libraryDrawer').inert=false;$('#libraryDrawer').hidden=false;$('#drawerBackdrop').hidden=false;
  $('main').inert=true;$('#miniPlayer').inert=true;
  $('#libraryMenu').setAttribute('aria-expanded','true');$('#drawerClose').focus({preventScroll:true});
@@ -336,6 +334,7 @@ function setKaraokeMode(enable){
 
 function syncMusicPlayer(){
  const title=$('#singTitle').textContent,meta=getSongMeta(title),seconds=Number($('#seek').value);
+ $('#drawerSong').textContent=title;$('#drawerArtist').textContent=meta.artist;
  $('#musicTitle').textContent=title;$('#musicArtist').textContent=meta.artist;$('#musicAlbum').textContent=meta.album;
  $('#musicSeek').value=seconds;$('#musicSeek').setAttribute('aria-valuetext',String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')+' / 03:42');
  $('#musicElapsed').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');

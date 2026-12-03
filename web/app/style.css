@@ -237,9 +237,10 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .library-drawer{position:absolute;left:0;top:0;bottom:0;width:72%;max-width:310px;background:#202022;z-index:11;overflow-y:auto;scrollbar-width:none}
  .drawer-top{position:relative;background:#142b22;padding:38px 24px 24px}
  #drawerClose{position:absolute;right:8px;top:4px;width:44px;background:transparent;color:#c9d8d0;font-size:26px}
- .drawer-current{display:flex;flex-direction:column;align-items:center;width:100%;padding:0;background:transparent;gap:10px;min-width:0}
+ .drawer-current{display:flex;flex-direction:column;align-items:center;width:100%;padding:0;background:transparent;gap:4px;min-width:0}
  .drawer-cover{display:grid;place-items:center;width:130px;aspect-ratio:1;border-radius:12px;background:#34574a;font-size:60px;color:#9ddab9;margin-bottom:8px}
- #drawerSongStatus{font-size:12px;color:#9eb6a9}
+ #drawerArtist{font-size:13px;color:#9eb6a9;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #drawerArtist:empty{display:none}
  #drawerSong{font-size:15px;font-weight:400;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
  .library-drawer nav{padding:14px 0}
  .library-drawer nav button{display:flex;align-items:center;gap:20px;background:transparent;width:100%;padding:0 24px;min-height:58px;text-align:left;font-size:16px}
