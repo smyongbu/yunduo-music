@@ -1618,59 +1618,84 @@
   }
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
-  const preparationQueueExamples=[
-    [['午后练习','分离中 · 42%'],['夜间合唱练习','排队第 1 位'],['周末试唱','排队第 2 位']],
-    [['晚风经过','分析中']],
-    [['雨后街角','处理中']],
-    [['回家路上 · 第 2 次录音','修音中']]
+  const queueKinds = {
+    separation: ['人声与伴奏分离', 'recordings'],
+    pitch: ['参考音高分析', 'note'],
+    lyrics: ['歌词生成与对齐', 'lyric'],
+    correction: ['录音修音', 'tune']
+  };
+  const queueExamples = [
+    {title:'午后练习', kind:'separation', percent:42, state:'running'},
+    {title:'晚风经过', kind:'pitch', state:'running'},
+    {title:'雨后街角', kind:'lyrics', state:'running'},
+    {title:'回家路上 · 第 2 次录音', kind:'correction', state:'running'},
+    {title:'夜间合唱练习', kind:'separation', state:'waiting'},
+    {title:'周末试唱', kind:'separation', state:'waiting'}
   ];
-  function renderPreparationQueue(){
-    if(!sheet.open||sheet.dataset.title!=='排队列表')return;
-    const body=$('#toolBody');
-    const active=native?separationState?.task:previewActive&&{
-      ...previewActive.accompaniment,title:previewActive.title
+  function preparationTasks() {
+    const active = native ? separationState?.task : previewActive && {
+      ...previewActive.accompaniment, title:previewActive.title
     };
-    const waiting=native?separationState?.queue||[]:previewQueue;
-    const statusLabels={
-      queued:'准备中',downloading:'下载模型中',installing:'安装模型中',
-      decoding:'解码中',verifying:'校验中',paused:'已暂停',failed:'失败，可重试'
-    };
-    const songTitle=task=>task.title||tracks.find(song=>String(song.id)===String(task.songId))?.title||'未知歌曲';
-    const separation=waiting.map((task,index)=>[songTitle(task),'排队第 '+(index+1)+' 位']);
-    if(active?.status==='generating'){
-      const percent=Math.floor(Math.min(1,Math.max(0,Number(active.progress)||0))*100);
-      separation.unshift([songTitle(active),'分离中 · '+percent+'%']);
-    }else if(statusLabels[active?.status]){
-      separation.unshift([songTitle(active),statusLabels[active.status]]);
+    const waiting = native ? separationState?.queue || [] : previewQueue;
+    const songTitle = task => task.title || tracks.find(song => String(song.id) === String(task.songId))?.title || '未知歌曲';
+    const tasks = [];
+    const stages = {queued:'准备中', downloading:'下载模型', installing:'安装模型', decoding:'解码中',
+      generating:'', verifying:'校验中', paused:'已暂停', failed:'处理失败'};
+    if (active && Object.hasOwn(stages, active.status)) {
+      const held = active.status === 'paused' || active.status === 'failed';
+      tasks.push({title:songTitle(active), kind:'separation', state:held?'held':'running',
+        detail:stages[active.status], simulated:!native, percent:active.status === 'generating'
+          ? Math.floor(Math.max(0, Math.min(1, Number(active.progress)||0))*100) : undefined});
     }
-    const groups=[
-      ['人声与伴奏分离',separation],
-      ['参考音高分析',Array.from(referenceJobs.values(),song=>[song.title,'分析中'])],
-      ['歌词生成与对齐',Array.from(lyricJobs.values(),song=>[song.title,'处理中'])],
-      ['录音修音',Array.from(correctionJobs.values(),row=>[row.title,'修音中'])]
-    ];
-    const showExamples=!native&&groups.every(([,tasks])=>!tasks.length);
+    for (const [kind,jobs] of [['pitch',referenceJobs],['lyrics',lyricJobs],['correction',correctionJobs]]) {
+      for (const song of jobs.values()) tasks.push({title:song.title, kind, state:'running', simulated:!!song.example});
+    }
+    for (const song of waiting) tasks.push({title:songTitle(song), kind:'separation', state:'waiting', simulated:!native});
+    return tasks;
+  }
+  function renderPreparationQueue() {
+    if (!sheet.open || sheet.dataset.title !== '排队列表') return;
+    const body = $('#toolBody');
+    const current = preparationTasks();
+    const demo = !native && !current.length;
+    const tasks = demo ? queueExamples : current;
     body.replaceChildren();
-    groups.forEach(([title,tasks],index)=>{
-      const rows=showExamples?preparationQueueExamples[index]:tasks;
-      const simulated=showExamples||(!native&&tasks===separation);
-      const section=document.createElement('section');
-      section.className='preparation-queue-group';
-      section.append(takeElement('h3','',title));
-      if(!rows.length)info(section,'暂无任务');
-      else{
-        const list=document.createElement('ul');
-        for(const [name,status] of rows){
-          const row=document.createElement('li');
-          const label=takeElement('span','',name);
-          label.dataset.userText='';
-          row.append(label,takeElement('small','',(simulated?'模拟 · ':'')+status));
-          list.append(row);
+    if (!tasks.length) {
+      info(body,'当前没有处理或等待的任务');
+      return;
+    }
+    for (const [state,heading] of [['running','正在处理'],['waiting','等待中'],['held','已中断']]) {
+      const items = tasks.filter(task => task.state === state);
+      if (!items.length) continue;
+      const section = takeElement('section','queue-section');
+      const header = takeElement('h3','queue-heading',heading);
+      header.append(takeElement('span','queue-count',String(items.length)));
+      if (demo && !body.childElementCount) header.append(takeElement('small','queue-demo','模拟预览'));
+      const list = takeElement(state === 'waiting'?'ol':'ul','queue-rows');
+      items.forEach((task,index) => {
+        const [kind,icon] = queueKinds[task.kind];
+        const progress = Number.isFinite(task.percent);
+        const row = takeElement('li','queue-task' + (progress?' queue-progress-task':''));
+        const mark = takeElement('span','queue-mark');
+        if (state === 'waiting') mark.textContent = String(index + 1).padStart(2,'0');
+        else mark.append(uiIcon(icon));
+        const copy = takeElement('div','queue-copy');
+        const name = takeElement('strong','',task.title);
+        name.dataset.userText = '';
+        copy.append(name,takeElement('small','',[kind,task.detail,task.simulated?'模拟':''].filter(Boolean).join(' · ')));
+        row.append(mark,copy);
+        if (progress) {
+          row.append(takeElement('strong','queue-percent',task.percent+'%'));
+          const bar = takeElement('progress','queue-bar');
+          bar.max=100; bar.value=task.percent;
+          bar.setAttribute('aria-label',task.title+'分离进度');
+          row.append(bar);
         }
-        section.append(list);
-      }
+        list.append(row);
+      });
+      section.append(header,list);
       body.append(section);
-    });
+    }
   }
   function updateSeparation(data){
     const previous=JSON.stringify(separationState);separationState=data;

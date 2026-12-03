@@ -93,10 +93,9 @@
 }
 
 #phoneApp {
- .library-page > header{display:grid;grid-template-columns:minmax(48px,1fr) auto minmax(max-content,1fr);align-items:center;gap:0}
- .library-page > header .library-header-actions{justify-self:end}
- .library-header-leading{align-items:center;min-width:0}
- .karaoke-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 4px;border:0;background:transparent;color:inherit;font-size:16px;font-weight:600;white-space:nowrap}
+ .library-page > header{align-items:center}
+ .library-header-leading{display:flex;align-items:center;gap:10px;min-width:0}
+ .karaoke-mode-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 4px;border:0;background:transparent;color:inherit;font-size:13px;font-weight:400;line-height:1;white-space:nowrap}
  .karaoke-switch-track{display:inline-flex;align-items:center;width:36px;height:20px;padding:2px;border-radius:999px;background:#55585e;color:#fff}
  .karaoke-switch-track::before{content:'';width:16px;height:16px;border-radius:50%;background:currentColor}
  .karaoke-mode-toggle[aria-checked="true"]{color:var(--player-accent,#00e887)}
@@ -270,24 +269,38 @@
 }
 #phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
 
-#phoneApp .preparation-queue-group {
-  padding: 14px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, .12);
+#phoneApp .queue-section { margin: 18px 0 24px; }
+#phoneApp .queue-heading {
+  display:flex; align-items:center; gap:8px; margin:0 0 10px;
+  font-size:17px; font-weight:650; color:var(--player-text);
 }
-#phoneApp .preparation-queue-group h3 { margin: 0 0 8px; font-size: 15px; }
-#phoneApp .preparation-queue-group p,
-#phoneApp .preparation-queue-group small { color: #afb4b1; }
-#phoneApp .preparation-queue-group p { margin: 0; font-size: 13px; }
-#phoneApp .preparation-queue-group ul { list-style: none; margin: 0; padding: 0; }
-#phoneApp .preparation-queue-group li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  overflow-wrap: anywhere;
+#phoneApp .queue-count { color:var(--player-muted); font-size:13px; font-variant-numeric:tabular-nums; }
+#phoneApp .queue-demo {
+  margin-left:auto; padding:2px 7px; border:1px solid #59625c;
+  border-radius:5px; font-size:11px; font-weight:400; color:var(--player-muted);
 }
-#phoneApp .preparation-queue-group small { flex-shrink: 0; }
+#phoneApp .queue-rows { list-style:none; padding:0; margin:0; }
+#phoneApp .queue-task {
+  display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:8px 12px;
+  align-items:center; padding:10px 4px; border-bottom:1px solid #80808026;
+}
+#phoneApp .queue-mark {
+  display:grid; place-items:center; height:32px; color:var(--player-muted);
+  font-size:14px; font-variant-numeric:tabular-nums;
+}
+#phoneApp .queue-mark .ui-icon { width:20px; height:20px; }
+#phoneApp .queue-copy strong { display:block; overflow-wrap:anywhere; font-size:15px; line-height:1.4; }
+#phoneApp .queue-copy small { display:block; margin-top:2px; color:var(--player-muted); font-size:12px; }
+#phoneApp .queue-progress-task {
+  padding:16px 14px; border:1px solid #295646; border-radius:12px;
+  background:#122b22; color:#f4faf6; margin-bottom:4px;
+}
+#phoneApp .queue-progress-task .queue-mark, #phoneApp .queue-percent {color:#66edac}
+#phoneApp .queue-progress-task small {color:#b1c9bb}
+#phoneApp .queue-percent { font-size:22px; font-variant-numeric:tabular-nums; }
+#phoneApp .queue-bar { grid-column:1/-1; appearance:none; width:100%; height:4px; border:0; border-radius:4px; overflow:hidden; }
+#phoneApp .queue-bar::-webkit-progress-bar { background:#305143; }
+#phoneApp .queue-bar::-webkit-progress-value { background:#62eaa6; }
 #phoneApp .settings-page .setting-category {
   min-height:72px;
   padding:14px 8px;
