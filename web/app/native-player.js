@@ -166,7 +166,7 @@
   lyricPlayhead.id = 'lyricPlayhead';
   lyricPlayhead.hidden = true;
   const headTime = document.createElement('span');
-  lyricPlayhead.append(uiIcon('play'), headTime);
+  lyricPlayhead.append(headTime);
   lyricPanel.after(lyricPlayhead);
   new MutationObserver(() => { if (musicPage.hidden) clearLyricPreview(); })
     .observe(musicPage, {attributes:true, attributeFilter:['hidden']});
