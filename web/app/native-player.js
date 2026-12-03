@@ -416,6 +416,55 @@
     section.append(preview);
     return begin;
   }
+  function bindMusicSwipe(stepLyric) {
+    let gesture = null;
+    let suppressClick = false;
+    musicCover.addEventListener('dragstart', event => event.preventDefault());
+    musicPage.addEventListener('pointerdown', event => {
+      if (!event.isPrimary) { gesture = null; return; }
+      suppressClick = false;
+      gesture = null;
+      const onLyrics = lyricPanel.contains(event.target);
+      if (event.button !== 0 || (!onLyrics && event.target.closest('button,input,a,select,textarea,.music-progress'))) return;
+      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, lastY:event.clientY,
+        onLyrics, axis:null, width:musicPage.getBoundingClientRect().width};
+    });
+    musicPage.addEventListener('pointermove', event => {
+      if (!gesture || gesture.id !== event.pointerId) return;
+      const dx = Math.abs(event.clientX - gesture.x), dy = Math.abs(event.clientY - gesture.y);
+      if (!gesture.axis && Math.max(dx,dy) >= 10) {
+        if (dx > dy * 1.25) gesture.axis = 'x';
+        else if (dy > dx * 1.25) gesture.axis = 'y';
+        if (gesture.axis === 'x') musicPage.setPointerCapture(event.pointerId);
+      }
+      if (gesture.axis === 'y' && gesture.onLyrics && event.pointerType !== 'mouse') {
+        const distance = gesture.lastY - event.clientY;
+        if (Math.abs(distance) >= 40) {
+          stepLyric(Math.sign(distance));
+          gesture.lastY = event.clientY;
+          suppressClick = true;
+        }
+      }
+    });
+    musicPage.addEventListener('pointerup', event => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const dx = event.clientX - gesture.x;
+      const flip = gesture.axis === 'x' && Math.abs(dx) >= Math.max(28,gesture.width * .12);
+      gesture = null;
+      if (flip) {
+        suppressClick = true;
+        showMusicView(dx < 0);
+      }
+    });
+    musicPage.addEventListener('pointercancel', () => { gesture = null; });
+    musicPage.addEventListener('click', event => {
+      if (suppressClick && event.detail) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },true);
+  }
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
   const singLyrics=$('.lyrics');
   for(const root of [singLyrics,lyricPanel]){
@@ -440,6 +489,10 @@
         wheelDistance=0;
       }
     },{passive:false});
+    if (root === lyricPanel) {
+      bindMusicSwipe(stepLyric);
+      continue;
+    }
     root.addEventListener('touchstart',event=>{
       touchY=event.touches.length===1?event.touches[0].clientY:null;
     },{passive:true});
