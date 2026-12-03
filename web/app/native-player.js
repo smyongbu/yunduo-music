@@ -1490,11 +1490,12 @@
       }
     }catch{status.textContent='无法读取歌曲音频。'}
   }
-  function animatePreparationShortcut(button){
-    if(!button.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  function animatePreparationShortcut(songId){
+    const artwork=$('#libraryList').querySelector('[data-song-id="'+CSS.escape(String(songId))+'"] .mini-cover');
+    if(!artwork?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const layer=sheet.parentElement;
     const bounds=layer.getBoundingClientRect();
-    const source=button.getBoundingClientRect();
+    const source=artwork.getBoundingClientRect();
     const target=$('#libraryMenu').getBoundingClientRect();
     if(!bounds.width || !target.width)return;
     const scale=bounds.width/layer.clientWidth;
@@ -1514,7 +1515,7 @@
       const t=index/24;
       const along=t*t;
       const bend=2*(1-t)*t;
-      const left=dx*(along+.14*bend);
+      const left=dx*(along+.14*bend)+Math.min(48,Math.abs(dy)*.2)*bend;
       const top=dy*along+(dy*.82-18)*bend;
       return {
         transform:`translate(-50%, -50%) translate(${left*scale}px, ${top*scale}px) scale(${scale*(1-.74*along)})`,
@@ -1557,10 +1558,10 @@
     }
     if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
-    action(body,label,async event=>{
+    action(body,label,async()=>{
       const current=track(song.id)||song;
       if(!hasPlayableAccompaniment(current)){
-        animatePreparationShortcut(event.currentTarget);
+        animatePreparationShortcut(current.id);
         sheet.close();
         requestPreparation(current);
         return;
@@ -1755,11 +1756,12 @@
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
         if (progress) {
-          row.append(takeElement('strong','queue-percent',task.percent+'%'));
-          const bar = takeElement('progress','queue-bar');
-          bar.max=100; bar.value=task.percent;
-          bar.setAttribute('aria-label',name.textContent+'分离进度');
-          row.append(bar);
+          const ring = takeElement('span','queue-progress-ring',task.percent+'%');
+          ring.style.setProperty('--queue-progress',task.percent+'%');
+          ring.setAttribute('role','progressbar');
+          ring.setAttribute('aria-label',name.textContent+'分离进度');
+          ring.setAttribute('aria-valuenow',String(task.percent));
+          row.append(ring);
         }
         if(native && steps.some(step=>step.kind==='separation') && state!=='waiting'){
           if(state==='held')action(row,'继续或重试',()=>perform('separationStart',{id:task.id}));
