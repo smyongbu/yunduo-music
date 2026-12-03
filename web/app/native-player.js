@@ -1604,6 +1604,12 @@
   }
   function playlistActions(id){const list=listRows.find(l=>l.id===id);if(!list)return;const body=openTool('管理歌单');const name=input(body,'名称',list.name);action(body,'保存名称',()=>perform('playlistSave',{...list,name:name.value}));action(body,'导出 M3U',()=>download(list.name+'.m3u','#EXTM3U\n'+list.songs.map(id=>{const t=track(id);return '#EXTINF:'+Math.floor(t?.duration||0)+','+(t?.title||id)+'\n'+(t?.path||id)}).join('\n')));action(body,'移除歌曲',()=>{const b=openTool('移除歌单歌曲');list.songs.forEach(id=>action(b,track(id)?.title||id,async()=>{await perform('playlistSave',{...list,songs:list.songs.filter(s=>s!==id)});sheet.close()}))});if(list.id!=='1')action(body,'删除歌单',()=>{const b=openTool('确认删除歌单');info(b,'只删除歌单，不删除歌曲文件。');action(b,'确认删除',async()=>{await perform('playlistDelete',{id});sheet.close();filter=null;renderLibrary()})})}
   function bytesLabel(value){return (Number(value||0)/1024/1024).toFixed(1)+' MB'}
+  const preparationQueueExamples=[
+    [['午后练习','分离中 · 42%'],['夜间合唱练习','排队第 1 位'],['周末试唱','排队第 2 位']],
+    [['晚风经过','分析中']],
+    [['雨后街角','处理中']],
+    [['回家路上 · 第 2 次录音','修音中']]
+  ];
   function renderPreparationQueue(){
     if(!sheet.open||sheet.dataset.title!=='排队列表')return;
     const body=$('#toolBody');
@@ -1629,25 +1635,28 @@
       ['歌词生成与对齐',Array.from(lyricJobs.values(),song=>[song.title,'处理中'])],
       ['录音修音',Array.from(correctionJobs.values(),row=>[row.title,'修音中'])]
     ];
+    const showExamples=!native&&groups.every(([,tasks])=>!tasks.length);
     body.replaceChildren();
-    for(const [title,tasks] of groups){
+    groups.forEach(([title,tasks],index)=>{
+      const rows=showExamples?preparationQueueExamples[index]:tasks;
+      const simulated=showExamples||(!native&&tasks===separation);
       const section=document.createElement('section');
       section.className='preparation-queue-group';
       section.append(takeElement('h3','',title));
-      if(!tasks.length)info(section,'暂无任务');
+      if(!rows.length)info(section,'暂无任务');
       else{
         const list=document.createElement('ul');
-        for(const [name,status] of tasks){
+        for(const [name,status] of rows){
           const row=document.createElement('li');
           const label=takeElement('span','',name);
           label.dataset.userText='';
-          row.append(label,takeElement('small','',(!native&&tasks===separation?'模拟 · ':'')+status));
+          row.append(label,takeElement('small','',(simulated?'模拟 · ':'')+status));
           list.append(row);
         }
         section.append(list);
       }
       body.append(section);
-    }
+    });
   }
   function updateSeparation(data){
     const previous=JSON.stringify(separationState);separationState=data;
