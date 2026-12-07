@@ -1392,8 +1392,8 @@
   .take-extra-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
   .take-extra-actions .tool-action {width:100%;min-height:48px;margin:0;padding:4px 2px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.85rem;text-align:center}
   .take-extra-actions .take-export-backing[aria-pressed=true] {border-color:currentColor;background:var(--take-raised)}
-  .take-export-backing::before {content:"✓";display:inline-block;width:1.3em;visibility:hidden}
-  .take-export-backing[aria-pressed=true]::before {visibility:visible}
+  .take-export-backing::before {content:"";display:inline-block;box-sizing:border-box;width:12px;height:12px;margin-inline-end:5px;vertical-align:-1px;border:1px solid var(--take-muted);border-radius:50%}
+  .take-export-backing[aria-pressed=true]::before {border-color:currentColor;background:radial-gradient(circle,currentColor 2.5px,transparent 3px)}
   .take-extra-actions .take-delete {color:var(--take-warning)}
   .take-export-format {min-width:0;margin:12px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
   .take-export-choices {display:flex;gap:8px;margin-top:6px}
