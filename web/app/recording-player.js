@@ -26,7 +26,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <input aria-label="终点" type="range" min="0" step="0.01">
     </div></div>
     <button type="button">恢复整段</button>`;
-  root.prepend(clip);
+  find('.take-transport').before(clip);
   const [startControl,endControl] = clip.querySelectorAll('input');
   const [startLabel,endLabel] = clip.querySelectorAll('output');
   const slider = clip.querySelector('.clip-slider'), rail = slider.firstElementChild;
@@ -215,13 +215,15 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     rail.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
-    range.min = from;
-    range.max = to;
-    range.value = Math.min(master.currentTime,end);
-    range.style.setProperty('--played',(to>from ? 100*(Number(range.value)-from)/(to-from) : 0)+'%');
-    range.disabled = !end;
-    range.setAttribute('aria-valuetext',clock(master.currentTime)+' / '+clock(end));
-    elapsed.textContent = clock(master.currentTime); total.textContent = clock(to);
+    const length = Math.max(0,to-from);
+    const position = Math.max(0,Math.min(master.currentTime-from,length));
+    range.max = length;
+    range.value = position;
+    range.style.setProperty('--played',(length ? 100*position/length : 0)+'%');
+    range.disabled = !length;
+    const formatTime = selection ? clipTime : clock;
+    range.setAttribute('aria-valuetext',formatTime(position)+' / '+formatTime(length));
+    elapsed.textContent = formatTime(position); total.textContent = formatTime(length);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
@@ -258,7 +260,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       if (!disposed && e.name !== 'AbortError') { master.pause(); notify('这段录音暂时无法播放'); }
     });
   };
-  range.oninput = () => { master.currentTime = Number(range.value); sync(true); render(); };
+  range.oninput = () => { master.currentTime = (selection?.start || 0) + Number(range.value); sync(true); render(); };
   function release(t) {
     t.audio.onerror = null;
     t.audio.pause(); t.node?.disconnect(); t.gain?.disconnect();
