@@ -1384,13 +1384,14 @@
   .take-channels small {font-size:.65rem;line-height:1.25}
   .take-channels button[aria-pressed=true] {background:var(--take-mint-surface);color:var(--take-mint)}
   .take-channels > button {
-    justify-self:center;justify-items:center;align-content:center;gap:2px;
-    width:52px;max-width:100%;min-height:50px;border-radius:17px;
+    grid-template-columns:auto auto;justify-content:center;align-items:center;gap:2px 4px;
+    width:100%;min-height:50px;border-radius:17px;
     background:color-mix(in srgb,var(--take-ink) 12%,transparent);color:var(--take-ink);
     transition:background-color 180ms ease,color 180ms ease,transform 220ms cubic-bezier(.2,.85,.3,1.2)
   }
-  .take-channels > button .ui-icon {width:23px;height:23px}
-  .take-channels > button strong {font-size:10px;font-weight:600;line-height:1}
+  .take-channels > button .ui-icon {width:18px;height:18px}
+  .take-channels > button strong {white-space:nowrap;font-size:12px;font-weight:600;line-height:1}
+  .take-channels > button small {grid-column:1 / -1}
   .take-channels > button small:empty {display:none}
   .take-channels > button[aria-pressed=true] {background:#eeeaff;color:#5649a1;outline-color:transparent}
   .take-channels > button:enabled:active {transform:scale(.92);transition-duration:70ms}
