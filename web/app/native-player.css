@@ -1290,6 +1290,17 @@
   &[data-title="录音详情"] #toolClose {width:48px;min-height:48px;background:transparent}
   &[data-title="录音详情"] #toolTitle {font-size:1.13rem;letter-spacing:0}
   &[data-title="录音详情"] #toolBody {margin-top:8px}
+  &[open]:has(.take-sound-page:not([hidden])) {
+    display:flex !important;
+    flex-direction:column;
+  }
+  &:has(.take-sound-page:not([hidden])) #toolBody {
+    padding-bottom:0;
+    flex:1 0 auto;
+    display:flex;
+    flex-direction:column;
+  }
+  .take-sound-page {margin-top:auto}
   .take-deck {padding:8px 0;color:var(--take-ink)}
   .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:0 0 18px}
   .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
