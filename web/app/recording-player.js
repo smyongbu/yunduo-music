@@ -68,7 +68,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const marked of lyricView.querySelectorAll('.clip-boundary')) marked.classList.remove('clip-boundary');
     for (const index of boundaryIndices) lyricView.children[index]?.classList.add('clip-boundary');
     [...lyricView.children].forEach((line,i) => {
-      line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
+      line.classList.toggle('clip-in-range', i >= boundaryIndices[0] && i <= boundaryIndices[1]);
+      line.setAttribute('aria-pressed',String(pickedLines.has(i)));
     });
     const songTime = lyricTime(seconds);
     const index = cues.findLastIndex(line => line.time <= songTime);
@@ -84,10 +85,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const anchor = active || lyricView.firstElementChild;
     if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
-  let anchorIndex = null;
+  const pickedLines = new Set();
   const resetClip = editor.querySelector('.clip-readouts button');
   resetClip.onclick = () => {
-    anchorIndex = null;
+    pickedLines.clear();
     selection = null;
     applySelection(0);
   };
@@ -95,14 +96,18 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const row = event.target.closest('[role="button"]');
     if (!row || !lyricView.contains(row)) return;
     const index = [...lyricView.children].indexOf(row);
-    const anchor = anchorIndex ?? index;
-    const low = Math.min(anchor,index), high = Math.max(anchor,index);
     const toRecording = time => recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
     const max = Number(endControl.max);
+    if (toRecording(cues[index].time) >= max) return;
+    if (!pickedLines.delete(index)) pickedLines.add(index);
+    if (!pickedLines.size) {
+      selection = null;
+      applySelection(0, false);
+      return;
+    }
+    const low = Math.min(...pickedLines), high = Math.max(...pickedLines);
     const start = Math.max(0,toRecording(cues[low].time));
     const end = cues[high+1] ? Math.min(max,toRecording(cues[high+1].time)) : max;
-    if (end <= start) return;
-    anchorIndex = anchorIndex === null ? index : null;
     selection = {start,end};
     applySelection(start, false);
   }
@@ -122,7 +127,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const clipStart = lyricTime(0);
     const lines = lyrics.lines;
     // Keep a line already in progress at the start, and its original end for word fill.
-    cues = lines.filter((line,i) => line.time <= clipEnd && (lines[i+1]?.time ?? Infinity) > clipStart);
+    cues = lines.filter((line,i) => line.time < clipEnd && (lines[i+1]?.time ?? Infinity) > clipStart);
     songDuration = lines.find(line => line.time > clipEnd)?.time ?? (recordingLyrics ? duration : lyrics.songDuration);
     currentLine = null;
     lyricView.replaceChildren();
@@ -141,7 +146,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       returnToDetails();
       animateClip(from,previewParts);
     });
-    anchorIndex = null;
+    pickedLines.clear();
     followLyrics(selection?.start ?? 0);
     animateClip(before,editorParts);
     if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
@@ -199,7 +204,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     return clock(Math.floor(hundredths/100)) + '.' + String(hundredths%100).padStart(2,'0');
   }
   function changeClip(changed) {
-    anchorIndex = null;
+    pickedLines.clear();
     const end = Number(endControl.max);
     if (!(end > 0)) return;
     const gap = Math.min(.01,end);
