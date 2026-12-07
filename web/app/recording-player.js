@@ -8,7 +8,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
       <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
-        <header class="clip-heading"><h3>剪辑片段</h3><button type="button">恢复整段</button></header>
+        <h3 class="clip-heading">剪辑片段</h3>
         <div class="clip-controls">
           <span>起点 <output></output></span>
           <div class="clip-slider"><div class="clip-rail">
@@ -32,7 +32,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
   const clip = find('.take-clip');
-  const resetClip = clip.querySelector('button');
   const [startControl,endControl] = clip.querySelectorAll('input');
   const [startLabel,endLabel] = clip.querySelectorAll('output');
   const slider = clip.querySelector('.clip-slider'), rail = slider.firstElementChild;
@@ -77,13 +76,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
-  resetClip.onclick = () => {
-    selection=null;
-    master.pause();
-    master.currentTime=0;
-    render();
-    root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
-  };
   const tracks = new Map();
   let context, frame, disposed = false;
   let selectedVoice = 'raw';
@@ -210,7 +202,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     endLabel.value=clipTime(to);
     startControl.setAttribute('aria-valuetext',startLabel.value);
     endControl.setAttribute('aria-valuetext',endLabel.value);
-    resetClip.disabled = !selection;
     const length = Math.max(0,to-from);
     const position = Math.max(0,Math.min(master.currentTime-from,length));
     range.max = length;
