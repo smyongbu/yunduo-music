@@ -1,5 +1,5 @@
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
-export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, reference, backing, offset = 0, rate = 1, delay = 0}) {
+export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
@@ -17,6 +17,34 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const meterLabel = find('.take-scope-head span');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
+  const clip = document.createElement('details');
+  clip.className = 'take-clip';
+  clip.innerHTML = `<summary>剪辑片段</summary>
+    <label>起点 <output></output><input type="range" min="0" step="0.01"></label>
+    <label>终点 <output></output><input type="range" min="0" step="0.01"></label>
+    <button type="button">恢复整段</button>`;
+  root.prepend(clip);
+  const [startControl,endControl] = clip.querySelectorAll('input');
+  const [startLabel,endLabel] = clip.querySelectorAll('output');
+  let selection = trim && trim.start >= 0 && trim.end > trim.start ? {...trim} : null;
+  function clipTime(value) {
+    const hundredths=Math.round(value*100);
+    return clock(Math.floor(hundredths/100)) + '.' + String(hundredths%100).padStart(2,'0');
+  }
+  function changeClip(changed) {
+    const end = Number(endControl.max);
+    if (!(end > 0)) return;
+    const gap = Math.min(.01,end);
+    const start = Math.min(Number(startControl.value),end-gap);
+    const stop = Math.max(Number(endControl.value),gap);
+    selection = changed === startControl ? {start:Math.min(start,stop-gap),end:stop} :
+      {start,end:Math.max(stop,start+gap)};
+    master.pause();
+    master.currentTime = selection.start;
+    render();
+  }
+  for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
+  clip.querySelector('button').onclick = () => { selection=null; master.pause(); master.currentTime=0; render(); };
   const peaks = new Float32Array(bars.length);
   const tracks = new Map();
   let context, analyser, bins, frame, disposed = false;
@@ -141,18 +169,32 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function animate() {
     frame = 0;
     if (disposed || master.paused || !analyser) return;
+    if (selection && master.currentTime >= selection.end) {
+      master.pause();
+      master.currentTime=selection.end;
+      return;
+    }
     paint(true);
     frame = requestAnimationFrame(animate);
   }
   function render() {
     if (disposed) return;
     const end = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration || 0;
-    range.max = end;
+    const from = Math.max(0,Math.min(selection?.start || 0,end));
+    const to = Math.min(selection?.end ?? end,end);
+    startControl.max=endControl.max=end;
+    startControl.value=from;
+    endControl.value=to;
+    startLabel.value=clipTime(from);
+    endLabel.value=clipTime(to);
+    clip.querySelector('summary').textContent=selection ? '剪辑片段 · '+clipTime(from)+' – '+clipTime(to) : '剪辑片段';
+    range.min = from;
+    range.max = to;
     range.value = Math.min(master.currentTime,end);
-    range.style.setProperty('--played',(end ? 100 * Number(range.value)/end : 0)+'%');
+    range.style.setProperty('--played',(to>from ? 100*(Number(range.value)-from)/(to-from) : 0)+'%');
     range.disabled = !end;
     range.setAttribute('aria-valuetext',clock(master.currentTime)+' / '+clock(end));
-    elapsed.textContent = clock(master.currentTime); total.textContent = clock(end);
+    elapsed.textContent = clock(master.currentTime); total.textContent = clock(to);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
@@ -173,12 +215,18 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
   }
   for (const event of ['timeupdate','loadedmetadata','durationchange','playing','pause','waiting','seeking','seeked','ended']) {
-    master.addEventListener(event,() => { sync(event==='seeked' || event==='playing'); render(); });
+    master.addEventListener(event,() => {
+      if (selection && !master.paused && master.currentTime >= selection.end) {
+        master.pause();
+        master.currentTime=selection.end;
+      }
+      sync(event==='seeked' || event==='playing'); render();
+    });
   }
   play.onclick = () => {
     if (!master.paused) { master.pause(); return; }
     beforePlay();
-    if (master.ended) master.currentTime = 0;
+    if (master.ended || (selection && (master.currentTime < selection.start || master.currentTime >= selection.end))) master.currentTime = selection?.start || 0;
     Promise.all([initAudio(),master.play()]).catch(e => {
       if (!disposed && e.name !== 'AbortError') { master.pause(); notify('这段录音暂时无法播放'); }
     });
@@ -208,6 +256,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }).catch(()=>{});
   }
   return {
+    getTrim() { return selection && {...selection}; },
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }
     },

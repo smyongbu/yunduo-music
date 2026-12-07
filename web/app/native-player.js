@@ -1143,7 +1143,7 @@
     popup.addEventListener('keydown',event=>event.stopPropagation());
     return popup;
   }
-  function renderWorkFields(container,more,row,versions,editor,backingUrl) {
+  function renderWorkFields(container,more,row,versions,editor,backingUrl,getTrim) {
     const body=takeElement('section','take-work-form');
     body.append(editor);
     container.insertBefore(body,container.querySelector('.take-manage'));
@@ -1181,6 +1181,7 @@
     feedback.setAttribute('role','status');
     async function persist() {
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
+      if (getTrim) work.trim=getTrim();
       if (!work.title) {
         if (more.open) more.close();
         fields.title.focus();
@@ -1229,7 +1230,7 @@
           await request('recordExportWork',{id:row.id,kind:version.value,name,tags:btoa(parts.join(''))});
         } else {
           const track=versions.find(v=>v.key===version.value);
-          download(name,await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags));
+          download(name,await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags,work.trim));
         }
         feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
         if (!more.open) toast(feedback.textContent);
@@ -1338,6 +1339,7 @@
       }
       correctionDialog.onclose = closeCorrection;
       const player = recordingPlayer(playerBox, voice, duration, {
+        trim:row.work?.trim,
         openCorrection:() => {
           opener = document.activeElement;
           sheet.parentElement.append(shade);
@@ -1380,7 +1382,7 @@
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,more,row,versions(),editor,backingUrl);
+      const updateVersions=renderWorkFields(details,more,row,versions(),editor,backingUrl,player.getTrim);
       details.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';

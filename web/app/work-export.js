@@ -48,33 +48,41 @@ export async function coverJpeg(url,preset) {
   ctx.drawImage(img,x,y,size,size,0,0,384,384);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b ? resolve(b) : reject(Error('封面读取失败')),'image/jpeg',.88));
 }
-export async function renderWave(voice,backingUrl,row,tags) {
+export async function renderWave(voice,backingUrl,row,tags,trim) {
   const rate = 44100;
   const decoder = new OfflineAudioContext(2,1,rate);
   let audio = await decoder.decodeAudioData(await voice.arrayBuffer());
+  const first = trim ? Math.max(0,Math.round(trim.start*rate)) : 0;
+  const last = trim ? Math.min(audio.length,Math.round(trim.end*rate)) : audio.length;
+  if (last<=first) throw Error('选段超出音轨范围，请重新选择起止点。');
+  let startFrame=first, frameCount=last-first;
   if (backingUrl) {
     const response = await fetch(backingUrl);
     if (!response.ok) throw Error('伴奏读取失败，可取消「加入伴奏」后导出人声。');
     const backing = await decoder.decodeAudioData(await response.arrayBuffer());
     const delay = Math.min(Math.max(row.delay || 0,0),audio.duration);
-    const ctx = new OfflineAudioContext(2,Math.max(1,audio.length-Math.floor(delay*rate)),rate);
+    const begin=trim ? first/rate : delay;
+    const ctx = new OfflineAudioContext(2,trim ? frameCount : Math.max(1,audio.length-Math.floor(delay*rate)),rate);
     function add(buffer,offset,speed,volume) {
       const node=ctx.createBufferSource(), gain=ctx.createGain();
       node.buffer=buffer; node.playbackRate.value=speed; gain.gain.value=volume;
-      node.connect(gain).connect(ctx.destination); node.start(0,offset);
+      node.connect(gain).connect(ctx.destination);
+      if (offset<buffer.duration) node.start(Math.max(0,-offset/speed),Math.max(0,offset));
     }
-    add(audio,delay,1,.85);
-    add(backing,row.offset || 0,row.rate || 1,.45);
+    add(audio,begin,1,.85);
+    add(backing,(row.offset || 0)+(begin-delay)*(row.rate || 1),row.rate || 1,.45);
     audio=await ctx.startRendering();
+    startFrame=0;
+    frameCount=audio.length;
   }
   const channels = Array.from({length:Math.min(audio.numberOfChannels,2)},(_,i)=>audio.getChannelData(i));
-  const block = channels.length*2, length=audio.length*block;
+  const block = channels.length*2, length=frameCount*block;
   const format = bytes([1,0,channels.length,0],sizeLE(rate),sizeLE(rate*block),[block,0,16,0]);
   const parts = [utf8.encode('RIFF'),sizeLE(36+length+tags.length),utf8.encode('WAVE'),chunk('fmt ',format),utf8.encode('data'),sizeLE(length)];
-  for (let start=0;start<audio.length;start+=32768) {
-    const frames=Math.min(32768,audio.length-start), pcm=new DataView(new ArrayBuffer(frames*block));
+  for (let start=0;start<frameCount;start+=32768) {
+    const frames=Math.min(32768,frameCount-start), pcm=new DataView(new ArrayBuffer(frames*block));
     for(let i=0;i<frames;i++) for(let c=0;c<channels.length;c++){
-      const sample=Math.max(-1,Math.min(1,channels[c][start+i]));
+      const sample=Math.max(-1,Math.min(1,channels[c][startFrame+start+i]));
       pcm.setInt16(i*block+c*2,Math.round(sample*(sample<0?32768:32767)),true);
     }
     parts.push(pcm);
