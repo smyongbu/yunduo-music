@@ -20,12 +20,38 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const clip = document.createElement('details');
   clip.className = 'take-clip';
   clip.innerHTML = `<summary>剪辑片段</summary>
-    <label>起点 <output></output><input type="range" min="0" step="0.01"></label>
-    <label>终点 <output></output><input type="range" min="0" step="0.01"></label>
+    <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
+    <div class="clip-slider"><div class="clip-rail">
+      <input aria-label="起点" type="range" min="0" step="0.01">
+      <input aria-label="终点" type="range" min="0" step="0.01">
+    </div></div>
     <button type="button">恢复整段</button>`;
   root.prepend(clip);
   const [startControl,endControl] = clip.querySelectorAll('input');
   const [startLabel,endLabel] = clip.querySelectorAll('output');
+  const slider = clip.querySelector('.clip-slider'), rail = slider.firstElementChild;
+  let drag;
+  function secondsAt(event) {
+    const bounds = rail.getBoundingClientRect();
+    return (event.clientX-bounds.left)*Number(endControl.max)/bounds.width;
+  }
+  slider.onpointerdown = event => {
+    if (!event.isPrimary || event.button!==0) return;
+    const at=secondsAt(event), start=Number(startControl.value), end=Number(endControl.value);
+    const control=at<(start+end)/2 ? startControl : endControl;
+    const delta=Number(control.value)-at;
+    const nearHandle=Math.abs(delta)*rail.clientWidth <= 16*Number(endControl.max);
+    drag={control,offset:nearHandle ? delta : 0};
+    slider.setPointerCapture(event.pointerId);
+    control.focus({preventScroll:true});
+    slider.onpointermove(event);
+  };
+  slider.onpointermove = event => {
+    if (!drag || !event.isPrimary) return;
+    drag.control.value=secondsAt(event)+drag.offset;
+    changeClip(drag.control);
+  };
+  slider.onlostpointercapture = () => { drag=null; };
   let selection = trim && trim.start >= 0 && trim.end > trim.start ? {...trim} : null;
   function clipTime(value) {
     const hundredths=Math.round(value*100);
@@ -185,6 +211,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     startControl.max=endControl.max=end;
     startControl.value=from;
     endControl.value=to;
+    rail.style.setProperty('--from',(end ? 100*from/end : 0)+'%');
+    rail.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
     clip.querySelector('summary').textContent=selection ? '剪辑片段 · '+clipTime(from)+' – '+clipTime(to) : '剪辑片段';

@@ -1303,8 +1303,14 @@
   .take-sound-page {margin-top:auto}
   .take-clip {color:var(--take-ink);border-bottom:1px solid var(--take-line)}
   .take-clip summary {padding:14px 0;min-height:48px;box-sizing:border-box;cursor:pointer}
-  .take-clip label {display:grid;grid-template-columns:1fr auto;align-items:center;color:var(--take-muted);font-size:.86rem}
-  .take-clip input {grid-column:1/-1;width:100%;height:48px;margin:0;accent-color:var(--take-mint)}
+  .clip-times {display:flex;justify-content:space-between;color:var(--take-muted);font-size:.86rem}
+  .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
+  .clip-rail {height:5px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
+  .clip-rail input {appearance:none;position:absolute;top:50%;width:14px;height:22px;border-radius:5px;margin:0;padding:0;border:0;background:var(--take-mint);pointer-events:none}
+  .clip-rail input:first-child {left:var(--from);transform:translate(-85%,-50%)}
+  .clip-rail input:last-child {left:var(--to);transform:translate(-15%,-50%)}
+  .clip-rail input::-webkit-slider-thumb {appearance:none}
+  .clip-rail input:focus-visible {outline:2px solid var(--take-ink);outline-offset:2px}
   .take-clip output {font-variant-numeric:tabular-nums}
   .take-clip button {min-height:48px;border:0;background:transparent;color:var(--take-mint)}
   .take-deck {padding:8px 0;color:var(--take-ink)}
