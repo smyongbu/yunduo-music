@@ -317,7 +317,7 @@
         id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian',
         title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
         referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:20,
-        useRealStems:true, duration:8, example:'available', index:0, created:Date.now()
+        sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:8, example:'available', index:0, created:Date.now()
       });
     }
   });
@@ -1157,7 +1157,7 @@
     select(false);
     return details;
   }
-  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim) {
+  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
     const formats = native ? ['wav'] : ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
@@ -1252,7 +1252,7 @@
     body.addEventListener('input',event=>{
       if (Object.values(fields).includes(event.target)) autoSave();
     });
-    container.parentElement.addEventListener('take-trim-change',autoSave);
+    trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,exportLabel(),async()=>{
       const format = exportFormat;
       publish.disabled=true;
@@ -1421,8 +1421,47 @@
         if (sheet.open && opener?.isConnected) opener.focus({preventScroll:true});
       }
       correctionDialog.onclose = closeCorrection;
+      let closeClipEditor;
       const player = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim,
+        getLyrics:() => {
+          const song = row.useRealStems ? tracks.find(track => track.id === row.songId) : sourceSong(row);
+          const plain = row.work?.lyrics?.trim() || '';
+          const timed = plain.split(/\r?\n/).flatMap(line => {
+            const text = line.replace(/\[[^\]]*\]/g,'').trim();
+            return [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map(m => ({time:Number(m[1])*60+Number(m[2]),text}));
+          });
+          const source = timed.length ? timed : song?.lyric || row.sourceLyrics || [];
+          const shift = timed.length ? 0 : Number(song?.lyricOffset || 0);
+          const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
+            .map(line => ({text:line.text,time:Number(line.time)+shift})).sort((a,b)=>a.time-b.time);
+          return {lines,plain};
+        },
+        openClipEditor:(page,trigger) => {
+          const close = $('#toolClose'), title = $('#toolTitle');
+          const previousBack = close.onclick, previousLabel = close.getAttribute('aria-label');
+          body.append(page);
+          sheet.dataset.title = title.textContent = '剪辑录音';
+          sheet.scrollTop = 0;
+          close.setAttribute('aria-label','返回录音详情');
+          close.focus({preventScroll:true});
+          function returnToDetails() {
+            closeClipEditor = null;
+            page.remove();
+            sheet.dataset.title = title.textContent = '录音详情';
+            close.setAttribute('aria-label',previousLabel);
+            close.onclick = previousBack;
+            sheet.removeEventListener('cancel',cancel);
+            trigger.focus({preventScroll:true});
+          }
+          function cancel(event) {
+            event.preventDefault();
+            returnToDetails();
+          }
+          close.onclick = returnToDetails;
+          sheet.addEventListener('cancel',cancel);
+          closeClipEditor = returnToDetails;
+        },
         openCorrection:() => {
           opener = document.activeElement;
           sheet.parentElement.append(shade);
@@ -1438,6 +1477,7 @@
       });
       releaseRecordingAudio = () => {
         if (correctionDialog.open) { correctionDialog.close(); closeCorrection(); }
+        closeClipEditor?.();
         player.dispose();
       };
       let corrected = newCorrection || savedCorrection;
@@ -1465,7 +1505,7 @@
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,player.getTrim);
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,player.getTrim,playerBox);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';

@@ -1,5 +1,5 @@
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
-export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
+export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
@@ -8,14 +8,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
       <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
-        <div class="clip-controls">
-          <span>起点 <output></output></span>
-          <div class="clip-slider"><div class="clip-rail">
-            <input aria-label="起点" type="range" min="0" step="0.01">
-            <input aria-label="终点" type="range" min="0" step="0.01">
-          </div></div>
-          <span>终点 <output></output></span>
-        </div>
+        <button type="button" class="clip-controls">
+          <span>起点 <span class="clip-start"></span></span>
+          <span class="clip-preview-rail clip-rail" aria-hidden="true"></span>
+          <span>终点 <span class="clip-end"></span></span>
+        </button>
       </section>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>
@@ -31,9 +28,50 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
   const clip = find('.take-clip');
-  const [startControl,endControl] = clip.querySelectorAll('input');
-  const [startLabel,endLabel] = clip.querySelectorAll('output');
-  const slider = clip.querySelector('.clip-slider'), rail = slider.firstElementChild;
+  const preview = clip.querySelector('button');
+  const previewStart = preview.querySelector('.clip-start'), previewEnd = preview.querySelector('.clip-end');
+  const editor = document.createElement('section');
+  editor.className = 'clip-editor';
+  editor.innerHTML = `
+    <div class="clip-lyrics" aria-label="歌词"></div>
+    <div class="clip-slider"><div class="clip-rail">
+      <input aria-label="起点" type="range" min="0" step="0.01">
+      <input aria-label="终点" type="range" min="0" step="0.01">
+    </div></div>
+    <div class="clip-readouts"><span>起点 <output></output></span><span>终点 <output></output></span></div>`;
+  const [startControl,endControl] = editor.querySelectorAll('input');
+  const [startLabel,endLabel] = editor.querySelectorAll('output');
+  const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
+  const lyricView = editor.querySelector('.clip-lyrics');
+  let cues = [], currentLine;
+  function followLyrics(seconds) {
+    if (!cues.length) return;
+    const songTime = offset + (seconds-delay)*rate;
+    const index = cues.findLastIndex(line => line.time <= songTime);
+    const active = lyricView.children[index];
+    if (active !== currentLine) {
+      currentLine?.removeAttribute('aria-current');
+      active?.setAttribute('aria-current','true');
+      currentLine = active;
+    }
+    const anchor = active || lyricView.firstElementChild;
+    lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight/2;
+  }
+  preview.onclick = () => {
+    master.pause();
+    const lyrics = getLyrics();
+    cues = lyrics.lines;
+    currentLine = null;
+    lyricView.replaceChildren();
+    const texts = cues.length ? cues.map(line => line.text) : [lyrics.plain || '暂无歌词'];
+    for (const text of texts) {
+      const line = document.createElement('div');
+      line.textContent = text;
+      lyricView.append(line);
+    }
+    openClipEditor(editor,preview);
+    followLyrics(Number(startControl.value));
+  };
   let drag;
   function secondsAt(event) {
     const bounds = rail.getBoundingClientRect();
@@ -72,6 +110,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     master.pause();
     master.currentTime = selection.start;
     render();
+    followLyrics(changed === startControl ? selection.start : selection.end);
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
@@ -195,10 +234,15 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     startControl.max=endControl.max=end;
     startControl.value=from;
     endControl.value=to;
-    clip.style.setProperty('--from',(end ? 100*from/end : 0)+'%');
-    clip.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
+    for (const target of [clip,editor]) {
+      target.style.setProperty('--from',(end ? 100*from/end : 0)+'%');
+      target.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
+    }
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
+    previewStart.textContent=startLabel.value;
+    previewEnd.textContent=endLabel.value;
+    preview.setAttribute('aria-label', '编辑剪辑片段，起点 '+startLabel.value+'，终点 '+endLabel.value);
     startControl.setAttribute('aria-valuetext',startLabel.value);
     endControl.setAttribute('aria-valuetext',endLabel.value);
     const length = Math.max(0,to-from);

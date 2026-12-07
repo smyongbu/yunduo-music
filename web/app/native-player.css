@@ -1270,7 +1270,7 @@
   .take-empty .take-art {--sleeve:74px;margin:6px 15px 13px 0}
   .take-empty strong {font-size:1.1rem;font-weight:500}
   .take-demo-toggle {min-height:48px;width:fit-content;margin:18px 0 0;color:var(--take-muted);cursor:pointer}
-  &[data-title="录音详情"] {
+  &:is([data-title="录音详情"],[data-title="剪辑录音"]) {
     --take-bg:#171923;--take-surface:#ffffff0e;--take-raised:#ffffff1c;
     --take-ink:#f4f3ff;--take-muted:#cecdd9;--take-line:#ffffff28;
     --take-mint:var(--stage-progress);--take-mint-surface:#ada5ff2b;
@@ -1294,7 +1294,7 @@
     display:flex !important;
     flex-direction:column;
   }
-  &:has(.take-sound-page:not([hidden])) #toolBody {
+  &[data-title="录音详情"]:has(.take-sound-page:not([hidden])) #toolBody {
     padding-bottom:0;
     flex:1 0 auto;
     display:flex;
@@ -1310,7 +1310,20 @@
   .clip-rail input::-webkit-slider-thumb {appearance:none}
   .clip-rail input:focus-visible {outline:2px solid var(--take-ink);outline-offset:2px}
   .clip-controls {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;color:var(--take-muted);font-size:.75rem;white-space:nowrap}
-  .clip-controls output {margin-inline-start:3px;color:var(--take-ink);font-variant-numeric:tabular-nums}
+  button.clip-controls {width:100%;min-height:48px;gap:12px;padding:0;border:0;background:transparent;cursor:pointer}
+  .clip-start,.clip-end,.clip-readouts output {color:var(--take-ink);font-variant-numeric:tabular-nums}
+  .clip-preview-rail::before,.clip-preview-rail::after {content:"";position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:var(--take-mint);transform:translate(-50%,-50%)}
+  .clip-preview-rail::before {left:var(--from)}
+  .clip-preview-rail::after {left:var(--to)}
+  &[open][data-title="剪辑录音"] {display:flex !important;flex-direction:column;overflow:hidden}
+  &[data-title="剪辑录音"] #toolBody {display:flex;flex:1 1 0;min-height:0;padding-bottom:12px;flex-direction:column}
+  &[data-title="剪辑录音"] #toolBody > :not(.clip-editor) {display:none}
+  .clip-editor {flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto auto;width:100%;min-height:0}
+  .clip-lyrics {position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;container-type:size}
+  .clip-lyrics::before,.clip-lyrics::after {content:"";display:block;height:45%}
+  .clip-lyrics > div {padding:.45em 0;color:var(--take-muted);font-size:1.15rem;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+  .clip-lyrics > [aria-current] {color:var(--take-ink);font-weight:700}
+  .clip-readouts {display:flex;justify-content:space-between;color:var(--take-muted);font-size:.85rem}
   .take-deck {padding:8px 0 0;color:var(--take-ink)}
   .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}
   .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
