@@ -207,6 +207,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }
     },
+    pause() { master.pause(); },
     dispose() {
       disposed = true;
       cancelAnimationFrame(frame);

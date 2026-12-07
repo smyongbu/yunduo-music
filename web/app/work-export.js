@@ -28,6 +28,7 @@ export async function waveTags(work,photo) {
     frames.push(frame(id,bytes([3],value)));
     info.push(chunk(key,bytes(value,[0])));
   }
+  if (work.lyrics) frames.push(frame('USLT',bytes([3],utf8.encode('und'),[0],utf8.encode(work.lyrics))));
   if (photo) frames.push(frame('APIC',bytes([3],utf8.encode('image/jpeg'),[0,3,0],new Uint8Array(await photo.arrayBuffer()))));
   const body = bytes(...frames);
   return bytes(chunk('LIST',bytes(utf8.encode('INFO'),...info)),chunk('id3 ',bytes(utf8.encode('ID3'),[4,0,0],syncSize(body.length),body)));

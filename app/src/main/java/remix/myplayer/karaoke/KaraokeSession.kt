@@ -114,6 +114,9 @@ class KaraokeSession private constructor(private val context:Context){
    require(value.length<=200) { "作品信息过长" }
    fields.put(key,value)
   }
+  val lyrics=work.optString("lyrics")
+  require(lyrics.length<=20000) { "歌词过长" }
+  fields.put("lyrics",lyrics)
   atomicMeta(dir,meta.put("work",fields))
  }
  @Synchronized fun setCover(id:String, preset:String, jpeg:ByteArray? = null):String {

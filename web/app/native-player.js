@@ -1100,8 +1100,27 @@
     header.append(takeArtwork({...row,customCover:''}),copy);
     deck.setAttribute('aria-label','原曲信息');
     deck.append(header);
-    body.append(backdrop,deck,editor);
+    body.append(backdrop,deck);
     return editor;
+  }
+  function recordingEditors(body, sound, pause) {
+    const nav = takeElement('nav','take-editor-nav');
+    nav.setAttribute('aria-label','录音编辑页面');
+    const details = takeElement('section','take-info-page');
+    details.hidden = true;
+    const select = info => {
+      if (info) pause?.();
+      sound.hidden = info;
+      details.hidden = !info;
+      audioButton.setAttribute('aria-pressed',String(!info));
+      infoButton.setAttribute('aria-pressed',String(info));
+    };
+    const audioButton = button('编辑声音',() => select(false));
+    const infoButton = button('歌曲信息',() => select(true));
+    nav.append(audioButton,infoButton);
+    body.append(nav,sound,details);
+    select(false);
+    return details;
   }
   function recordingActions(body) {
     const popup=takeElement('dialog','take-export-dialog');
@@ -1125,7 +1144,7 @@
   }
   function renderWorkFields(container,more,row,versions,editor,backingUrl) {
     const body=takeElement('section','take-work-form');
-    body.append(takeElement('h3','','我的歌曲信息'),editor);
+    body.append(editor);
     container.insertBefore(body,container.querySelector('.take-manage'));
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
@@ -1134,6 +1153,14 @@
       fields[key].maxLength=200;
       if (key !== 'title') fields[key].placeholder=key === 'artist' ? '填写你的名字' : '未填写';
     }
+    const lyricField=takeElement('label','tool-field','歌词');
+    fields.lyrics=document.createElement('textarea');
+    fields.lyrics.rows=4;
+    fields.lyrics.maxLength=20000;
+    fields.lyrics.placeholder='填写或粘贴歌词';
+    fields.lyrics.value=row.work?.lyrics ?? '';
+    lyricField.append(fields.lyrics);
+    body.append(lyricField);
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
     let chosenVersion=false;
@@ -1308,13 +1335,16 @@
       panel.append(statusHead,message,run);
       playerBox.before(panel);
 
-      const more = recordingActions(body);
+      const sound = takeElement('section','take-sound-page');
+      sound.append(panel,playerBox);
+      const details = recordingEditors(body,sound,player.pause);
+      const more = recordingActions(details);
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(body,more,row,versions(),editor,backingUrl);
-      body.append(more);
+      const updateVersions=renderWorkFields(details,more,row,versions(),editor,backingUrl);
+      details.append(more);
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
@@ -1370,20 +1400,22 @@
     const head = takeElement('div','take-status-head');
     head.append(takeElement('h3','','录音试听'),takeBadge(row));
     panel.append(head);
-    body.append(panel);
+    const sound = takeElement('section','take-sound-page');
+    sound.append(panel);
+    const details = recordingEditors(body,sound);
     const play = async kind => {
       if (await perform('recordPlay',{id:row.id,kind}) !== null) { sheet.close(); navigate('music'); }
     };
     action(panel,'播放原声',() => play('voice')).className = 'take-run';
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
-    const more = recordingActions(body);
-    renderWorkFields(body,more,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
-    body.append(more);
+    const more = recordingActions(details);
+    renderWorkFields(details,more,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
+    details.append(more);
     {
       const b = takeElement('section','take-work-form');
       b.append(takeElement('h3','','混音'));
-      more.append(b);
+      sound.append(b);
       const voice = input(b,'人声音量（0–200%）','100','number');
       const music = input(b,'伴奏音量（0–200%）','70','number');
       const offset = input(b,'人声延迟校正（毫秒）','0','number');

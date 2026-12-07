@@ -1327,20 +1327,24 @@
   .take-channels > button[aria-pressed=true] strong::before {content:"✓";margin-right:.2em}
   .take-channels button:disabled {opacity:.72}
   .take-correction {margin:14px 0 0;padding:14px 16px;border-radius:14px;background:var(--take-surface)}
+  .take-editor-nav {display:flex;gap:4px;padding:3px;background:var(--take-surface);border-radius:12px}
+  .take-editor-nav button {flex:1;min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--take-muted);font:inherit;font-weight:600}
+  .take-editor-nav button[aria-pressed="true"] {background:var(--take-raised);color:var(--take-ink)}
+  .take-info-page textarea {box-sizing:border-box;width:100%;margin:8px 0;padding:8px;border:1px solid var(--take-line);border-radius:8px;background:var(--take-surface);color:var(--take-ink);font:inherit;resize:vertical}
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
-  #toolBody > .take-work-form h3 {margin:0 0 6px;color:var(--take-ink);font-size:1rem}
+  .take-info-page > .take-work-form h3 {margin:0 0 6px;color:var(--take-ink);font-size:1rem}
   .tool-action.take-manage {width:100%;min-height:48px;margin-top:14px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center}
   .take-work-form > .tool-action {text-align:center;color:var(--take-mint);min-height:48px}
   .take-work-form > .take-work-export {margin-top:6px;color:var(--take-peach-ink)}
-  #toolBody > .take-work-form :is(.take-cover-editor,.tool-field) {
+  .take-info-page > .take-work-form :is(.take-cover-editor,.tool-field) {
     display:grid;grid-template-columns:3.3em minmax(0,1fr);align-items:center;column-gap:8px;
     min-height:50px;margin:0;padding:0 4px;border-bottom:1px solid var(--take-line);
     font-size:.84rem;color:var(--take-muted);
   }
-  #toolBody > .take-work-form .tool-field input {width:100%;border:0;border-radius:6px;background:transparent;color:var(--take-ink);padding:0 6px;min-height:48px}
-  #toolBody > .take-work-form .tool-field input::placeholder {color:var(--take-muted)}
-  #toolBody > .take-work-form .tool-field input:focus {background:var(--take-surface)}
+  .take-info-page > .take-work-form .tool-field input {width:100%;border:0;border-radius:6px;background:transparent;color:var(--take-ink);padding:0 6px;min-height:48px}
+  .take-info-page > .take-work-form .tool-field input::placeholder {color:var(--take-muted)}
+  .take-info-page > .take-work-form .tool-field input:focus {background:var(--take-surface)}
   .take-cover-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px}
   .take-cover-actions button {min-height:48px;background:transparent;color:var(--take-ink);border:0;padding:0 6px;font:inherit;font-weight:500}
   .take-cover-actions button:disabled {color:var(--take-muted);opacity:.65}
