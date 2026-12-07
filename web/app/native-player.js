@@ -287,8 +287,10 @@
     if(event.detail==='recording-correction'){
       setPreviewState('library');
       closeLibraryDrawer();
+      const song = tracks.find(track => track.title === '晴天' && track.artist?.includes('周杰伦'));
       browserRecording({
-        id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction', title:'晚风经过',
+        id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian', title:'晴天',
+        artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
         duration:8, example:'available', index:0, created:Date.now()
       });
     }
