@@ -36,8 +36,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     <div class="clip-mode"><button type="button" aria-pressed="false">按歌词选</button><small role="status"></small></div>
     <div class="clip-lyrics" aria-label="歌词"></div>
     <div class="clip-selected-lyrics" role="group" aria-label="选中歌词">
-      <div><small>起点歌词</small><strong></strong></div>
-      <div><small>终点歌词</small><strong></strong></div>
+      <button type="button"><small>起点歌词</small><strong></strong></button>
+      <button type="button"><small>终点歌词</small><strong></strong></button>
     </div>
     <div class="clip-slider"><div class="clip-rail">
       <input aria-label="起点" type="range" min="0" step="0.01">
@@ -55,7 +55,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function lyricTime(seconds) {
     return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
   }
-  function followLyrics(seconds) {
+  function followLyrics(seconds, boundary) {
     if (!cues.length) return;
     const first = lyricTime(selection?.start ?? 0);
     const last = lyricTime(selection?.end ?? Number(endControl.max));
@@ -73,7 +73,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       });
     }
     const songTime = lyricTime(seconds);
-    const index = cues.findLastIndex(line => line.time <= songTime);
+    const index = boundary === undefined ? cues.findLastIndex(line => line.time <= songTime) : boundaryIndices[boundary];
     const active = lyricView.children[index];
     if (active !== currentLine) {
       currentLine?.removeAttribute('aria-current');
@@ -84,7 +84,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
     if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? songDuration ?? offset+(duration-delay)*rate-lyricShift);
     const anchor = active || lyricView.firstElementChild;
-    if (!picking) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
+    if (!picking || boundary !== undefined) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
   const mode = editor.querySelector('.clip-mode button'), hint = editor.querySelector('.clip-mode small');
   let picking = false, anchorIndex = null;
@@ -106,6 +106,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
     followLyrics(Number(startControl.value));
   }
+  selectedLyrics.querySelectorAll('button').forEach((button, boundary) => {
+    button.onclick = () => {
+      const time = boundary === 0 ? selection?.start ?? 0 : selection?.end ?? Number(endControl.max);
+      followLyrics(time, boundary);
+    };
+  });
   mode.onclick = () => setPicking(!picking);
   function pickLine(event) {
     if (!picking) return;
