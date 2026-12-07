@@ -285,43 +285,32 @@
   if(!native)window.addEventListener('karaoke-dev-test',async event=>{
     if(event.detail==='notification')previewNotification();
     if(event.detail==='recording-correction'){
-      setPreviewState('library');
-      closeLibraryDrawer();
-      const isQingtian = track => track.title === '晴天' && track.artist?.includes('周杰伦') && track.accompanimentByModel;
-      let song = tracks.find(isQingtian);
-      if (!song) {
-        try {
-          const response = await fetch('/dev-local/songs.json');
-          if (response.ok) song = (await response.json()).find(isQingtian);
-        } catch {}
-      }
-      const stems = song?.accompanimentByModel?.[selectedModel] || song?.accompaniment ||
-        Object.values(song?.accompanimentByModel || {})[0];
       try {
-        const {listTakes, loadVoice} = await import('./recorded-songs.js');
-        const takes = (await listTakes()).filter(row => row.title === '晴天' &&
-          (row.songId === song?.id || row.artist?.includes('周杰伦')));
-        takes.sort((a,b) => b.created-a.created);
-        for (const row of takes) {
-          if (!await loadVoice(row.id)) continue;
-          const referenceUrl = row.referenceUrl?.startsWith('blob:') ? stems?.vocalsUrl : row.referenceUrl || stems?.vocalsUrl;
-          const backingUrl = row.backingUrl?.startsWith('blob:') ? stems?.url : row.backingUrl || stems?.url;
-          browserRecording({...row,referenceUrl,backingUrl});
-          return;
-        }
-      } catch {
-        toast('暂时无法读取《晴天》的录音');
-        return;
+        await openCorrectionExample();
+      } catch (error) {
+        toast('打开《晴天》示例失败：' + error.message);
       }
-      if (!stems?.vocalsUrl || !stems.url || !(song?.duration > 0)) return toast('未找到《晴天》的完整分轨');
-      browserRecording({
-        id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian',
-        title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
-        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:0,
-        sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:song.duration, example:'available', index:0, created:Date.now()
-      });
     }
   });
+  async function openCorrectionExample() {
+    setPreviewState('library');
+    closeLibraryDrawer();
+    const isQingtian = track => track.title === '晴天' && track.artist?.includes('周杰伦') && track.accompanimentByModel;
+    let song;
+    try {
+      const response = await fetch('/dev-local/songs.json');
+      if (response.ok) song = (await response.json()).find(isQingtian);
+    } catch {}
+    const stems = song?.accompanimentByModel?.[selectedModel] || song?.accompaniment ||
+      Object.values(song?.accompanimentByModel || {})[0];
+    if (!stems?.vocalsUrl || !stems.url || !(song?.duration > 0)) return toast('未找到《晴天》的完整分轨');
+    await browserRecording({
+      id:'preview-correction-' + Date.now(), draftId:'preview-correction-qingtian',
+      title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
+      referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:0,
+      sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:song.duration, example:'available', index:0, created:Date.now()
+    });
+  }
   function syncCurrentSong(){
     const library=appRoot.querySelector('#libraryPage');
     library.style.setProperty('--library-inset',getComputedStyle(library).paddingLeft);
