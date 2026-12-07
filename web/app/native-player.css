@@ -1386,11 +1386,11 @@
   .take-channels > button {
     grid-template-columns:auto auto;justify-content:center;align-items:center;gap:2px 4px;
     width:100%;min-height:50px;border-radius:17px;
-    background:color-mix(in srgb,var(--take-ink) 12%,transparent);color:var(--take-ink);
+    background:color-mix(in srgb,var(--take-ink) 12%,transparent);
     transition:background-color 180ms ease,color 180ms ease,transform 220ms cubic-bezier(.2,.85,.3,1.2)
   }
   .take-channels > button .ui-icon {width:26px;height:26px}
-  .take-channels > button strong {white-space:nowrap;font-weight:600;line-height:1.2}
+  .take-channels > button strong {white-space:nowrap}
   .take-channels > button small {grid-column:1 / -1}
   .take-channels > button small:empty {display:none}
   .take-channels > button[aria-pressed=true] {background:#eeeaff;color:#5649a1;outline-color:transparent}
