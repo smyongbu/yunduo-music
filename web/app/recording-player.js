@@ -33,7 +33,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const editor = document.createElement('section');
   editor.className = 'clip-editor';
   editor.innerHTML = `
-    <div class="clip-mode"><button type="button" aria-pressed="false">按歌词选</button><small role="status"></small></div>
     <div class="clip-lyrics" aria-label="歌词"></div>
     <div class="clip-selected-lyrics" role="group" aria-label="选中歌词">
       <button type="button"><small>起点歌词</small><strong></strong></button>
@@ -55,7 +54,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function lyricTime(seconds) {
     return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
   }
-  function followLyrics(seconds, boundary) {
+  function followLyrics(seconds, boundary, scroll = true) {
     if (!cues.length) return;
     const first = lyricTime(selection?.start ?? 0);
     const last = lyricTime(selection?.end ?? Number(endControl.max));
@@ -67,11 +66,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     });
     for (const marked of lyricView.querySelectorAll('.clip-boundary')) marked.classList.remove('clip-boundary');
     for (const index of boundaryIndices) lyricView.children[index]?.classList.add('clip-boundary');
-    if (picking) {
-      [...lyricView.children].forEach((line,i) => {
-        line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
-      });
-    }
+    [...lyricView.children].forEach((line,i) => {
+      line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
+    });
     const songTime = lyricTime(seconds);
     const index = boundary === undefined ? cues.findLastIndex(line => line.time <= songTime) : boundaryIndices[boundary];
     const active = lyricView.children[index];
@@ -84,37 +81,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
     if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? songDuration ?? offset+(duration-delay)*rate-lyricShift);
     const anchor = active || lyricView.firstElementChild;
-    if (!picking || boundary !== undefined) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
+    if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
-  const mode = editor.querySelector('.clip-mode button'), hint = editor.querySelector('.clip-mode small');
-  let picking = false, anchorIndex = null;
-  function setPicking(enabled) {
-    picking = enabled;
-    anchorIndex = null;
-    mode.disabled = !cues.length;
-    mode.setAttribute('aria-pressed',String(enabled));
-    hint.textContent = enabled ? '点选起始歌词' : cues.length ? '' : '需要同步歌词';
-    for (const row of lyricView.children) {
-      if (enabled) {
-        row.setAttribute('role','button');
-        row.tabIndex = 0;
-      } else {
-        row.removeAttribute('role');
-        row.removeAttribute('aria-pressed');
-        row.removeAttribute('tabindex');
-      }
-    }
-    followLyrics(Number(startControl.value));
-  }
+  let anchorIndex = null;
   selectedLyrics.querySelectorAll('button').forEach((button, boundary) => {
     button.onclick = () => {
       const time = boundary === 0 ? selection?.start ?? 0 : selection?.end ?? Number(endControl.max);
       followLyrics(time, boundary);
     };
   });
-  mode.onclick = () => setPicking(!picking);
   function pickLine(event) {
-    if (!picking) return;
     const row = event.target.closest('[role="button"]');
     if (!row || !lyricView.contains(row)) return;
     const index = [...lyricView.children].indexOf(row);
@@ -126,13 +102,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const end = cues[high+1] ? Math.min(max,toRecording(cues[high+1].time)) : max;
     if (end <= start) return;
     anchorIndex = anchorIndex === null ? index : null;
-    hint.textContent = anchorIndex === null ? '已选片段，可重新选起始句' : '已选一句，可点结束句';
     selection = {start,end};
-    applySelection(start);
+    applySelection(start, false);
   }
   lyricView.onclick = pickLine;
   lyricView.onkeydown = event => {
-    if (picking && (event.key === 'Enter' || event.key === ' ')) {
+    if (cues.length && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       pickLine(event);
     }
@@ -152,6 +127,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     lyricView.replaceChildren();
     for (const cue of cues) {
       const line = document.createElement('div');
+      line.setAttribute('role','button');
+      line.tabIndex = 0;
       populateLyricRow(line,cue);
       lyricView.append(line);
     }
@@ -163,7 +140,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       returnToDetails();
       animateClip(from,previewParts);
     });
-    setPicking(false);
+    anchorIndex = null;
+    followLyrics(selection?.start ?? 0);
     animateClip(before,editorParts);
     if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
   };
@@ -198,7 +176,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   slider.onpointerdown = event => {
     if (!event.isPrimary || event.button!==0) return;
-    if (picking) setPicking(false);
+
     const at=secondsAt(event), start=Number(startControl.value), end=Number(endControl.value);
     const control=at<(start+end)/2 ? startControl : endControl;
     const delta=Number(control.value)-at;
@@ -220,7 +198,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     return clock(Math.floor(hundredths/100)) + '.' + String(hundredths%100).padStart(2,'0');
   }
   function changeClip(changed) {
-    if (picking) setPicking(false);
+    anchorIndex = null;
     const end = Number(endControl.max);
     if (!(end > 0)) return;
     const gap = Math.min(.01,end);
@@ -231,11 +209,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       {start,end:Math.max(stop,start+gap)};
     applySelection(changed === startControl ? selection.start : selection.end);
   }
-  function applySelection(cursor) {
+  function applySelection(cursor, scroll = true) {
     master.pause();
     master.currentTime = cursor;
     render();
-    followLyrics(cursor);
+    followLyrics(cursor, undefined, scroll);
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
