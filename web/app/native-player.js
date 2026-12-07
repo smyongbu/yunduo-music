@@ -1749,20 +1749,27 @@
     const ids=visibleIds.filter(key=>hasPlayableAccompaniment(track(key)));
     return ids.includes(id)?ids:[id];
   }
-  async function startKaraoke(id){
-    if(await perform('separationPlay',{id,queue:accompanimentOrder(id)})===null)return false;
+  async function startKaraoke(id,order=accompanimentOrder(id)){
+    if(await perform('separationPlay',{id,queue:order})===null)return false;
     if(listenOnly){setKaraokeMode(true);save()}
     navigate('home');
     return true;
   }
   async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(!hasPlayableAccompaniment(song)){requestPreparation(song);return}await startKaraoke(id);return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
-  async function openPlaybackQueue(){
+  function queueSourceId(song){
+    return String(song.sourceSongId??song.id);
+  }
+  async function openPlaybackQueue(karaoke=false){
     let songs=await perform('queue');
     if(!Array.isArray(songs))return;
-    const body=openTool('播放队列');
+    const body=openTool(karaoke?'演唱队列':'播放队列');
     const list=document.createElement('div');
     list.className='queue-tracks';
     body.append(list);
+    function canSing(song){
+      const source=tracks.find(track=>track.id===queueSourceId(song));
+      return !song.recordingId&&hasPlayableAccompaniment(source??song);
+    }
     function iconButton(label,icon,fn){
       const b=button('',fn);
       b.setAttribute('aria-label',label);
@@ -1774,18 +1781,38 @@
       for(const song of songs){
         const row=document.createElement('div');
         row.className='queue-track';
-        row.dataset.songId=song.id;
+        const id=karaoke?queueSourceId(song):song.id;
+        row.dataset.songId=id;
         const title=button(song.title,async()=>{
-          if(await perform('play',{id:song.id,queue:songs.map(t=>t.id)})!==null)sheet.close();
+          if(!karaoke){
+            if(await perform('play',{id,queue:songs.map(t=>t.id)})!==null)sheet.close();
+            return;
+          }
+          if(!canSing(song)){render();return;}
+          const order=[...new Set(songs.filter(canSing).map(queueSourceId))];
+          list.inert=true;
+          try{
+            if(await startKaraoke(id,order)&&sheet.contains(list)&&sheet.open){
+              sheet._returnFocus=$('#singTitle');
+              sheet.close();
+            }
+          }finally{list.inert=false}
         });
         title.className='queue-song';
         title.dataset.userText='';
         const artist=document.createElement('span');
         artist.textContent=song.artist?' - '+song.artist:'';
         title.append(artist);
+        if(karaoke){
+          const ready=canSing(song);
+          const status=document.createElement('small');
+          status.textContent=ready?'伴奏已就绪':song.recordingId?'录音作品':'暂无可用伴奏';
+          title.append(status);
+          title.disabled=!ready;
+        }
         const favorite=iconButton('收藏 '+song.title,'heart',async()=>{
           favorite.disabled=true;
-          try{await perform('favorite',{id:song.id});paintQueueState()}finally{favorite.disabled=false}
+          try{await perform('favorite',{id});paintQueueState()}finally{favorite.disabled=false}
         });
         favorite.className='queue-heart';
         row.append(title,favorite);
@@ -1796,20 +1823,22 @@
         }));
         list.append(row);
       }
-      if(!list.childElementCount)info(list,'队列为空');
+      if(!list.childElementCount)info(list,karaoke?'演唱队列为空':'队列为空');
       paintQueueState();
     }
     render();
     list.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'});
   }
   function paintQueueState(){
-    if(!sheet.open||sheet.dataset.title!=='播放队列')return;
+    const karaoke=sheet.dataset.title==='演唱队列';
+    if(!sheet.open||(!karaoke&&sheet.dataset.title!=='播放队列'))return;
     const favorites=listRows.find(p=>p.id==='1')?.songs||[];
+    const currentId=karaoke&&player.song?queueSourceId(player.song):String(activeId);
     for(const row of sheet.querySelectorAll('.queue-track')){
-      const current=row.dataset.songId===String(activeId);
+      const current=row.dataset.songId===currentId;
       row.setAttribute('aria-current',String(current));
       const heart=row.querySelector('.queue-heart');
-      const loved=current?player.favorite:favorites.includes(row.dataset.songId);
+      const loved=current&&(!karaoke||!isKaraokePlayback())?player.favorite:favorites.includes(row.dataset.songId);
       if(heart.getAttribute('aria-pressed')!==String(!!loved)){
         heart.setAttribute('aria-pressed',String(!!loved));
         setUiIcon(heart,loved?'heart-filled':'heart');
@@ -1836,8 +1865,8 @@
     ['#musicPrevious','#previousSong'].forEach(id=>$(id).onclick=()=>perform('previous'));
     ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>perform('seek',{seconds:Number(e.target.value)}));
     $('#musicRepeat').onclick=()=>perform('mode');setUiIcon($('#musicQueue'),'list');
-    $('#musicQueue').onclick=openPlaybackQueue;
-    const miniQueue=button('',openPlaybackQueue);
+    $('#musicQueue').onclick=()=>openPlaybackQueue();
+    const miniQueue=button('',()=>openPlaybackQueue(!listenOnly));
     miniQueue.id='miniQueue';
     miniQueue.setAttribute('aria-label','播放列表');
     setUiIcon(miniQueue,'list');
@@ -2803,6 +2832,7 @@
   const originalApplyMode=applyPlayerMode;applyPlayerMode=()=>{
     originalApplyMode();
     $('#karaokeModeToggle').setAttribute('aria-checked',String(!listenOnly));
+    $('#miniQueue').setAttribute('aria-label',listenOnly?'播放列表':'演唱队列');
     syncMiniMode();
   };
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();

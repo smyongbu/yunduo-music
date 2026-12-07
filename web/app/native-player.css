@@ -964,19 +964,22 @@
 @media(prefers-reduced-motion:reduce){#phoneApp #musicPage #musicLyricPanel .current span{transition:none}}
 
 /* 手机播放队列 */
-#phoneApp .phone-dialog-layer:has([data-title="播放队列"]){align-items:flex-end;padding:0;background:#0009}
-#phoneApp #musicTools[data-title="播放队列"]{
+#phoneApp .phone-dialog-layer:has([data-title="播放队列"],[data-title="演唱队列"]){align-items:flex-end;padding:0;background:#0009}
+#phoneApp #musicTools:is([data-title="播放队列"],[data-title="演唱队列"]){
   display:flex;flex-direction:column;width:100%;max-width:none;height:65%;padding:8px 10px 4px;
   border:0;border-radius:14px 14px 0 0;background:#202022;color:#f5f5f5;overflow:hidden;font-synthesis:none;
 }
 #phoneApp #musicTools[data-title="播放队列"]>.row{display:none}
-#phoneApp #musicTools[data-title="播放队列"] #toolBody{display:flex;flex-direction:column;flex:1;min-height:0;margin:0}
+#phoneApp #musicTools:is([data-title="播放队列"],[data-title="演唱队列"]) #toolBody{display:flex;flex-direction:column;flex:1;min-height:0;margin:0}
+#phoneApp #musicTools[data-title="演唱队列"] #toolClose{min-width:48px;min-height:48px}
 #phoneApp .queue-tracks button{background:transparent;color:inherit;font:inherit;border:0;min-height:48px}
 #phoneApp .queue-tracks{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
 #phoneApp .queue-track{display:flex;align-items:center;min-width:0}
 #phoneApp .queue-track button{min-width:48px;padding:0;color:#a3a3a8}
 #phoneApp .queue-track .queue-song{flex:1;min-width:0;padding:0 5px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#f4f4f5;font-size:15px}
 #phoneApp .queue-song span{color:#a0a0a5;font-size:.91em}
+#phoneApp .queue-song small{display:block;color:#a0a0a5;font-size:12px}
+#phoneApp .queue-track .queue-song:disabled{color:#b0b0b5}
 #phoneApp .queue-track[aria-current=true] .queue-song,#phoneApp .queue-track[aria-current=true] .queue-song span{color:var(--player-accent)}
 #phoneApp .queue-track[aria-current=true]::after{content:"";width:12px;height:14px;order:1;background:linear-gradient(currentColor,currentColor) left bottom/2px 6px no-repeat,linear-gradient(currentColor,currentColor) center bottom/2px 13px no-repeat,linear-gradient(currentColor,currentColor) right bottom/2px 9px no-repeat;color:var(--player-accent)}
 #phoneApp .queue-track button:not(.queue-song){order:2;color:#818189}
