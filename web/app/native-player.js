@@ -1851,7 +1851,11 @@
       setKaraokeMode(listenOnly);
       save();
     };
-    $('#miniOpen').onclick=()=>navigate(!listenOnly&&isKaraokePlayback()?'home':'music');
+    $('#miniOpen').onclick=()=>{
+      if(listenOnly)return navigate('music');
+      if(isKaraokePlayback())return navigate('home');
+      return openMiniKaraoke();
+    };
     $('#miniPlay').onclick=()=>listenOnly||isKaraokePlayback()?perform('toggle'):openMiniKaraoke();
     $('#musicPlay').onclick=()=>perform('toggle');
     $('#singPlay').onclick=()=>{
@@ -2050,7 +2054,7 @@
       }
       if(await startKaraoke(current.id))sheet.close();
     });
-    if(needsPreparation)body.prepend(karaokeAction);
+    if(!listenOnly)body.prepend(karaokeAction);
     if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
     const layer = sheet.parentElement.getBoundingClientRect();
     const trigger = anchor.getBoundingClientRect();
