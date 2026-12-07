@@ -30,6 +30,8 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
   const guide=document.querySelector('.preview-guide');
   if(!guide)return;
+  // 独立预览用此链接进入开发页，开发页自身无需重复入口。
+  guide.querySelector('a[href="http://127.0.0.1:17897/"]')?.closest('p')?.remove();
   const correction=document.createElement('button');
   correction.type='button';
   correction.textContent='歌曲修音';
