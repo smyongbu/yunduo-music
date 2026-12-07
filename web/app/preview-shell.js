@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const navigation = ratioLabel.previousElementSibling;
   const ratios = guide.querySelector('.ratios');
   const mode = guide.querySelector('.preview-mode');
+  const themeControls = guide.querySelector('.preview-theme-controls');
   const settingsEntry = document.createElement('div');
   settingsEntry.className = 'size-switch preview-settings-entry';
   const openSettings = document.createElement('button');
@@ -59,8 +60,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   footer.className = 'size-switch preview-settings-footer';
   const done = document.createElement('button');
   done.textContent = '完成';
+  done.autofocus = true;
   footer.append(done);
-  settings.append(title, ratioLabel, ratios, mode, navigation, footer);
+  settings.append(title, themeControls, ratioLabel, ratios, mode, navigation, footer);
   guide.append(settings);
   openSettings.onclick = () => settings.showModal();
 
