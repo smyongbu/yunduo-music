@@ -235,13 +235,17 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
     function drawReferenceRhythm() {
       if (!rhythm.length) return;
       const baseline = h - .5;
-      const maxHeight = h * .052;
+      const maxHeight = h * .16;
       ctx.save();
       const points = [];
       for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
         points.push({x: x(i), height: (rhythm[i] || 0) * maxHeight});
       }
-      ctx.fillStyle = '#aaa9c475';
+      const color = '#c5c1da';
+      const fill = ctx.createLinearGradient(0, baseline - maxHeight, 0, baseline);
+      fill.addColorStop(0, color + '99');
+      fill.addColorStop(1, color + '12');
+      ctx.fillStyle = fill;
       ctx.beginPath();
       ctx.moveTo(points[0].x, baseline - points[0].height);
       // 中点二次曲线平滑连接上缘，沿节奏区底边闭合填色。
@@ -252,9 +256,18 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
       }
       const last = points.at(-1);
       ctx.lineTo(last.x, baseline - last.height);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.stroke();
       ctx.lineTo(last.x, baseline);
       ctx.lineTo(points[0].x, baseline);
       ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f9f8ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(playheadX, baseline - h * .18);
+      ctx.lineTo(playheadX, baseline);
+      ctx.stroke();
       ctx.restore();
     }
     ctx.lineCap='round';ctx.lineWidth=1;ctx.strokeStyle='#e0dcff38';ctx.setLineDash([3,5]);
