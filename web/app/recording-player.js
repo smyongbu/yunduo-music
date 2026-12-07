@@ -346,6 +346,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       });
     }
   }
+  function updateWavePosition() {
+    const totalDuration = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration;
+    const progress = totalDuration > 0 ? Math.min(1,master.currentTime/totalDuration) : 0;
+    root.style.setProperty('--wave-position',(progress*100)+'%');
+  }
   function animate() {
     frame = 0;
     if (disposed || master.paused) return;
@@ -354,6 +359,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       master.currentTime=selection.end;
       return;
     }
+    updateWavePosition();
     frame = requestAnimationFrame(animate);
   }
   function render() {
@@ -361,6 +367,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const end = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration || 0;
     const from = Math.max(0,Math.min(selection?.start || 0,end));
     const to = Math.min(selection?.end ?? end,end);
+    updateWavePosition();
     resetClip.disabled = from === 0 && to === end;
     startControl.max=endControl.max=end;
     startControl.value=from;

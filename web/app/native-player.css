@@ -1352,7 +1352,8 @@
   .take-artist:empty {display:none}
   .take-scope {padding:18px 0 4px;color:var(--take-ink)}
   .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
-  .take-plot {height:44px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden}
+  .take-plot {position:relative;height:44px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden}
+  .take-plot::after {content:"";position:absolute;inset-block:0;left:clamp(0px, var(--wave-position,0%), calc(100% - 2px));width:2px;background:var(--take-ink);pointer-events:none}
   .take-scope-head {display:flex;justify-content:space-between}
   .take-plot.take-reference-plot i {background:var(--stage-progress)}
   .take-plot i {
