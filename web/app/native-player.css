@@ -1387,9 +1387,13 @@
   .take-management {margin-top:18px;padding-top:14px;border-top:1px solid var(--take-line)}
   .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
   .take-management .take-meta:empty {display:none}
-  .take-extra-actions {margin-top:8px;color:var(--take-muted)}
-  .take-management .tool-field:has(input[type=checkbox]) {margin:8px 0 0}
-  .take-extra-actions .tool-action {min-height:48px;border:0;border-top:1px solid var(--take-line);background:transparent;color:var(--take-ink)}
+  .take-extra-actions {margin-top:8px}
+  .take-extra-actions .tool-action,
+  .take-management .take-export-backing {width:100%;min-height:48px;margin:0 0 8px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center}
+  .take-management .take-export-backing {margin:8px 0 0}
+  .take-management .take-export-backing[aria-pressed=true] {border-color:currentColor;background:var(--take-raised)}
+  .take-export-backing::before {content:"✓";display:inline-block;width:1.3em;visibility:hidden}
+  .take-export-backing[aria-pressed=true]::before {visibility:visible}
   .take-extra-actions > .tool-action:last-child {color:var(--take-warning)}
   .take-export-format {min-width:0;margin:12px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
   .take-export-choices {display:flex;gap:8px;margin-top:6px}

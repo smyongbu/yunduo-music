@@ -1293,7 +1293,7 @@
           await request('recordExportWork',{id:row.id,kind:version.value,name,tags:btoa(parts.join(''))});
         } else {
           const track=versions.find(v=>v.key===version.value);
-          const wave = await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags,work.trim);
+          const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim);
           let file = wave;
           if (format !== 'wav') {
             const response = await fetch('/dev-local/export-audio',{
@@ -1316,8 +1316,15 @@
     });
     publish.classList.add('take-work-export');
     exportArea.append(feedback);
-    const backing = backingUrl && input(exportArea,'加入伴奏','','checkbox');
-    if (backing) backing.checked=true;
+    let includeBacking = Boolean(backingUrl);
+    if (backingUrl) {
+      const backing = action(exportArea,'加入伴奏',() => {
+        includeBacking = !includeBacking;
+        backing.setAttribute('aria-pressed',String(includeBacking));
+      });
+      backing.classList.add('take-export-backing');
+      backing.setAttribute('aria-pressed','true');
+    }
     return updateVersions;
   }
   async function runTakeCorrection(row, voice, store) {
