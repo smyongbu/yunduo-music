@@ -243,23 +243,19 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
       for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
         points.push({x: x(i), height: (rhythm[i] || 0) * maxHeight});
       }
-      // 中点二次曲线不会过冲；上下共用同一条音量包络，静音处收回中心线。
-      function trace(values, sign) {
-        for (let i = 0; i < values.length - 1; i++) {
-          const current = values[i], next = values[i + 1];
-          ctx.quadraticCurveTo(current.x, center + sign * current.height,
-            (current.x + next.x) / 2, center + sign * (current.height + next.height) / 2);
-        }
-        const last = values.at(-1);
-        ctx.lineTo(last.x, center + sign * last.height);
-      }
       ctx.fillStyle = '#aaa9c475';
       ctx.beginPath();
       ctx.moveTo(points[0].x, center - points[0].height);
-      trace(points, -1);
+      // 中点二次曲线平滑连接上缘，沿原中心线闭合填色。
+      for (let i = 0; i < points.length - 1; i++) {
+        const current = points[i], next = points[i + 1];
+        ctx.quadraticCurveTo(current.x, center - current.height,
+          (current.x + next.x) / 2, center - (current.height + next.height) / 2);
+      }
       const last = points.at(-1);
-      ctx.lineTo(last.x, center + last.height);
-      trace(points.slice().reverse(), 1);
+      ctx.lineTo(last.x, center - last.height);
+      ctx.lineTo(last.x, center);
+      ctx.lineTo(points[0].x, center);
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
