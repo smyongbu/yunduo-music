@@ -1,5 +1,5 @@
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
-export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, reference, backing, offset = 0, rate = 1, delay = 0}) {
+export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, reference, backing, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
@@ -37,6 +37,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
     tracks.set(key,{button, missing, label});
     button.onclick = () => {
+      if (key === 'tuned' && !tracks.get(key).audio && openCorrection) return openCorrection();
       if (key === 'backing') backingOn = !backingOn;
       else if (selectedVoice === key) return;
       else selectedVoice = key;
@@ -154,9 +155,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     elapsed.textContent = clock(master.currentTime); total.textContent = clock(end);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
-      t.button.disabled = !t.audio || !!t.audio.error;
+      const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
+      t.button.disabled = (!t.audio && !opensDialog) || !!t.audio?.error;
+      if (opensDialog) t.button.setAttribute('aria-haspopup','dialog');
+      else t.button.removeAttribute('aria-haspopup');
       t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
-      t.button.querySelector('small').textContent = t.button.disabled ? t.missing : '';
+      t.button.querySelector('small').textContent = t.button.disabled || opensDialog ? t.missing : '';
     }
     const playing = !master.paused && !master.ended;
     if (root.dataset.playing !== String(playing)) {

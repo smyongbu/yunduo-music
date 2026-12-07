@@ -1122,17 +1122,18 @@
     select(false);
     return details;
   }
-  function recordingActions(body) {
-    const popup=takeElement('dialog','take-export-dialog');
-    popup.setAttribute('aria-label','导出与管理');
-    const opener=action(body,'导出与管理',()=>{
+  function showRecordingDialog(popup) {
       const area=sheet.getBoundingClientRect();
       popup.style.setProperty('--export-width',Math.min(420,area.width-32)+'px');
       popup.style.setProperty('--export-height',Math.max(100,area.height-32)+'px');
       popup.style.setProperty('--export-x',area.left+area.width/2+'px');
       popup.style.setProperty('--export-y',area.top+area.height/2+'px');
       popup.showModal();
-    });
+  }
+  function recordingActions(body) {
+    const popup=takeElement('dialog','take-export-dialog');
+    popup.setAttribute('aria-label','导出与管理');
+    const opener=action(body,'导出与管理',()=>showRecordingDialog(popup));
     opener.setAttribute('aria-haspopup','dialog');
     opener.classList.add('take-manage');
 
@@ -1314,7 +1315,11 @@
       const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
       const duration = row.example ? Math.min(8,row.duration) : row.duration;
       const demoStems = row.example && row.example !== 'unavailable';
+      const correctionDialog = takeElement('dialog','take-export-dialog');
+      correctionDialog.setAttribute('aria-label','AI 人声修音');
+      correctionDialog.addEventListener('keydown',event=>event.stopPropagation());
       const player = recordingPlayer(playerBox, voice, duration, {
+        openCorrection:() => showRecordingDialog(correctionDialog),
         clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast,
         reference:demoStems ? previewAudioBlob(row.index+1,duration) : reference,
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
@@ -1333,10 +1338,10 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
-      playerBox.before(panel);
+      correctionDialog.append(panel,button('关闭',()=>correctionDialog.close()));
 
       const sound = takeElement('section','take-sound-page');
-      sound.append(panel,playerBox);
+      sound.append(playerBox,correctionDialog);
       const details = recordingEditors(body,sound,player.pause);
       const more = recordingActions(details);
       const versions=()=>[
