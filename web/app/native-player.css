@@ -1386,7 +1386,7 @@
   .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
   .take-management .take-meta:empty {display:none}
   .take-extra-actions {margin-top:8px;color:var(--take-muted)}
-  .take-extra-actions summary {box-sizing:border-box;min-height:48px;padding:14px 4px;cursor:pointer;font-size:.88rem}
+  .take-management .tool-field:has(input[type=checkbox]) {margin:8px 0 0}
   .take-extra-actions .tool-action {min-height:48px;border:0;border-top:1px solid var(--take-line);background:transparent;color:var(--take-ink)}
   .take-extra-actions > .tool-action:last-child {color:var(--take-warning)}
 }

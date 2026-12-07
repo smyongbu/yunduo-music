@@ -1156,11 +1156,6 @@
     select(false);
     return details;
   }
-  function recordingActions() {
-    const section=takeElement('details','take-extra-actions');
-    section.append(takeElement('summary','','更多操作'));
-    return section;
-  }
   function renderWorkFields(container,row,versions,editor,backingUrl,getTrim) {
     const body=takeElement('section','take-work-form');
     const identity=takeElement('div','take-work-identity');
@@ -1206,8 +1201,6 @@
     updateVersions(versions);
     audioField.append(version);
     exportArea.append(audioField);
-    const backing = backingUrl && input(exportArea,'加入伴奏','','checkbox');
-    if (backing) backing.checked=true;
     const feedback=takeElement('p','take-meta');
     feedback.setAttribute('role','status');
     let pendingSave=Promise.resolve();
@@ -1283,6 +1276,8 @@
     });
     publish.classList.add('take-work-export');
     exportArea.append(feedback);
+    const backing = backingUrl && input(exportArea,'加入伴奏','','checkbox');
+    if (backing) backing.checked=true;
     return updateVersions;
   }
   async function runTakeCorrection(row, voice, store) {
@@ -1423,7 +1418,7 @@
       const sound = takeElement('section','take-sound-page');
       sound.append(playerBox);
       const details = recordingEditors(body,sound,player.pause);
-      const more = recordingActions();
+      const more = takeElement('div','take-extra-actions');
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
@@ -1493,7 +1488,7 @@
     action(panel,'播放原声',() => play('voice')).className = 'take-run';
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
-    const more = recordingActions();
+    const more = takeElement('div','take-extra-actions');
     renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
     details.append(more);
     {
