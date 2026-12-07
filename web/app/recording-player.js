@@ -35,7 +35,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     canvas.width = 960;
     canvas.height = 96;
     container.append(canvas);
-    return {context:canvas.getContext('2d'), color:index ? '#c5c1da' : '#00e887', values:[]};
+    const context = canvas.getContext('2d');
+    const color = index ? '#c5c1da' : '#44ddb1';
+    const fill = context?.createLinearGradient(0,0,0,canvas.height);
+    fill?.addColorStop(0,color+'99');
+    fill?.addColorStop(1,color+'12');
+    return {context,color,fill,values:[]};
   });
   const clip = find('.take-clip');
   const preview = clip.querySelector('button');
@@ -360,7 +365,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const left = master.currentTime-waveWindow/2;
     const first = Math.floor(left/waveStep);
     const last = Math.ceil((left+waveWindow)/waveStep);
-    for (const {context, color, values} of waves) {
+    for (const {context, color, fill, values} of waves) {
       if (!context) continue;
       const {width,height} = context.canvas;
       const baseline = height-1;
@@ -370,13 +375,21 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       context.fillStyle = color;
       context.globalAlpha = .25;
       context.fillRect(0,baseline,width,1);
-      context.globalAlpha = .75;
+      context.globalAlpha = 1;
       context.beginPath();
-      context.moveTo(x(first),baseline-amplitude(first));
-      for (let i=first+1; i<=last; i++) context.lineTo(x(i),baseline-amplitude(i));
+      const y = index => baseline-amplitude(index);
+      context.moveTo(x(first),y(first));
+      for (let i=first; i<last; i++) {
+        context.quadraticCurveTo(x(i),y(i),(x(i)+x(i+1))/2,(y(i)+y(i+1))/2);
+      }
+      context.lineTo(x(last),y(last));
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.stroke();
       context.lineTo(x(last),baseline);
       context.lineTo(x(first),baseline);
       context.closePath();
+      context.fillStyle = fill;
       context.fill();
     }
   }
