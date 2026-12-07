@@ -1163,6 +1163,31 @@
     return details;
   }
   function renderWorkFields(container,row,versions,editor,backingUrl,getTrim) {
+    const formats = native ? ['wav'] : ['wav','mp3','flac'];
+    const formatKey = 'karaoke-work-export-format';
+    const savedFormat = localStorage.getItem(formatKey);
+    let exportFormat = formats.includes(savedFormat) ? savedFormat : 'wav';
+    const formatGroup = takeElement('fieldset','take-export-format');
+    formatGroup.append(takeElement('legend','','默认导出格式'));
+    const choices = takeElement('div','take-export-choices');
+    for (const format of formats) {
+      const label = takeElement('label','');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'work-export-format';
+      radio.value = format;
+      radio.checked = format === exportFormat;
+      radio.onchange = () => {
+        exportFormat = format;
+        localStorage.setItem(formatKey,format);
+        if (!publish.disabled) publish.textContent = exportLabel();
+      };
+      label.append(radio,document.createTextNode(format.toUpperCase()));
+      choices.append(label);
+    }
+    formatGroup.append(choices);
+    container.append(formatGroup);
+    const exportLabel = () => '导出歌曲（'+exportFormat.toUpperCase()+'）';
     const body=takeElement('section','take-work-form');
     const identity=takeElement('div','take-work-identity');
     identity.append(editor);
@@ -1234,7 +1259,8 @@
       if (Object.values(fields).includes(event.target)) autoSave();
     });
     container.parentElement.addEventListener('take-trim-change',autoSave);
-    const publish=action(exportArea,'导出歌曲（WAV）',async()=>{
+    const publish=action(exportArea,exportLabel(),async()=>{
+      const format = exportFormat;
       publish.disabled=true;
       publish.textContent='正在生成音乐文件…';
       try {
@@ -1256,7 +1282,7 @@
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
         const tags=await waveTags(work,picture);
-        const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.wav';
+        const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
           if (version.value==='mix' && !row.mixed) {
             feedback.textContent='正在合成人声与伴奏…';
@@ -1268,7 +1294,16 @@
           await request('recordExportWork',{id:row.id,kind:version.value,name,tags:btoa(parts.join(''))});
         } else {
           const track=versions.find(v=>v.key===version.value);
-          download(name,await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags,work.trim));
+          const wave = await renderWave(track.audio,backing?.checked ? backingUrl : '',row,tags,work.trim);
+          let file = wave;
+          if (format !== 'wav') {
+            const response = await fetch('/dev-local/export-audio',{
+              method:'POST',headers:{'X-Karaoke-Export':format},body:wave
+            });
+            if (!response.ok) throw Error('格式转换失败，请重试或选择 WAV。');
+            file = await response.blob();
+          }
+          download(name,file);
         }
         feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
       } catch(e) {
@@ -1276,7 +1311,7 @@
         feedback.textContent=message;
       }
       finally {
-        publish.textContent='导出歌曲（WAV）';
+        publish.textContent=exportLabel();
         publish.disabled=false;
       }
     });
@@ -1430,7 +1465,7 @@
         {key:'voice',label:'原声',audio:voice}
       ];
       const updateVersions=renderWorkFields(details,row,versions(),editor,backingUrl,player.getTrim);
-      details.append(more,takeElement('p','take-export-format','默认导出格式：WAV'));
+      details.insertBefore(more,details.querySelector('.take-export-format'));
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
@@ -1496,7 +1531,7 @@
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     const more = takeElement('div','take-extra-actions');
     renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
-    details.append(more,takeElement('p','take-export-format','默认导出格式：WAV'));
+    details.insertBefore(more,details.querySelector('.take-export-format'));
     {
       const b = takeElement('section','take-work-form');
       b.append(takeElement('h3','','混音'));

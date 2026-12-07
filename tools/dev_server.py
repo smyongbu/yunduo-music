@@ -108,6 +108,9 @@ def shell():
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        if urlsplit(self.path).path == '/dev-local/export-audio':
+            self.export_audio()
+            return
         if urlsplit(self.path).path == '/dev-local/diff-pitcher':
             self.correct_recording()
             return
@@ -157,6 +160,43 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503)
         finally:
             _lyrics_lock.release()
+
+    def export_audio(self):
+        formats = {'mp3': ('libmp3lame', 'audio/mpeg'), 'flac': ('flac', 'audio/flac')}
+        target = self.headers.get('X-Karaoke-Export')
+        if target not in formats:
+            self.send_error(400)
+            return
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+            if not 44 <= length <= 128 * 1024 * 1024:
+                raise ValueError()
+        except ValueError:
+            self.send_error(413)
+            return
+        codec, mime = formats[target]
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / 'source.wav'
+                output = Path(directory) / f'export.{target}'
+                with source.open('wb') as stream:
+                    for offset in range(0, length, 65536):
+                        block = self.rfile.read(min(65536, length - offset))
+                        if not block:
+                            raise ValueError('录音上传中断')
+                        stream.write(block)
+                subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-f', 'wav', '-i', str(source),
+                                '-map', '0:a:0', '-map', '0:v?', '-c:a', codec, '-c:v', 'copy',
+                                str(output)], check=True, timeout=120, capture_output=True)
+                self.send_response(200)
+                self.send_header('Content-Type', mime)
+                self.send_header('Content-Length', str(output.stat().st_size))
+                self.end_headers()
+                with output.open('rb') as stream:
+                    shutil.copyfileobj(stream, self.wfile)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            logging.exception('录音格式转换失败')
+            self.send_error(503)
 
     def correct_recording(self):
         if self.headers.get('X-Karaoke-Diff-Pitcher') != '1':
