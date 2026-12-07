@@ -3,20 +3,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
+      <div class="take-scope-head"><span>原声波形</span></div>
+      <div class="take-plot" aria-hidden="true"></div>
+      <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
+      <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
         <header class="clip-heading"><h3>剪辑片段</h3><button type="button">恢复整段</button></header>
-        <div class="clip-editor">
-          <div class="clip-track-labels"><span>原声</span><span>原唱</span></div>
-          <div class="clip-waves">
-            <div class="take-plot" aria-hidden="true"></div>
-            <div class="take-plot take-reference-plot" aria-hidden="true"></div>
-            <small class="take-reference-status"></small>
-          </div>
-          <div class="clip-slider"><div class="clip-rail">
-            <input aria-label="起点" type="range" min="0" step="0.01">
-            <input aria-label="终点" type="range" min="0" step="0.01">
-          </div></div>
-        </div>
+        <div class="clip-slider"><div class="clip-rail">
+          <input aria-label="起点" type="range" min="0" step="0.01">
+          <input aria-label="终点" type="range" min="0" step="0.01">
+        </div></div>
         <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
       </section>
       <div class="take-transport">

@@ -1306,20 +1306,13 @@
   .clip-heading h3 {margin:0;font-size:1rem;font-weight:650}
   .clip-heading button {min-height:48px;min-width:48px;padding:0 4px;border:0;background:transparent;color:var(--take-ink);font-size:.8rem}
   .clip-heading button:disabled {color:var(--take-muted);opacity:.6}
-  .clip-editor {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;column-gap:6px;padding-inline-end:12px}
-  .clip-track-labels {display:grid;grid-template-rows:repeat(2,1fr)}
-  .clip-track-labels {align-items:center;color:var(--take-muted);font-size:.74rem}
-  .clip-waves {height:84px;display:grid;grid-template-rows:repeat(2,1fr);position:relative;border-radius:6px;overflow:hidden;background:var(--take-surface)}
-  .clip-waves::after {content:"";position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(to right,#11151a99 var(--from),transparent var(--from) var(--to),#11151a99 var(--to))}
-  .clip-slider {grid-column:2;margin-inline:-12px;display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
+  .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
   .clip-rail {height:5px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
   .clip-rail input {appearance:none;position:absolute;top:50%;width:14px;height:22px;border-radius:5px;margin:0;padding:0;border:0;background:var(--take-mint);pointer-events:none}
   .clip-rail input:first-child {left:var(--from);transform:translate(-85%,-50%)}
   .clip-rail input:last-child {left:var(--to);transform:translate(-15%,-50%)}
   .clip-rail input::-webkit-slider-thumb {appearance:none}
   .clip-rail input:focus-visible {outline:2px solid var(--take-ink);outline-offset:2px}
-  .take-reference-status {position:absolute;left:5px;bottom:12px;font-size:.7rem;color:var(--take-muted)}
   .clip-times {padding-top:0;color:var(--take-muted);font-size:.75rem}
   .clip-times output {margin-inline-start:3px;color:var(--take-ink);font-variant-numeric:tabular-nums}
   .take-deck {padding:8px 0;color:var(--take-ink)}
@@ -1331,9 +1324,9 @@
   .take-artist,.take-heading .take-meta {margin-top:4px;color:var(--take-muted);line-height:1.4;font-size:.8rem;overflow-wrap:anywhere}
   .take-artist:empty {display:none}
   .take-scope {padding:18px 0 4px;color:var(--take-ink)}
-  .take-clocks {font-size:.74rem;color:var(--take-muted)}
-  .take-plot {margin:4px 0;display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden}
-  .take-reference-plot {border-top:1px solid var(--take-line)}
+  .take-scope-head,.take-clocks {font-size:.74rem;color:var(--take-muted)}
+  .take-plot {height:44px;margin:6px 0 10px;display:flex;justify-content:space-between;align-items:flex-end;overflow:hidden}
+  .take-scope-head {display:flex;justify-content:space-between}
   .take-plot.take-reference-plot i {background:var(--stage-progress)}
   .take-plot i {
     width:2px;height:0;border-radius:1px;background:var(--player-accent,#00e887);
