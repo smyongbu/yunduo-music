@@ -2009,10 +2009,13 @@
     const body = openTool(song.title);
     $('#toolTitle').dataset.userText = 'true';
     sheet.classList.add('song-dropdown');
+    const needsPreparation=!listenOnly&&!hasPlayableAccompaniment(song);
     const nextLabel=listenOnly?'下一首播放':'下一首演唱';
-    action(body,nextLabel,async()=>{
-      if(await perform('enqueue',{id:song.id,next:true})!==null){sheet.close();toast('已设为'+nextLabel)}
-    });
+    if(!needsPreparation){
+      action(body,nextLabel,async()=>{
+        if(await perform('enqueue',{id:song.id,next:true})!==null){sheet.close();toast('已设为'+nextLabel)}
+      });
+    }
     action(body,'加入播放队列',async()=>{
       if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}
     });
@@ -2037,7 +2040,7 @@
     }
     if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
-    action(body,label,async()=>{
+    const karaokeAction=action(body,label,async()=>{
       const current=track(song.id)||song;
       if(!hasPlayableAccompaniment(current)){
         animatePreparationShortcut(current.id);
@@ -2047,6 +2050,7 @@
       }
       if(await startKaraoke(current.id))sheet.close();
     });
+    if(needsPreparation)body.prepend(karaokeAction);
     if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
     const layer = sheet.parentElement.getBoundingClientRect();
     const trigger = anchor.getBoundingClientRect();
