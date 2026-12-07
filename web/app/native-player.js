@@ -297,12 +297,27 @@
       }
       const stems = song?.accompanimentByModel?.[selectedModel] || song?.accompaniment ||
         Object.values(song?.accompanimentByModel || {})[0];
-      browserRecording({
-        id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian', title:'晴天',
-        artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
-        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:20,
-        useRealStems:true, duration:8, example:'available', index:0, created:Date.now()
-      });
+      try {
+        const {listTakes, loadVoice} = await import('./recorded-songs.js');
+        const takes = (await listTakes()).filter(row => row.title === '晴天' &&
+          (row.songId === song?.id || row.artist?.includes('周杰伦')));
+        takes.sort((a,b) => b.created-a.created);
+        for (const row of takes) {
+          if (!await loadVoice(row.id)) continue;
+          const referenceUrl = row.referenceUrl?.startsWith('blob:') ? stems?.vocalsUrl : row.referenceUrl || stems?.vocalsUrl;
+          const backingUrl = row.backingUrl?.startsWith('blob:') ? stems?.url : row.backingUrl || stems?.url;
+          browserRecording({...row,referenceUrl,backingUrl});
+          return;
+        }
+      } catch {
+        toast('暂时无法读取《晴天》的录音');
+        return;
+      }
+      const body = settingsPage('《晴天》录音',() => sheet.close(),'返回曲库');
+      info(body,'还没有《晴天》的录音。录完再点「歌曲修音」，就能打开你的原声。');
+      if (song && tracks.some(track => track.id === song.id)) {
+        action(body,'去唱《晴天》',async () => { if (await startKaraoke(song.id)) sheet.close(); });
+      }
     }
   });
   function syncCurrentSong(){
@@ -1346,7 +1361,7 @@
       const backingUrl = row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
       const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
       const duration = row.example ? Math.min(8,row.duration) : row.duration;
-      const demoStems = row.example && row.example !== 'unavailable' && !row.useRealStems;
+      const demoStems = row.example && row.example !== 'unavailable';
       const correctionDialog = takeElement('dialog','take-correct-window');
       correctionDialog.setAttribute('aria-label','AI 人声修音');
       const shade = takeElement('div','take-correct-shade');
