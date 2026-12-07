@@ -239,8 +239,8 @@ $('#confirmDelete').onclick=()=>{
 function getSongMeta(name){const d=Array.from(appRoot.querySelectorAll('[data-song]')).find(b=>b.dataset.song===name)?.dataset;return {artist:d?.artist||'未知歌手',album:d?.album||'未知专辑',genre:d?.genre||'华语流行'}}
 function syncMiniPlayer(){syncMusicPlayer();const name=$('#singTitle').textContent;$('#miniTitle').textContent=name;const meta=getSongMeta(name);$('#miniMeta').textContent=meta.artist+' · '+meta.album;setUiIcon($('#miniPlay'), playing ? 'pause' : 'play');$('#miniPlay').setAttribute('aria-label',playing?'暂停':'播放')}
 const originalPlay=$('#singPlay').onclick;$('#singPlay').onclick=()=>{originalPlay();syncMiniPlayer()};
-new MutationObserver(syncMiniPlayer).observe($('#singTitle'),{childList:true,subtree:true,characterData:true});
-new MutationObserver(syncMiniPlayer).observe($('#singPlay'),{childList:true});
+new MutationObserver(()=>syncMiniPlayer()).observe($('#singTitle'),{childList:true,subtree:true,characterData:true});
+new MutationObserver(()=>syncMiniPlayer()).observe($('#singPlay'),{childList:true});
 $('#miniPlay').onclick=()=>$('#singPlay').click();
 $('#miniOpen').onclick=()=>navigate('home');
 $('#miniNext').onclick=()=>{skipPlayerSong(1);navigate('library');syncMiniPlayer()};
