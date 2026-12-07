@@ -8,7 +8,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
       <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
-        <h3 class="clip-heading">剪辑片段</h3>
         <div class="clip-controls">
           <span>起点 <output></output></span>
           <div class="clip-slider"><div class="clip-rail">
