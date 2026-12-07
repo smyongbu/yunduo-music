@@ -1305,7 +1305,6 @@
   }
   .take-sound-page {margin-top:auto}
   .take-clip {color:var(--take-ink);margin-bottom:12px}
-  .clip-slider[hidden] {display:none}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
   .clip-rail {height:2px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
   .clip-rail input {appearance:none;position:absolute;top:50%;width:14px;height:14px;min-height:0;border-radius:50%;margin:0;padding:0;border:0;background:var(--take-mint);pointer-events:none}
@@ -1323,7 +1322,7 @@
   &[data-title="剪辑录音"] #toolBody {display:flex;flex:1 1 0;min-height:0;padding-bottom:12px;flex-direction:column}
   &[data-title="剪辑录音"] #toolBody > :not(.clip-editor,.take-stage-backdrop) {display:none}
   .clip-editor {flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;width:100%;min-height:0}
-  .clip-editor:has(> .clip-slider[hidden]), .clip-editor:has(> .clip-selected-lyrics[hidden]) {grid-template-rows:minmax(0,1fr) auto auto}
+  .clip-editor:has(> .clip-selected-lyrics[hidden]) {grid-template-rows:minmax(0,1fr) auto auto}
   .clip-lyrics [role=button] {cursor:pointer}
   .clip-lyrics [aria-pressed=true] {background:var(--take-mint-surface)}
   .clip-selected-lyrics {display:grid;gap:4px;margin-top:8px}

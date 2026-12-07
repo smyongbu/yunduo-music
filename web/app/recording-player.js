@@ -159,19 +159,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       lyricView.append(line);
     }
     selectedLyrics.hidden = !cues.length;
-    slider.hidden = cues.length > 0;
-    const detailsParts = slider.hidden ? [previewParts[0],previewParts[2]] : previewParts;
-    const clipParts = slider.hidden ? [editorParts[0],editorParts[2]] : editorParts;
     if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
-    const before = bounds(detailsParts);
+    const before = bounds(previewParts);
     openClipEditor(editor,preview,returnToDetails => {
-      const from = bounds(clipParts);
+      const from = bounds(editorParts);
       returnToDetails();
-      animateClip(from,detailsParts);
+      animateClip(from,previewParts);
     });
     selectBoundary(undefined);
     followLyrics(selection?.start ?? 0);
-    animateClip(before,clipParts);
+    animateClip(before,editorParts);
     if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
   };
   const previewParts = [previewStart.parentElement,preview.querySelector('.clip-rail'),previewEnd.parentElement];
