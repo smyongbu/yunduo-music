@@ -288,7 +288,7 @@
       setPreviewState('library');
       closeLibraryDrawer();
       browserRecording({
-        id:'preview-correction-' + crypto.randomUUID(), title:'晚风经过',
+        id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction', title:'晚风经过',
         duration:8, example:'available', index:0, created:Date.now()
       });
     }
@@ -1072,8 +1072,16 @@
             if (!editor.isConnected || !sheet.open) return;
             value = 'photo:' + crypto.randomUUID();
           }
-          if (row.example) row.coverBlob = blob;
-          else await (await import('./recorded-songs.js')).saveCover(row.id,value,blob);
+          if (row.example) {
+            const key='karaoke-cover:'+(row.draftId || row.id);
+            if (blob) {
+              const bytes=new Uint8Array(await blob.arrayBuffer());
+              const parts=[];
+              for(let i=0;i<bytes.length;i+=8192) parts.push(String.fromCharCode(...bytes.subarray(i,i+8192)));
+              localStorage.setItem(key,btoa(parts.join('')));
+            } else localStorage.removeItem(key);
+            row.coverBlob = blob;
+          } else await (await import('./recorded-songs.js')).saveCover(row.id,value,blob);
         }
         row.customCover = value;
         onRecordingChange?.(row.id,{customCover:value});
@@ -1146,6 +1154,7 @@
   function renderWorkFields(container,more,row,versions,editor,backingUrl,getTrim) {
     const body=takeElement('section','take-work-form');
     body.append(editor);
+    const draftKey = row.example ? 'karaoke-work:'+(row.draftId || row.id) : null;
     container.insertBefore(body,container.querySelector('.take-manage'));
     const source = sourceSong(row), fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
@@ -1179,33 +1188,42 @@
     if (backing) backing.checked=true;
     const feedback=takeElement('p','take-meta');
     feedback.setAttribute('role','status');
-    async function persist() {
+    let pendingSave=Promise.resolve();
+    function persist() {
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
       if (getTrim) work.trim=getTrim();
-      if (!work.title) {
-        if (more.open) more.close();
-        fields.title.focus();
-        throw Error('请填写歌名');
-      }
-      if (native) await request('recordWork',{id:row.id,work});
-      else if (!row.example) await (await import('./recorded-songs.js')).saveWork(row.id,work);
       row.work=work;
-      return work;
+      if (draftKey) {
+        localStorage.setItem(draftKey,JSON.stringify(work));
+        return Promise.resolve(work);
+      }
+      pendingSave=pendingSave.catch(()=>{}).then(async()=>{
+        if (native) await request('recordWork',{id:row.id,work});
+        else await (await import('./recorded-songs.js')).saveWork(row.id,work);
+        return work;
+      });
+      return pendingSave;
     }
-    const saveButton=action(body,'仅保存资料',async()=>{
-      saveButton.disabled=true;
+    async function autoSave(){
       try {
         await persist();
-        toast('作品信息已保存');
-      } catch(e) { toast(e.message); }
-      finally { saveButton.disabled=false; }
+      } catch(e) { toast(e.message || '资料保存失败'); }
+    }
+    body.addEventListener('input',event=>{
+      if (Object.values(fields).includes(event.target)) autoSave();
     });
+    container.parentElement.addEventListener('take-trim-change',autoSave);
     const exportButton=action(more,'导出音乐文件（WAV）',async()=>{
-      publish.disabled=exportButton.disabled=saveButton.disabled=true;
+      publish.disabled=exportButton.disabled=true;
       publish.textContent='正在生成音乐文件…';
       try {
         feedback.textContent='正在准备音乐文件…';
         const work=await persist();
+        if (!work.title) {
+          if (more.open) more.close();
+          fields.title.focus();
+          throw Error('请填写歌名');
+        }
         const {coverJpeg,waveTags,renderWave}=await import('./work-export.js');
         let picture;
         if (row.customCover?.startsWith('photo:')) {
@@ -1240,12 +1258,12 @@
         else toast(message);
       }
       finally {
-        publish.textContent='保存为我的歌曲（WAV）';
-        publish.disabled=exportButton.disabled=saveButton.disabled=false;
+        publish.textContent='导出歌曲（WAV）';
+        publish.disabled=exportButton.disabled=false;
       }
     });
     exportButton.classList.add('take-work-export');
-    const publish=action(body,'保存为我的歌曲（WAV）',()=>exportButton.click());
+    const publish=action(body,'导出歌曲（WAV）',()=>exportButton.click());
     publish.classList.add('take-work-export');
     more.append(feedback);
     return updateVersions;
@@ -1295,6 +1313,17 @@
     onRecordingChange?.(row.id, changes, corrected);
   }
   async function browserRecording(row, back = recordingsSheet) {
+    if (row.example) {
+      const key=row.draftId || row.id;
+      try {
+        row.work=JSON.parse(localStorage.getItem('karaoke-work:'+key)) || row.work;
+        const cover=localStorage.getItem('karaoke-cover:'+key);
+        if (cover) {
+          row.coverBlob=new Blob([Uint8Array.from(atob(cover),c=>c.charCodeAt(0))],{type:'image/jpeg'});
+          row.customCover='photo:preview';
+        }
+      } catch {}
+    }
     const body = recordingPage('录音详情',back,'返回我的录音');
     const editor = takeHeading(body,row);
     const playerBox = takeElement('section','', '正在读取试听音频…');

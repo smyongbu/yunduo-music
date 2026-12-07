@@ -71,9 +71,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     master.pause();
     master.currentTime = selection.start;
     render();
+    root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
-  clip.querySelector('button').onclick = () => { selection=null; master.pause(); master.currentTime=0; render(); };
+  clip.querySelector('button').onclick = () => {
+    selection=null;
+    master.pause();
+    master.currentTime=0;
+    render();
+    root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
+  };
   const tracks = new Map();
   let context, frame, disposed = false;
   let selectedVoice = 'raw';

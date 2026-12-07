@@ -107,7 +107,6 @@ class KaraokeSession private constructor(private val context:Context){
   val dir=directory(id)
   val meta=JSONObject(File(dir,"record.json").readText())
   check(meta.optString("status")=="complete") { "录音尚未保存" }
-  require(work.getString("title").isNotBlank()) { "请填写歌名" }
   val fields=JSONObject()
   for(key in listOf("title","artist","album","genre")) {
    val value=work.getString(key)
