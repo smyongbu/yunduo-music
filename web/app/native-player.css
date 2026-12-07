@@ -1475,12 +1475,17 @@
   border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center;
 }
 #phoneApp #musicTools .take-edit-lyrics:active {background:var(--take-raised)}
-.take-lyrics-window .tool-field {display:grid;gap:6px;margin:14px 0;font-size:.85rem}
-.take-lyrics-window textarea {
-  box-sizing:border-box;width:100%;min-height:120px;padding:10px;border:1px solid currentColor;
-  border-color:color-mix(in srgb,currentColor 22%,transparent);
-  border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:1rem;line-height:1.5;resize:vertical;
+#phoneApp .take-correct-shade .take-lyrics-window[open] {
+  display:flex;flex-direction:column;height:78%;padding:0;overflow:hidden;
 }
+.take-lyric-heading {display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #8884}
+#phoneApp .take-lyric-heading .take-run {width:auto;padding:0 18px}
+.take-lyric-list {min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 12px}
+.take-lyric-row {display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;gap:6px;border-bottom:1px solid #8883}
+.take-lyric-row span {font-size:.8rem;text-align:center;opacity:.65;font-variant-numeric:tabular-nums}
+.take-lyric-row:focus-within {background:#8882;border-radius:8px}
+.take-lyric-row textarea {width:100%;min-height:48px;box-sizing:border-box;field-sizing:content;resize:none;
+  border:0;background:transparent;color:inherit;font:inherit;line-height:1.5;padding:12px 6px}
 #phoneApp #musicTools.import-page audio {width:100%}
 
 #phoneApp #libraryMenu {

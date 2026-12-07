@@ -1255,11 +1255,32 @@
       fields[key].maxLength=200;
       fields[key].placeholder=key==='title' ? '填写歌名' : key==='artist' ? '填写你的名字' : '选填';
     }
-    const lyricField=takeElement('label','tool-field','歌词');
-    fields.lyrics=document.createElement('textarea');
-    fields.lyrics.rows=4;
-    fields.lyrics.maxLength=20000;
-    fields.lyrics.placeholder='填写或粘贴歌词';
+    const lyricList = takeElement('div','take-lyric-list');
+    const lyricLimit = 20000;
+    function appendSentence(text, after) {
+      const row = takeElement('label','take-lyric-row');
+      const number = takeElement('span','');
+      const field = document.createElement('textarea');
+      field.rows = 1;
+      field.enterKeyHint = 'next';
+      field.placeholder = '填写歌词';
+      field.value = text;
+      row.append(number,field);
+      if (after) after.after(row);
+      else lyricList.append(row);
+      return field;
+    }
+    function numberSentences() {
+      [...lyricList.children].forEach((row,i) => {
+        row.firstChild.textContent = String(i+1).padStart(2,'0');
+        row.lastChild.setAttribute('aria-label','第'+(i+1)+'句歌词');
+      });
+    }
+    function limitSentence(field) {
+      const length = [...lyricList.children].reduce((sum,row) => sum+row.lastChild.value.length+1,-1);
+      field.maxLength = Math.max(0,lyricLimit-length+field.value.length);
+    }
+    lyricList.onfocusin = event => limitSentence(event.target);
     let editedLyrics = row.work?.lyrics ?? '';
     let lyricsTrim = row.work?.lyricsTrim;
     if (lyricsTrim === undefined && editedLyrics && getTrim) lyricsTrim = getTrim();
@@ -1277,9 +1298,8 @@
       const cues = lines.filter(line => line.text && Number.isFinite(Number(line.time)))
         .sort((a,b) => a.time-b.time);
       return cues.filter((cue,i) => cue.time < end && (cues[i+1]?.time ?? Infinity) > start)
-        .map(cue => cue.text).join('\n').slice(0,fields.lyrics.maxLength);
+        .map(cue => cue.text).join('\n').slice(0,lyricLimit);
     }
-    lyricField.append(fields.lyrics);
     const lyricsDialog = takeElement('dialog','take-correct-window take-lyrics-window');
     lyricsDialog.setAttribute('aria-label','修改歌词');
     lyricsDialog.setAttribute('aria-modal','true');
@@ -1287,13 +1307,18 @@
     lyricsShade.append(lyricsDialog);
     const done = button('完成', () => lyricsDialog.close());
     done.className = 'take-run';
-    lyricsDialog.append(takeElement('h3','','修改歌词'),lyricField,done);
+    const heading = takeElement('header','take-lyric-heading');
+    heading.append(takeElement('h3','','修改歌词'),done);
+    lyricsDialog.append(heading,lyricList);
     const editLyrics = action(body,'修改歌词',() => {
-      fields.lyrics.value = lyricsForTrim(getTrim?.());
+      lyricList.replaceChildren();
+      for (const line of lyricsForTrim(getTrim?.()).split(/\r?\n/)) appendSentence(line);
+      numberSentences();
       sheet.parentElement.append(lyricsShade);
       sheet.inert = true;
       lyricsDialog.show();
-      fields.lyrics.focus({preventScroll:true});
+      lyricList.scrollTop = 0;
+      done.focus({preventScroll:true});
     });
     editLyrics.classList.add('take-edit-lyrics');
     editLyrics.setAttribute('aria-haspopup','dialog');
@@ -1311,9 +1336,22 @@
         event.preventDefault();
         lyricsDialog.close();
       }
-      if (event.key === 'Tab') {
+      if (event.key === 'Enter' && !event.isComposing && event.target.matches('textarea')) {
         event.preventDefault();
-        (event.target === done ? fields.lyrics : done).focus();
+        const row = event.target.parentElement;
+        if (row.nextElementSibling) row.nextElementSibling.lastChild.focus();
+        else if (event.target.value && event.target.maxLength > event.target.value.length) {
+          const next = appendSentence('',row);
+          numberSentences();
+          next.focus();
+        } else done.focus();
+      }
+      if (event.key === 'Tab') {
+        const last = lyricList.lastElementChild.lastChild;
+        if ((event.shiftKey && event.target === done) || (!event.shiftKey && event.target === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : done).focus();
+        }
       }
       event.stopPropagation();
     };
@@ -1337,8 +1375,8 @@
     feedback.setAttribute('role','status');
     let pendingSave=Promise.resolve();
     function persist() {
-      const {lyrics,...metadata} = fields;
-      const work=Object.fromEntries(Object.entries(metadata).map(([k,f])=>[k,f.value.trim()]));
+
+      const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
       work.lyrics = editedLyrics;
       if (lyricsTrim !== undefined) work.lyricsTrim = lyricsTrim;
       if (getTrim) work.trim=getTrim();
@@ -1363,8 +1401,17 @@
     body.addEventListener('input',event=>{
       if (Object.values(fields).includes(event.target)) autoSave();
     });
-    fields.lyrics.addEventListener('input',() => {
-      editedLyrics = fields.lyrics.value.trim();
+    lyricList.addEventListener('input',event => {
+      const field = event.target;
+      const lines = field.value.split('\n');
+      if (lines.length > 1) {
+        field.value = lines.shift();
+        let last = field;
+        for (const line of lines) last = appendSentence(line,last.parentElement);
+        numberSentences();
+        last.focus();
+      }
+      editedLyrics = [...lyricList.children].map(row => row.lastChild.value).join('\n').trim();
       if (getTrim) lyricsTrim = getTrim();
       autoSave();
     });
