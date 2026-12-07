@@ -35,8 +35,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   editor.innerHTML = `
     <div class="clip-lyrics" aria-label="歌词"></div>
     <div class="clip-selected-lyrics" role="group" aria-label="选中歌词">
-      <button type="button"><small>起点歌词</small><strong></strong></button>
-      <button type="button"><small>终点歌词</small><strong></strong></button>
+      <button type="button"><small>起点歌词</small><strong></strong><span class="clip-boundary-time"></span></button>
+      <button type="button"><small>终点歌词</small><strong></strong><span class="clip-boundary-time"></span></button>
     </div>
     <div class="clip-slider"><div class="clip-rail">
       <input aria-label="起点" type="range" min="0" step="0.01">
@@ -49,6 +49,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const lyricView = editor.querySelector('.clip-lyrics');
   let cues = [], currentLine, lyricShift = 0, songDuration;
   const selectedLyrics = editor.querySelector('.clip-selected-lyrics');
+  const [startLyricTime,endLyricTime] = selectedLyrics.querySelectorAll('.clip-boundary-time');
   const boundaryTexts = selectedLyrics.querySelectorAll('strong');
   let recordingLyrics = false;
   function lyricTime(seconds) {
@@ -368,6 +369,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       target.style.setProperty('--from',(end ? 100*from/end : 0)+'%');
       target.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
     }
+    startLyricTime.textContent = clock(Math.floor(from));
+    endLyricTime.textContent = clock(Math.floor(to));
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
     previewStart.textContent=startLabel.value;

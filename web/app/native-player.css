@@ -1330,7 +1330,8 @@
   .clip-selected-lyrics > button {display:flex;align-items:center;gap:10px;min-height:48px;width:100%;padding:8px 10px;text-align:start;cursor:pointer;border:0;background:var(--take-mint-surface);border-inline-start:2px solid var(--take-mint);border-radius:4px;color:var(--take-ink)}
   .clip-selected-lyrics > button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--take-mint)}
   .clip-selected-lyrics small {flex:none;color:var(--take-muted)}
-  .clip-selected-lyrics strong {font-size:.9rem;font-weight:550;overflow-wrap:anywhere;max-height:3.4em;overflow:hidden}
+  .clip-boundary-time {flex:none;margin-inline-start:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .clip-selected-lyrics strong {min-width:0;font-size:.9rem;font-weight:550;overflow-wrap:anywhere;max-height:3.4em;overflow:hidden}
   .clip-editor .clip-lyrics > .clip-boundary {background:var(--take-mint-surface);box-shadow:inset 3px 0 var(--take-mint);padding-inline:10px;color:var(--take-ink)}
   .clip-lyrics {position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;container-type:size}
   .clip-lyrics::before,.clip-lyrics::after {content:"";display:block}
