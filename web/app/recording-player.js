@@ -5,6 +5,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     <div class="take-scope">
       <div class="take-scope-head"><span>原声波形</span></div>
       <div class="take-plot" aria-hidden="true"></div>
+      <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
+      <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>
         <div class="take-position"><input type="range" min="0" step=".01" value="0" aria-label="试听进度">
@@ -14,7 +16,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     </div>`;
   const find = selector => root.querySelector(selector);
   const range = find('input'), play = find('.take-play'), plot = find('.take-plot');
-  const meterLabel = find('.take-scope-head span');
+  const referencePlot = find('.take-reference-plot');
+  const referenceStatus = find('.take-reference-status');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
   const clip = document.createElement('section');
@@ -71,9 +74,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
   clip.querySelector('button').onclick = () => { selection=null; master.pause(); master.currentTime=0; render(); };
-  const peaks = new Float32Array(bars.length);
   const tracks = new Map();
-  let context, analyser, bins, frame, disposed = false;
+  let context, frame, disposed = false;
   let selectedVoice = 'raw';
   let backingOn = false;
   const isOn = key => key === 'backing' ? backingOn : selectedVoice === key;
@@ -136,7 +138,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function connect(t) {
     t.node = context.createMediaElementSource(t.audio);
     t.gain = context.createGain();
-    t.node.connect(t.gain).connect(analyser);
+    t.node.connect(t.gain).connect(context.destination);
   }
   function mix() {
     for (const [key,t] of tracks) {
@@ -150,10 +152,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function initAudio() {
     if (!context && window.AudioContext) {
       context = new AudioContext();
-      analyser = context.createAnalyser();
-      analyser.fftSize = 2048;
-      bins = new Uint8Array(analyser.frequencyBinCount);
-      analyser.connect(context.destination);
       for (const t of tracks.values()) if (t.audio) { t.audio.volume = 1; connect(t); }
     }
     mix();
@@ -178,29 +176,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       });
     }
   }
-  function paint(live) {
-    if (live) analyser.getByteFrequencyData(bins);
-    for (let i=0;i<bars.length;i++) {
-      let level = peaks[i];
-      if (live) {
-        const end = Math.min(bins.length, Math.ceil(2 * (bins.length / 2) ** ((i+1)/bars.length)));
-        const start = Math.min(end-1, Math.floor(2 * (bins.length / 2) ** (i/bars.length)));
-        let max = 0;
-        for (let j=start;j<end;j++) max = Math.max(max,bins[j]);
-        level = max/255;
-      }
-      bars[i].style.height = (level*100)+'%';
-    }
-  }
   function animate() {
     frame = 0;
-    if (disposed || master.paused || !analyser) return;
+    if (disposed || master.paused) return;
     if (selection && master.currentTime >= selection.end) {
       master.pause();
       master.currentTime=selection.end;
       return;
     }
-    paint(true);
     frame = requestAnimationFrame(animate);
   }
   function render() {
@@ -238,9 +221,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       root.dataset.playing = String(playing);
       play.replaceChildren(icon(playing ? 'sing-pause':'sing-play'));
       play.setAttribute('aria-label',playing ? '暂停试听':'播放试听');
-      meterLabel.textContent = playing && analyser ? '实时频谱' : '原声波形';
       if (playing && !frame) animate();
-      else if (!playing) { cancelAnimationFrame(frame); frame = 0; paint(false); }
+      else if (!playing) { cancelAnimationFrame(frame); frame = 0; }
     }
   }
   for (const event of ['timeupdate','loadedmetadata','durationchange','playing','pause','waiting','seeking','seeked','ended']) {
@@ -268,21 +250,38 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
   }
   render();
-  // 暂停时显示实际录音的包络，长录音避免额外解码一整份。
-  if (duration <= 600 && voice.size <= 24*1024*1024 && window.OfflineAudioContext) {
-    voice.arrayBuffer().then(data => !disposed && new OfflineAudioContext(1,1,8000).decodeAudioData(data)).then(buffer => {
-      if (!buffer || disposed) return;
-      const samples = buffer.getChannelData(0);
-      for (let i=0;i<peaks.length;i++) {
-        const from = Math.floor(samples.length*i/peaks.length), to = Math.floor(samples.length*(i+1)/peaks.length);
-        let sum = 0;
-        for (let j=from;j<to;j+=4) sum += samples[j]**2;
-        peaks[i] = Math.sqrt(sum/Math.max(1,Math.ceil((to-from)/4)));
-      }
-      const max = Math.max(.001,...peaks);
-      peaks.forEach((v,i) => peaks[i] = .9*v/max);
-      if (master.paused) paint(false);
-    }).catch(()=>{});
+  async function drawWave(source, target, start, speed) {
+    if (!window.OfflineAudioContext || duration>600) throw Error();
+    const blob = source instanceof Blob ? source : await fetch(source,{signal:waveRequest.signal}).then(response => {
+      if (!response.ok || Number(response.headers.get('Content-Length'))>24*1024*1024) throw Error();
+      return response.blob();
+    });
+    if (blob.size>24*1024*1024 || disposed) throw Error();
+    const buffer=await new OfflineAudioContext(1,1,8000).decodeAudioData(await blob.arrayBuffer());
+    if (disposed) return;
+    const samples=buffer.getChannelData(0);
+    const values=bars.map((_,i) => {
+      const from=Math.max(0,Math.floor((start+i*duration*speed/bars.length)*buffer.sampleRate));
+      const to=Math.min(samples.length,Math.floor((start+(i+1)*duration*speed/bars.length)*buffer.sampleRate));
+      let sum=0, count=0;
+      for (let j=from;j<to;j+=4) { sum+=samples[j]**2; count++; }
+      return count ? Math.sqrt(sum/count) : 0;
+    });
+    const max=Math.max(.001,...values);
+    values.forEach((value,i) => { target[i].style.height=(90*value/max)+'%'; });
+  }
+  drawWave(voice,bars,0,1).catch(()=>{});
+  const waveRequest=new AbortController();
+  if (reference) {
+    referenceStatus.textContent='加载中…';
+    const referenceBars=bars.map(()=>referencePlot.appendChild(document.createElement('i')));
+    drawWave(reference,referenceBars,offset-delay*rate,rate).then(()=>{
+      referenceStatus.textContent='';
+    }).catch(()=>{
+      if (!disposed) referenceStatus.textContent='波形暂不可用';
+    });
+  } else {
+    referenceStatus.textContent='缺少原唱';
   }
   return {
     getTrim() { return selection && {...selection}; },
@@ -292,6 +291,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     pause() { master.pause(); },
     dispose() {
       disposed = true;
+      waveRequest.abort();
       cancelAnimationFrame(frame);
       for (const t of tracks.values()) if (t.audio) release(t);
       context?.close();
