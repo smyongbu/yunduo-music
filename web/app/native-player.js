@@ -1186,7 +1186,6 @@
       choices.append(label);
     }
     formatGroup.append(choices);
-    container.append(formatGroup);
     const exportLabel = () => '导出歌曲（'+exportFormat.toUpperCase()+'）';
     const body=takeElement('section','take-work-form');
     const identity=takeElement('div','take-work-identity');
@@ -1217,7 +1216,7 @@
     editLyrics.setAttribute('aria-expanded','false');
     body.append(lyricField);
     const exportArea=takeElement('section','take-management');
-    container.append(exportArea);
+    container.append(exportArea,formatGroup);
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
     let chosenVersion=false;
