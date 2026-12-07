@@ -1302,7 +1302,7 @@
   }
   .take-sound-page {margin-top:auto}
   .take-clip {color:var(--take-ink);border-bottom:1px solid var(--take-line)}
-  .take-clip summary {padding:14px 0;min-height:48px;box-sizing:border-box;cursor:pointer}
+  .take-clip h3 {margin:0 0 8px;font-size:.95rem;font-weight:600}
   .clip-times {display:flex;justify-content:space-between;color:var(--take-muted);font-size:.86rem}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
   .clip-rail {height:5px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}

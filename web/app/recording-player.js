@@ -17,9 +17,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const meterLabel = find('.take-scope-head span');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
-  const clip = document.createElement('details');
+  const clip = document.createElement('section');
   clip.className = 'take-clip';
-  clip.innerHTML = `<summary>剪辑片段</summary>
+  clip.innerHTML = `<h3>剪辑片段</h3>
     <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
     <div class="clip-slider"><div class="clip-rail">
       <input aria-label="起点" type="range" min="0" step="0.01">
@@ -215,7 +215,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     rail.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
-    clip.querySelector('summary').textContent=selection ? '剪辑片段 · '+clipTime(from)+' – '+clipTime(to) : '剪辑片段';
     range.min = from;
     range.max = to;
     range.value = Math.min(master.currentTime,end);
