@@ -1358,20 +1358,22 @@
   .take-info-page textarea {box-sizing:border-box;width:100%;margin:8px 0;padding:8px;border:1px solid var(--take-line);border-radius:8px;background:var(--take-surface);color:var(--take-ink);font:inherit;resize:vertical}
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
-  .take-info-page > .take-work-form h3 {margin:0 0 6px;color:var(--take-ink);font-size:1rem}
-  .take-work-form > .tool-action {text-align:center;color:var(--take-mint);min-height:48px}
-  .take-work-form > .take-work-export {margin-top:6px;color:var(--take-peach-ink)}
-  .take-info-page > .take-work-form :is(.take-cover-editor,.tool-field) {
-    display:grid;grid-template-columns:3.3em minmax(0,1fr);align-items:center;column-gap:8px;
-    min-height:50px;margin:0;padding:0 4px;border-bottom:1px solid var(--take-line);
-    font-size:.84rem;color:var(--take-muted);
-  }
-  .take-info-page > .take-work-form .tool-field input {width:100%;border:0;border-radius:6px;background:transparent;color:var(--take-ink);padding:0 6px;min-height:48px}
-  .take-info-page > .take-work-form .tool-field input::placeholder {color:var(--take-muted)}
-  .take-info-page > .take-work-form .tool-field input:focus {background:var(--take-surface)}
-  .take-cover-actions {display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-  .take-cover-actions button {min-height:48px;background:transparent;color:var(--take-ink);border:0;padding:0 6px;font:inherit;font-weight:500}
-  .take-cover-actions button:disabled {color:var(--take-muted);opacity:.65}
+  .take-work-identity {display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 16px;align-items:center;margin-bottom:16px}
+  .take-work-identity .take-cover-editor {grid-row:span 2;align-self:start}
+  .take-cover-actions {display:grid;justify-items:center}
+  .take-cover-toggle {position:relative;overflow:hidden;color:white}
+  .take-cover-toggle .take-art {--sleeve:84px}
+  .take-cover-caption {position:absolute;inset:auto 0 0;padding:12px 0 5px;background:linear-gradient(transparent,#000b);color:white;font-size:.75rem}
+  .take-cover-actions button:disabled:not(.take-cover-toggle) {display:none}
+  .take-cover-actions button:not(.take-cover-toggle) {min-height:48px;border:0;background:transparent;color:var(--take-muted);font:inherit;font-size:.78rem}
+  .take-info-page .take-work-form .tool-field {display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;min-height:48px;margin:0;gap:8px;border-bottom:1px solid var(--take-line);color:var(--take-muted)}
+  .take-info-page .take-work-form .tool-field input {min-width:0;width:100%;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--take-ink)}
+  .take-info-page .take-work-form .tool-field input:focus-visible {outline:2px solid var(--take-mint);outline-offset:-2px}
+  .take-info-page .take-work-identity .tool-field:first-of-type input {font-size:1.08rem;font-weight:600}
+  .take-info-page .take-work-form input::placeholder {color:var(--take-muted)}
+  .take-info-page .take-work-form > .tool-action {min-height:48px;color:var(--take-ink);text-align:left}
+  .take-work-form > button[aria-expanded]::after {content:"";float:right;width:7px;height:7px;margin:5px 5px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+  .take-work-form > button[aria-expanded=true]::after {transform:rotate(225deg)}
   .take-cover-status {grid-column:1/-1;font-size:.8rem}
   .take-cover-status:empty {display:none}
 
@@ -1381,9 +1383,12 @@
   #toolBody .take-description {margin:7px 0 0;color:var(--take-muted);font-size:.86rem;line-height:1.55}
   .take-run {width:100%;margin:12px 0 0;border-radius:10px}
   .take-management {margin-top:18px;padding-top:14px;border-top:1px solid var(--take-line)}
-  .take-management h3 {margin:0 0 12px;font-size:.95rem}
-  .take-management .tool-action:not(.take-work-export) {min-height:48px;border:0;border-bottom:1px solid var(--take-line);border-radius:0;background:transparent;color:var(--take-ink)}
-  .take-management > .tool-action:last-child {color:var(--take-warning)}
+  .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
+  .take-management .take-meta:empty {display:none}
+  .take-extra-actions {margin-top:8px;color:var(--take-muted)}
+  .take-extra-actions summary {box-sizing:border-box;min-height:48px;padding:14px 4px;cursor:pointer;font-size:.88rem}
+  .take-extra-actions .tool-action {min-height:48px;border:0;border-top:1px solid var(--take-line);background:transparent;color:var(--take-ink)}
+  .take-extra-actions > .tool-action:last-child {color:var(--take-warning)}
 }
 
 #phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] {
