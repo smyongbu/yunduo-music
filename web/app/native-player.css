@@ -1386,6 +1386,22 @@
   --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;
   .take-play {background:#393644;color:white}
 }
+#phoneApp .take-correct-shade {
+  position:absolute;inset:0;z-index:5;display:grid;place-items:end center;
+  padding:12px;box-sizing:border-box;background:rgb(0 0 0 / 42%);
+}
+#phoneApp .take-correct-shade .take-correct-window {
+  position:relative;inset:auto;transform:none;margin:0;width:100%;max-width:420px;
+  max-height:100%;overflow:auto;box-sizing:border-box;padding:22px 20px 18px;
+  border:0;border-radius:20px;background:#222329;color:#f7f7fb;
+}
+#phoneApp[data-ui-theme="light"] .take-correct-shade .take-correct-window {background:#fcfbff;color:#202127}
+.take-correct-window .take-status-head {display:flex;align-items:center;gap:10px;padding-right:36px}
+.take-correct-window h3 {margin:0;font-size:1.05rem}
+.take-correct-window .take-badge {color:inherit;opacity:.7;font-size:.78rem}
+#phoneApp .take-correct-close {position:absolute;right:5px;top:7px;width:48px;height:48px;border:0;background:transparent;color:inherit;font-size:24px}
+.take-correct-window .take-description {margin:12px 0 18px;font-size:.9rem;line-height:1.5;opacity:.82}
+#phoneApp .take-correct-window .take-run {width:100%;min-height:48px;border:0;border-radius:12px;background:#dcd9ff;color:#211d35;font-weight:600}
 #phoneApp #musicTools.import-page audio {width:100%}
 
 #phoneApp #libraryMenu {

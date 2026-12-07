@@ -248,7 +248,7 @@
       if(event==='library')applyLibrary(data);
       if(event==='state')applyState(data);
     },
-    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-export-dialog[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
+    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-correct-window[open], .take-export-dialog[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
   };
   function applyLibrary(data){tracks=data.songs||[];listRows=data.playlists||[];browserHistories=data.history||browserHistories;renderLibrary();}
   function track(id){return tracks.find(t=>t.id===id)||player.song;}
@@ -1315,17 +1315,46 @@
       const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
       const duration = row.example ? Math.min(8,row.duration) : row.duration;
       const demoStems = row.example && row.example !== 'unavailable';
-      const correctionDialog = takeElement('dialog','take-export-dialog');
+      const correctionDialog = takeElement('dialog','take-correct-window');
       correctionDialog.setAttribute('aria-label','AI 人声修音');
-      correctionDialog.addEventListener('keydown',event=>event.stopPropagation());
+      const shade = takeElement('div','take-correct-shade');
+      shade.append(correctionDialog);
+      shade.onclick = event => { if (event.target === shade) correctionDialog.close(); };
+      let opener;
+      correctionDialog.onkeydown = event => {
+        if (event.key === 'Escape') { event.preventDefault(); correctionDialog.close(); }
+        if (event.key === 'Tab') {
+          const buttons = [...correctionDialog.querySelectorAll('button')].filter(b => !b.hidden && !b.disabled);
+          const next = buttons[(buttons.indexOf(document.activeElement) + buttons.length + (event.shiftKey ? -1 : 1)) % buttons.length];
+          event.preventDefault();
+          next?.focus();
+        }
+        event.stopPropagation();
+      };
+      function closeCorrection() {
+        shade.remove();
+        sheet.inert = false;
+        if (sheet.open && opener?.isConnected) opener.focus({preventScroll:true});
+      }
+      correctionDialog.onclose = closeCorrection;
       const player = recordingPlayer(playerBox, voice, duration, {
-        openCorrection:() => showRecordingDialog(correctionDialog),
+        openCorrection:() => {
+          opener = document.activeElement;
+          sheet.parentElement.append(shade);
+          sheet.inert = true;
+          correctionDialog.setAttribute('aria-modal','true');
+          correctionDialog.show();
+          (run.hidden ? closeButton : run).focus();
+        },
         clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast,
         reference:demoStems ? previewAudioBlob(row.index+1,duration) : reference,
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
         offset:row.offset, rate:row.rate, delay:row.delay
       });
-      releaseRecordingAudio = player.dispose;
+      releaseRecordingAudio = () => {
+        if (correctionDialog.open) { correctionDialog.close(); closeCorrection(); }
+        player.dispose();
+      };
       let corrected = newCorrection || savedCorrection;
       row.hasCorrection = !!corrected;
       player.setCorrection(corrected);
@@ -1338,10 +1367,13 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
-      correctionDialog.append(panel,button('关闭',()=>correctionDialog.close()));
+      const closeButton = button('×',()=>correctionDialog.close());
+      closeButton.setAttribute('aria-label','关闭');
+      closeButton.className = 'take-correct-close';
+      correctionDialog.append(closeButton,panel);
 
       const sound = takeElement('section','take-sound-page');
-      sound.append(playerBox,correctionDialog);
+      sound.append(playerBox);
       const details = recordingEditors(body,sound,player.pause);
       const more = recordingActions(details);
       const versions=()=>[
