@@ -6,11 +6,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   root.innerHTML = `
     <div class="take-scope">
       <div class="take-scope-head"><span>原声波形</span></div>
-      <div class="take-waveforms">
-        <div class="take-plot" aria-hidden="true"></div>
-        <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
-        <div class="take-plot take-reference-plot" aria-hidden="true"></div>
-      </div>
+      <div class="take-plot" aria-hidden="true"></div>
+      <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
+      <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
         <button type="button" class="clip-controls">
           <span>起点 <span class="clip-start"></span></span>
