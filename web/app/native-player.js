@@ -1154,6 +1154,13 @@
     fields.lyrics.placeholder='填写或粘贴歌词';
     fields.lyrics.value=row.work?.lyrics ?? '';
     lyricField.append(fields.lyrics);
+    lyricField.hidden=true;
+    const editLyrics=action(body,'修改歌词',()=>{
+      lyricField.hidden=!lyricField.hidden;
+      editLyrics.setAttribute('aria-expanded',String(!lyricField.hidden));
+      if (!lyricField.hidden) fields.lyrics.focus();
+    });
+    editLyrics.setAttribute('aria-expanded','false');
     body.append(lyricField);
     const audioField=takeElement('label','tool-field','导出音轨');
     const version=document.createElement('select');
