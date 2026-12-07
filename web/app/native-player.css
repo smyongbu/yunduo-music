@@ -1405,7 +1405,6 @@
   .take-editor-nav {display:flex;gap:4px;padding:3px;background:var(--take-surface);border-radius:12px}
   .take-editor-nav button {flex:1;min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--take-muted);font:inherit;font-weight:600}
   .take-editor-nav button[aria-pressed="true"] {background:var(--take-raised);color:var(--take-ink)}
-  .take-info-page textarea {box-sizing:border-box;width:100%;margin:8px 0;padding:8px;border:1px solid var(--take-line);border-radius:8px;background:var(--take-surface);color:var(--take-ink);font:inherit;resize:vertical}
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
   .take-work-identity {display:grid;--take-field-height:49px;--take-cover-size:calc(2 * var(--take-field-height));grid-template-columns:var(--take-cover-size) minmax(0,1fr);grid-template-rows:min-content 1fr;gap:0 16px;align-items:start;margin-bottom:16px}
@@ -1422,9 +1421,6 @@
   .take-info-page .take-work-identity .tool-field {box-sizing:border-box;min-height:var(--take-field-height)}
   .take-info-page .take-work-identity .tool-field:first-of-type input {font-size:1.08rem;font-weight:600}
   .take-info-page .take-work-form input::placeholder {color:var(--take-muted)}
-  .take-info-page .take-work-form > .tool-action {min-height:48px;color:var(--take-ink);text-align:left}
-  .take-work-form > button[aria-expanded]::after {content:"";float:right;width:7px;height:7px;margin:5px 5px 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-  .take-work-form > button[aria-expanded=true]::after {transform:rotate(225deg)}
   .take-cover-status {grid-column:1/-1;font-size:.8rem}
   .take-cover-status:empty {display:none}
 
@@ -1474,6 +1470,17 @@
 #phoneApp .take-correct-close {position:absolute;right:5px;top:7px;width:48px;height:48px;border:0;background:transparent;color:inherit;font-size:24px}
 .take-correct-window .take-description {margin:12px 0 18px;font-size:.9rem;line-height:1.5;opacity:.82}
 #phoneApp .take-correct-window .take-run {width:100%;min-height:48px;border:0;border-radius:12px;background:#dcd9ff;color:#211d35;font-weight:600}
+#phoneApp #musicTools .take-edit-lyrics {
+  width:100%;min-height:48px;margin-top:12px;border:1px solid var(--take-line);
+  border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center;
+}
+#phoneApp #musicTools .take-edit-lyrics:active {background:var(--take-raised)}
+.take-lyrics-window .tool-field {display:grid;gap:6px;margin:14px 0;font-size:.85rem}
+.take-lyrics-window textarea {
+  box-sizing:border-box;width:100%;min-height:120px;padding:10px;border:1px solid currentColor;
+  border-color:color-mix(in srgb,currentColor 22%,transparent);
+  border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:1rem;line-height:1.5;resize:vertical;
+}
 #phoneApp #musicTools.import-page audio {width:100%}
 
 #phoneApp #libraryMenu {

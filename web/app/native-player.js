@@ -844,6 +844,7 @@
   let showRecordingExamples = true;
   let onRecordingChange, releaseRecordingAudio;
   function clearRecordingAudio() {
+    appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
     releaseRecordingAudio?.();
     releaseRecordingAudio = null;
@@ -1257,14 +1258,42 @@
     fields.lyrics.placeholder='填写或粘贴歌词';
     fields.lyrics.value=row.work?.lyrics ?? '';
     lyricField.append(fields.lyrics);
-    lyricField.hidden=true;
-    const editLyrics=action(body,'修改歌词',()=>{
-      lyricField.hidden=!lyricField.hidden;
-      editLyrics.setAttribute('aria-expanded',String(!lyricField.hidden));
-      if (!lyricField.hidden) fields.lyrics.focus();
+    const lyricsDialog = takeElement('dialog','take-correct-window take-lyrics-window');
+    lyricsDialog.setAttribute('aria-label','修改歌词');
+    lyricsDialog.setAttribute('aria-modal','true');
+    const lyricsShade = takeElement('div','take-correct-shade');
+    lyricsShade.append(lyricsDialog);
+    const done = button('完成', () => lyricsDialog.close());
+    done.className = 'take-run';
+    lyricsDialog.append(takeElement('h3','','修改歌词'),lyricField,done);
+    const editLyrics = action(body,'修改歌词',() => {
+      sheet.parentElement.append(lyricsShade);
+      sheet.inert = true;
+      lyricsDialog.show();
+      fields.lyrics.focus({preventScroll:true});
     });
-    editLyrics.setAttribute('aria-expanded','false');
-    body.append(lyricField);
+    editLyrics.classList.add('take-edit-lyrics');
+    editLyrics.setAttribute('aria-haspopup','dialog');
+    lyricsDialog.onclose = () => {
+      if (lyricsDialog.open) return;
+      lyricsShade.remove();
+      if (!appRoot.querySelector('.take-correct-window[open]')) sheet.inert = false;
+      if (sheet.open && editLyrics.isConnected) editLyrics.focus({preventScroll:true});
+    };
+    lyricsShade.onclick = event => {
+      if (event.target === lyricsShade) lyricsDialog.close();
+    };
+    lyricsDialog.onkeydown = event => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        lyricsDialog.close();
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        (event.target === done ? fields.lyrics : done).focus();
+      }
+      event.stopPropagation();
+    };
     const exportArea=takeElement('section','take-management');
     container.append(exportArea,formatGroup);
     const audioField=takeElement('label','tool-field','导出音轨');
@@ -1308,6 +1337,7 @@
     body.addEventListener('input',event=>{
       if (Object.values(fields).includes(event.target)) autoSave();
     });
+    fields.lyrics.addEventListener('input',autoSave);
     trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,exportLabel(),async()=>{
       const format = exportFormat;
