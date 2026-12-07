@@ -274,6 +274,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     button.type = 'button';
     button.innerHTML = '<strong></strong><small></small>';
     button.querySelector('strong').textContent = label;
+    if (key === 'backing') button.prepend(icon('note'));
 
     find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
     tracks.set(key,{button, missing, label});
