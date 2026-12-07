@@ -1334,8 +1334,8 @@
   .clip-editor .clip-lyrics > .clip-boundary {background:var(--take-mint-surface);box-shadow:inset 3px 0 var(--take-mint);padding-inline:10px;color:var(--take-ink)}
   .clip-lyrics {position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;container-type:size}
   .clip-lyrics::before,.clip-lyrics::after {content:"";display:block}
-  .clip-lyrics::before {height:calc(19% - 1.5em)}
-  .clip-lyrics::after {height:81%}
+  .clip-lyrics::before {height:calc(50% - 1.5em)}
+  .clip-lyrics::after {height:50%}
   .clip-lyrics {--lyric-blue:#529bff;mask-image:linear-gradient(transparent,#000 10%,#000 86%,transparent);white-space:pre-line}
   .clip-lyrics small {display:block;font-size:12px;margin-top:5px;color:var(--take-muted)}
   .clip-readouts {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;color:var(--take-muted);font-size:.85rem}

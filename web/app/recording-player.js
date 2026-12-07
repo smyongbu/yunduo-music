@@ -58,7 +58,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function toRecording(time) {
     return recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
   }
-  function followLyrics(seconds, scroll = true) {
+  function followLyrics(seconds, scroll = true, followEnd = false) {
     if (!cues.length) return;
     const first = selection?.start ?? 0;
     const last = selection?.end ?? Number(endControl.max);
@@ -75,7 +75,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
     });
     const songTime = lyricTime(seconds);
-    const index = cues.findLastIndex(line => line.time <= songTime);
+    const index = boundaryIndices[followEnd ? 1 : 0];
     const active = lyricView.children[index];
     if (active !== currentLine) {
       currentLine?.removeAttribute('aria-current');
@@ -86,7 +86,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
     if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? songDuration ?? offset+(duration-delay)*rate-lyricShift);
     const anchor = active || lyricView.firstElementChild;
-    if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
+    if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight/2;
   }
   let lyricRange = null;
   const resetClip = editor.querySelector('.clip-readouts button');
@@ -216,13 +216,17 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const stop = Number(endControl.value) >= lastStep ? end : Math.max(Number(endControl.value),gap);
     selection = changed === startControl ? {start:Math.min(start,stop-gap),end:stop} :
       {start,end:Math.max(stop,start+gap)};
-    applySelection(changed === startControl ? selection.start : selection.end);
+    applyClipBoundary(changed);
   }
-  function applySelection(cursor, scroll = true) {
+  function applyClipBoundary(control) {
+    const followEnd = control === endControl;
+    applySelection(followEnd ? selection.end : selection.start, true, followEnd);
+  }
+  function applySelection(cursor, scroll = true, followEnd = false) {
     master.pause();
     master.currentTime = cursor;
     render();
-    followLyrics(cursor, scroll);
+    followLyrics(cursor, scroll, followEnd);
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   function snapClipToLyrics(control) {
@@ -234,7 +238,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       start:first ? Math.max(0,toRecording(first.time)) : 0,
       end:next ? Math.min(max,toRecording(next.time)) : max
     };
-    applySelection(control === startControl ? selection.start : selection.end);
+    applyClipBoundary(control);
   }
   for (const control of [startControl,endControl]) {
     control.oninput = () => changeClip(control);
