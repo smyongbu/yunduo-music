@@ -44,9 +44,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
   const lyricView = editor.querySelector('.clip-lyrics');
   let cues = [], currentLine, lyricShift = 0, songDuration;
+  let recordingLyrics = false;
+  function lyricTime(seconds) {
+    return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
+  }
   function followLyrics(seconds) {
     if (!cues.length) return;
-    const songTime = offset + (seconds-delay)*rate - lyricShift;
+    const songTime = lyricTime(seconds);
     const index = cues.findLastIndex(line => line.time <= songTime);
     const active = lyricView.children[index];
     if (active !== currentLine) {
@@ -63,9 +67,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   preview.onclick = () => {
     master.pause();
     const lyrics = getLyrics();
-    cues = lyrics.lines;
     lyricShift = lyrics.shift;
-    songDuration = lyrics.songDuration;
+    recordingLyrics = lyrics.recordingTime;
+    const clipEnd = lyricTime(Number(endControl.max));
+    const clipStart = lyricTime(0);
+    const lines = lyrics.lines;
+    // Keep a line already in progress at the start, and its original end for word fill.
+    cues = lines.filter((line,i) => line.time <= clipEnd && (lines[i+1]?.time ?? Infinity) > clipStart);
+    songDuration = lines.find(line => line.time > clipEnd)?.time ?? (recordingLyrics ? duration : lyrics.songDuration);
     currentLine = null;
     lyricView.replaceChildren();
     for (const cue of cues) {
@@ -74,28 +83,40 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       lyricView.append(line);
     }
     if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
-    const sources = [previewStart.parentElement,preview.querySelector('.clip-rail'),previewEnd.parentElement];
-    const before = sources.map(el => el.getBoundingClientRect());
-    openClipEditor(editor,preview);
+    const before = bounds(previewParts);
+    openClipEditor(editor,preview,returnToDetails => {
+      const from = bounds(editorParts);
+      returnToDetails();
+      animateClip(from,previewParts);
+    });
     followLyrics(Number(startControl.value));
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const scale = editor.getBoundingClientRect().width / editor.offsetWidth;
-    const targets = [startLabel.parentElement,rail,endLabel.parentElement];
+    animateClip(before,editorParts);
+    if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
+  };
+  const previewParts = [previewStart.parentElement,preview.querySelector('.clip-rail'),previewEnd.parentElement];
+  const editorParts = [startLabel.parentElement,rail,endLabel.parentElement];
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const bounds = elements => elements.map(el => el.getBoundingClientRect());
+  function animateClip(before,targets) {
+    if (reducedMotion.matches) return;
+    const phone = root.closest('#phoneApp');
+    const scale = phone.getBoundingClientRect().width / phone.offsetWidth || 1;
+    targets.forEach(el => el.getAnimations().forEach(animation => animation.cancel()));
+    const after = bounds(targets);
     const timing = {duration:320,easing:'cubic-bezier(.22,.7,.2,1)'};
     targets.forEach((el,i) => {
-      const to = el.getBoundingClientRect();
+      const to = after[i];
       const from = before[i];
       const dx = (from.left-to.left)/scale, dy = (from.top-to.top)/scale;
       const initial = {translate:dx+'px '+dy+'px'};
       const final = {translate:'0px 0px'};
-      if (el === rail) {
+      if (i === 1) {
         initial.width = from.width/scale+'px';
         final.width = to.width/scale+'px';
       }
       el.animate([initial,final],timing);
     });
-    lyricView.animate([{opacity:0},{opacity:1}],timing);
-  };
+  }
   let drag;
   function secondsAt(event) {
     const bounds = rail.getBoundingClientRect();
@@ -132,9 +153,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     selection = changed === startControl ? {start:Math.min(start,stop-gap),end:stop} :
       {start,end:Math.max(stop,start+gap)};
     master.pause();
-    master.currentTime = selection.start;
+    const cursor = changed === startControl ? selection.start : selection.end;
+    master.currentTime = cursor;
     render();
-    followLyrics(changed === startControl ? selection.start : selection.end);
+    followLyrics(cursor);
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);

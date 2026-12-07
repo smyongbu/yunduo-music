@@ -316,7 +316,7 @@
       browserRecording({
         id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian',
         title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
-        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:20,
+        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:29.264,
         sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:8, example:'available', index:0, created:Date.now()
       });
     }
@@ -1337,7 +1337,7 @@
     try {
       if (row.example) {
         await new Promise(resolve => setTimeout(resolve, 2000));
-        corrected = previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
+        corrected = row.useRealStems && row.referenceUrl ? voice : previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
         row.example = 'ready';
       } else {
         const response = await fetch('/dev-local/diff-pitcher', {
@@ -1395,8 +1395,8 @@
     try {
       const [store, {recordingPlayer}] = await Promise.all([import('./recorded-songs.js'), import('./recording-player.js')]);
       const [voice, savedCorrection] = row.example ? [
-        previewAudioBlob(row.index, Math.min(row.duration, 8)),
-        row.example === 'ready' ? previewAudioBlob(row.index + 1, Math.min(row.duration, 8)) : null
+        row.useRealStems && row.referenceUrl ? await sampleVocal(row) : previewAudioBlob(row.index, Math.min(row.duration, 8)),
+        row.example === 'ready' ? (row.useRealStems && row.referenceUrl ? await sampleVocal(row) : previewAudioBlob(row.index + 1, Math.min(row.duration, 8))) : null
       ] : await Promise.all([store.loadVoice(row.id), store.loadCorrection(row.id)]);
       if (!playerBox.isConnected || !sheet.open) return;
       if (!voice) { playerBox.textContent = '未找到这次录制的人声文件'; return; }
@@ -1443,9 +1443,9 @@
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
             .map(line => ({...line,time:Number(line.time),
               translation:playbackPrefs['显示歌词翻译']===false ? '' : line.translation})).sort((a,b)=>a.time-b.time);
-          return {lines,plain,shift,songDuration:song?.duration};
+          return {lines,plain,shift,recordingTime:timed.length>0,songDuration:song?.duration};
         },
-        openClipEditor:(page,trigger) => {
+        openClipEditor:(page,trigger,animateReturn) => {
           const close = $('#toolClose'), title = $('#toolTitle');
           const previousBack = close.onclick, previousLabel = close.getAttribute('aria-label');
           body.append(page);
@@ -1464,9 +1464,9 @@
           }
           function cancel(event) {
             event.preventDefault();
-            returnToDetails();
+            animateReturn(returnToDetails);
           }
-          close.onclick = returnToDetails;
+          close.onclick = () => animateReturn(returnToDetails);
           sheet.addEventListener('cancel',cancel);
           closeClipEditor = returnToDetails;
         },
@@ -2744,6 +2744,19 @@
         });refreshDevAccompaniment()}
     }catch{}
     browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio._lyric=current.lyric||[];lyricOffset=current.lyricOffset||0;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()
+  }
+  let vocalExcerpt;
+  async function sampleVocal(row) {
+    const key = [row.referenceUrl,row.offset,row.duration].join('|');
+    if (vocalExcerpt?.key === key) return vocalExcerpt.blob;
+    const response = await fetch(row.referenceUrl);
+    if (!response.ok) throw Error('示例人声音轨读取失败');
+    const {renderWave} = await import('./work-export.js');
+    const blob = await renderWave(await response.blob(),null,row,new Uint8Array(),{
+      start:row.offset,end:row.offset+row.duration
+    });
+    vocalExcerpt = {key,blob};
+    return blob;
   }
   function previewAudioBlob(index, seconds){
     const rate=16000, frames=rate*seconds;
