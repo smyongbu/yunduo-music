@@ -3,10 +3,21 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
-      <div class="take-scope-head"><span>原声波形</span></div>
-      <div class="take-plot" aria-hidden="true"></div>
-      <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
-      <div class="take-plot take-reference-plot" aria-hidden="true"></div>
+      <section class="take-clip" aria-label="剪辑片段">
+        <header class="clip-heading"><h3>剪辑片段</h3><button type="button">恢复整段</button></header>
+        <div class="clip-editor">
+          <div class="clip-track-labels"><span>原声</span><span>原唱</span></div>
+          <div class="clip-slider"><div class="clip-rail">
+            <div class="take-plot" aria-hidden="true"></div>
+            <div class="take-plot take-reference-plot" aria-hidden="true"></div>
+            <small class="take-reference-status"></small>
+            <div class="clip-window" aria-hidden="true"></div>
+            <input class="clip-start" aria-label="起点" type="range" min="0" step="0.01">
+            <input class="clip-end" aria-label="终点" type="range" min="0" step="0.01">
+          </div></div>
+        </div>
+        <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
+      </section>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>
         <div class="take-position"><input type="range" min="0" step=".01" value="0" aria-label="试听进度">
@@ -15,21 +26,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>
     </div>`;
   const find = selector => root.querySelector(selector);
-  const range = find('input'), play = find('.take-play'), plot = find('.take-plot');
+  const range = find('.take-position input'), play = find('.take-play'), plot = find('.take-plot');
   const referencePlot = find('.take-reference-plot');
   const referenceStatus = find('.take-reference-status');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
   const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
-  const clip = document.createElement('section');
-  clip.className = 'take-clip';
-  clip.innerHTML = `<h3>剪辑片段</h3>
-    <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
-    <div class="clip-slider"><div class="clip-rail">
-      <input aria-label="起点" type="range" min="0" step="0.01">
-      <input aria-label="终点" type="range" min="0" step="0.01">
-    </div></div>
-    <button type="button">恢复整段</button>`;
-  find('.take-transport').before(clip);
+  const clip = find('.take-clip');
+  const resetClip = clip.querySelector('button');
   const [startControl,endControl] = clip.querySelectorAll('input');
   const [startLabel,endLabel] = clip.querySelectorAll('output');
   const slider = clip.querySelector('.clip-slider'), rail = slider.firstElementChild;
@@ -43,7 +46,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const at=secondsAt(event), start=Number(startControl.value), end=Number(endControl.value);
     const control=at<(start+end)/2 ? startControl : endControl;
     const delta=Number(control.value)-at;
-    const nearHandle=Math.abs(delta)*rail.clientWidth <= 16*Number(endControl.max);
+    const nearHandle=Math.abs(delta)*rail.clientWidth <= 24*Number(endControl.max);
     drag={control,offset:nearHandle ? delta : 0};
     slider.setPointerCapture(event.pointerId);
     control.focus({preventScroll:true});
@@ -74,7 +77,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
   for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
-  clip.querySelector('button').onclick = () => {
+  resetClip.onclick = () => {
     selection=null;
     master.pause();
     master.currentTime=0;
@@ -205,6 +208,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     rail.style.setProperty('--to',(end ? 100*to/end : 100)+'%');
     startLabel.value=clipTime(from);
     endLabel.value=clipTime(to);
+    startControl.setAttribute('aria-valuetext',startLabel.value);
+    endControl.setAttribute('aria-valuetext',endLabel.value);
+    resetClip.disabled = !selection;
     const length = Math.max(0,to-from);
     const position = Math.max(0,Math.min(master.currentTime-from,length));
     range.max = length;
