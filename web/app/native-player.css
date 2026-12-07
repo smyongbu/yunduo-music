@@ -1321,7 +1321,12 @@
   &[open][data-title="剪辑录音"] {display:flex !important;flex-direction:column;overflow:hidden}
   &[data-title="剪辑录音"] #toolBody {display:flex;flex:1 1 0;min-height:0;padding-bottom:12px;flex-direction:column}
   &[data-title="剪辑录音"] #toolBody > :not(.clip-editor,.take-stage-backdrop) {display:none}
-  .clip-editor {flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto auto;width:100%;min-height:0}
+  .clip-editor {flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;width:100%;min-height:0}
+  .clip-selected-lyrics {display:grid;gap:4px;margin-top:8px}
+  .clip-selected-lyrics > div {display:flex;align-items:baseline;gap:10px;padding:5px 9px;background:var(--take-mint-surface);border-inline-start:2px solid var(--take-mint);border-radius:4px;color:var(--take-ink)}
+  .clip-selected-lyrics small {flex:none;color:var(--take-muted)}
+  .clip-selected-lyrics strong {font-size:.9rem;font-weight:550;overflow-wrap:anywhere;max-height:3.4em;overflow:auto}
+  .clip-editor .clip-lyrics > .clip-boundary {background:var(--take-mint-surface);box-shadow:inset 3px 0 var(--take-mint);padding-inline:10px;color:var(--take-ink)}
   .clip-lyrics {position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;container-type:size}
   .clip-lyrics::before,.clip-lyrics::after {content:"";display:block}
   .clip-lyrics::before {height:calc(19% - 1.5em)}

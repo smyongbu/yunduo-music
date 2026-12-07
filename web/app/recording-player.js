@@ -34,6 +34,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   editor.className = 'clip-editor';
   editor.innerHTML = `
     <div class="clip-lyrics" aria-label="歌词"></div>
+    <div class="clip-selected-lyrics" role="group" aria-label="选中歌词">
+      <div><small>起点歌词</small><strong></strong></div>
+      <div><small>终点歌词</small><strong></strong></div>
+    </div>
     <div class="clip-slider"><div class="clip-rail">
       <input aria-label="起点" type="range" min="0" step="0.01">
       <input aria-label="终点" type="range" min="0" step="0.01">
@@ -44,12 +48,22 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
   const lyricView = editor.querySelector('.clip-lyrics');
   let cues = [], currentLine, lyricShift = 0, songDuration;
+  const selectedLyrics = editor.querySelector('.clip-selected-lyrics');
+  const boundaryTexts = selectedLyrics.querySelectorAll('strong');
   let recordingLyrics = false;
   function lyricTime(seconds) {
     return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
   }
   function followLyrics(seconds) {
     if (!cues.length) return;
+    const boundaryIndices = [startControl,endControl].map(control =>
+      cues.findLastIndex(line => line.time <= lyricTime(Number(control.value))));
+    boundaryIndices.forEach((index,i) => {
+      const text = cues[index]?.text || '尚未开始';
+      if (boundaryTexts[i].textContent !== text) boundaryTexts[i].textContent = text;
+    });
+    for (const marked of lyricView.querySelectorAll('.clip-boundary')) marked.classList.remove('clip-boundary');
+    for (const index of boundaryIndices) lyricView.children[index]?.classList.add('clip-boundary');
     const songTime = lyricTime(seconds);
     const index = cues.findLastIndex(line => line.time <= songTime);
     const active = lyricView.children[index];
@@ -82,6 +96,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       populateLyricRow(line,cue);
       lyricView.append(line);
     }
+    selectedLyrics.hidden = !cues.length;
     if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
     const before = bounds(previewParts);
     openClipEditor(editor,preview,returnToDetails => {
