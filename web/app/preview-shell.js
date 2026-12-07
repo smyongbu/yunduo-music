@@ -14,16 +14,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!app)return;
   const bar=document.createElement('div');
   bar.className='android-status-bar';
-  bar.setAttribute('aria-label','安卓状态栏预览');
-  const time=document.createElement('span');
-  time.textContent='9:41';
-  const indicators=document.createElement('span');
-  indicators.className='status-indicators';
-  indicators.textContent='▂▄▆  Wi-Fi  100%';
-  const battery=document.createElement('span');
-  battery.className='status-battery';
-  battery.setAttribute('aria-hidden','true');
-  bar.append(time,indicators,battery);
+  bar.setAttribute('role','img');
+  bar.setAttribute('aria-label','手机状态栏示例，23:51，双卡 5G、Wi-Fi，电量 84%');
   app.before(bar);
 });
 
