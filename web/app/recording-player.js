@@ -1,3 +1,5 @@
+import { vocalEnvelope } from './sing-rhythm.js';
+
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
 export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
@@ -26,7 +28,15 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const referencePlot = find('.take-reference-plot');
   const referenceStatus = find('.take-reference-status');
   const elapsed = find('.take-clocks b'), total = find('.take-clocks span');
-  const bars = Array.from({length:64}, () => plot.appendChild(document.createElement('i')));
+  const waveStep = .05;
+  const waveWindow = 6;
+  const waves = [plot,referencePlot].map((container,index) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 960;
+    canvas.height = 96;
+    container.append(canvas);
+    return {context:canvas.getContext('2d'), color:index ? '#c5c1da' : '#00e887', values:[]};
+  });
   const clip = find('.take-clip');
   const preview = clip.querySelector('button');
   const previewStart = preview.querySelector('.clip-start'), previewEnd = preview.querySelector('.clip-end');
@@ -347,9 +357,27 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
   }
   function updateWavePosition() {
-    const totalDuration = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration;
-    const progress = totalDuration > 0 ? Math.min(1,master.currentTime/totalDuration) : 0;
-    root.style.setProperty('--wave-position',(progress*100)+'%');
+    const left = master.currentTime-waveWindow/2;
+    const first = Math.floor(left/waveStep);
+    const last = Math.ceil((left+waveWindow)/waveStep);
+    for (const {context, color, values} of waves) {
+      if (!context) continue;
+      const {width,height} = context.canvas;
+      const center = height/2;
+      const x = index => (index*waveStep-left)*width/waveWindow;
+      const amplitude = index => (values[index] ?? 0)*center*.9;
+      context.clearRect(0,0,width,height);
+      context.fillStyle = color;
+      context.globalAlpha = .25;
+      context.fillRect(0,center,width,1);
+      context.globalAlpha = .75;
+      context.beginPath();
+      context.moveTo(x(first),center-amplitude(first));
+      for (let i=first+1; i<=last; i++) context.lineTo(x(i),center-amplitude(i));
+      for (let i=last; i>=first; i--) context.lineTo(x(i),center+amplitude(i));
+      context.closePath();
+      context.fill();
+    }
   }
   function animate() {
     frame = 0;
@@ -437,7 +465,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
   }
   render();
-  async function drawWave(source, target, start, speed) {
+  async function readWave(source, start, speed) {
     if (!window.OfflineAudioContext || duration>600) throw Error();
     const sizeLimit = (source instanceof Blob && reference !== voice ? 24 : 64)*1024*1024;
     const blob = source instanceof Blob ? source : await fetch(source,{signal:waveRequest.signal}).then(response => {
@@ -446,28 +474,32 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     });
     if (blob.size>sizeLimit || disposed) throw Error();
     const buffer=await new OfflineAudioContext(1,1,8000).decodeAudioData(await blob.arrayBuffer());
-    if (disposed) return;
+    if (disposed) return [];
     const samples=buffer.getChannelData(0);
-    const values=bars.map((_,i) => {
-      const from=Math.max(0,Math.floor((start+i*duration*speed/bars.length)*buffer.sampleRate));
-      const to=Math.min(samples.length,Math.floor((start+(i+1)*duration*speed/bars.length)*buffer.sampleRate));
+    const values=Array.from({length:Math.ceil(duration/waveStep)}, (_,i) => {
+      const from=Math.max(0,Math.floor((start+i*waveStep*speed)*buffer.sampleRate));
+      const to=Math.min(samples.length,Math.floor((start+(i+1)*waveStep*speed)*buffer.sampleRate));
       let sum=0, count=0;
       for (let j=from;j<to;j+=4) { sum+=samples[j]**2; count++; }
       return count ? Math.sqrt(sum/count) : 0;
     });
-    const max=Math.max(.001,...values);
-    values.forEach((value,i) => { target[i].style.height=(90*value/max)+'%'; });
+    return vocalEnvelope(values,waveStep);
   }
   const waveRequest=new AbortController();
-  const rawWave = drawWave(voice,bars,0,1);
-  rawWave.catch(()=>{});
+  const rawWave = readWave(voice,0,1);
+  rawWave.then(values => {
+    if (disposed) return;
+    waves[0].values = values;
+    updateWavePosition();
+  }).catch(()=>{});
   if (reference) {
     referenceStatus.textContent='加载中…';
-    const referenceBars=bars.map(()=>referencePlot.appendChild(document.createElement('i')));
     const referenceWave = reference === voice && !offset && !delay && rate === 1
-      ? rawWave.then(() => bars.forEach((bar,i) => { referenceBars[i].style.height=bar.style.height; }))
-      : drawWave(reference,referenceBars,offset-delay*rate,rate);
-    referenceWave.then(()=>{
+      ? rawWave : readWave(reference,offset-delay*rate,rate);
+    referenceWave.then(values=>{
+      if (disposed) return;
+      waves[1].values = values;
+      updateWavePosition();
       referenceStatus.textContent='';
     }).catch(()=>{
       if (!disposed) referenceStatus.textContent='波形暂不可用';
