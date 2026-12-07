@@ -1162,7 +1162,7 @@
     select(false);
     return details;
   }
-  function renderWorkFields(container,row,versions,editor,backingUrl,getTrim) {
+  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim) {
     const formats = native ? ['wav'] : ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
@@ -1318,7 +1318,7 @@
     exportArea.append(feedback);
     let includeBacking = Boolean(backingUrl);
     if (backingUrl) {
-      const backing = action(exportArea,'加入伴奏',() => {
+      const backing = action(more,'加入伴奏',() => {
         includeBacking = !includeBacking;
         backing.setAttribute('aria-pressed',String(includeBacking));
       });
@@ -1470,14 +1470,12 @@
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,backingUrl,player.getTrim);
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,player.getTrim);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
       });
-      const exportTuned = action(more,'导出修音版 WAV', () => download(row.title + ' - 修音.wav',corrected));
-      const repeat = action(more,'重新修音', () => runTakeCorrection(row,voice,store));
       const remove = action(more,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => browserRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
@@ -1492,6 +1490,9 @@
           } catch { toast('删除录音失败'); }
         });
       });
+      remove.classList.add('take-delete');
+      const exportTuned = action(more,'导出修音版 WAV', () => download(row.title + ' - 修音.wav',corrected));
+      const repeat = action(more,'重新修音', () => runTakeCorrection(row,voice,store));
       function refresh() {
         const state = takeState(row);
         panel.dataset.state = state;
@@ -1536,7 +1537,7 @@
     if (row.mixed) action(panel,'播放混音',() => play('mix'));
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     const more = takeElement('div','take-extra-actions');
-    renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
+    renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor,more);
     details.insertBefore(more,details.querySelector('.take-export-format'));
     {
       const b = takeElement('section','take-work-form');
@@ -1561,7 +1562,7 @@
       const b = settingsPage('删除录音',() => recordingTools(row,back),'返回作品');
       info(b, '删除这次录制的《'+row.title+'》？');
       action(b,'确认删除',async () => { if (await perform('recordDelete',{id:row.id}) !== null) back(); });
-    });
+    }).classList.add('take-delete');
   }
   function openTool(title){
     clearRecordingAudio();
