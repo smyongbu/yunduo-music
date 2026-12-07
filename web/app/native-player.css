@@ -1361,17 +1361,18 @@
   .take-info-page textarea {box-sizing:border-box;width:100%;margin:8px 0;padding:8px;border:1px solid var(--take-line);border-radius:8px;background:var(--take-surface);color:var(--take-ink);font:inherit;resize:vertical}
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
-  .take-work-identity {display:grid;grid-template-columns:84px minmax(0,1fr);gap:0 16px;align-items:center;margin-bottom:16px}
+  .take-work-identity {display:grid;--take-field-height:49px;--take-cover-size:calc(2 * var(--take-field-height));grid-template-columns:var(--take-cover-size) minmax(0,1fr);grid-template-rows:min-content 1fr;gap:0 16px;align-items:start;margin-bottom:16px}
   .take-work-identity .take-cover-editor {grid-row:span 2;align-self:start}
   .take-cover-actions {display:grid;justify-items:center}
   .take-cover-toggle {position:relative;overflow:hidden;color:white}
-  .take-cover-toggle .take-art {--sleeve:84px}
+  .take-cover-toggle .take-art {--sleeve:var(--take-cover-size)}
   .take-cover-caption {position:absolute;inset:auto 0 0;padding:12px 0 5px;background:linear-gradient(transparent,#000b);color:white;font-size:.75rem}
   .take-cover-actions button:disabled:not(.take-cover-toggle) {display:none}
   .take-cover-actions button:not(.take-cover-toggle) {min-height:48px;border:0;background:transparent;color:var(--take-muted);font:inherit;font-size:.78rem}
   .take-info-page .take-work-form .tool-field {display:grid;grid-template-columns:3em minmax(0,1fr);align-items:center;min-height:48px;margin:0;gap:8px;border-bottom:1px solid var(--take-line);color:var(--take-muted)}
   .take-info-page .take-work-form .tool-field input {min-width:0;width:100%;min-height:48px;padding:0 6px;border:0;background:transparent;color:var(--take-ink)}
   .take-info-page .take-work-form .tool-field input:focus-visible {outline:2px solid var(--take-mint);outline-offset:-2px}
+  .take-info-page .take-work-identity .tool-field {box-sizing:border-box;min-height:var(--take-field-height)}
   .take-info-page .take-work-identity .tool-field:first-of-type input {font-size:1.08rem;font-weight:600}
   .take-info-page .take-work-form input::placeholder {color:var(--take-muted)}
   .take-info-page .take-work-form > .tool-action {min-height:48px;color:var(--take-ink);text-align:left}
