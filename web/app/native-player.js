@@ -313,11 +313,12 @@
         toast('暂时无法读取《晴天》的录音');
         return;
       }
+      if (!stems?.vocalsUrl || !stems.url || !(song?.duration > 0)) return toast('未找到《晴天》的完整分轨');
       browserRecording({
         id:'preview-correction-' + crypto.randomUUID(), draftId:'preview-correction-qingtian',
         title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
-        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:29.264,
-        sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:8, example:'available', index:0, created:Date.now()
+        referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:0,
+        sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:song.duration, example:'available', index:0, created:Date.now()
       });
     }
   });
@@ -1238,6 +1239,7 @@
     function persist() {
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
       if (getTrim) work.trim=getTrim();
+      if (row.useRealStems) work.fullSongTimeline=true;
       row.work=work;
       if (draftKey) {
         localStorage.setItem(draftKey,JSON.stringify(work));
@@ -1377,6 +1379,12 @@
       const key=row.draftId || row.id;
       try {
         row.work=JSON.parse(localStorage.getItem('karaoke-work:'+key)) || row.work;
+        if (row.useRealStems && row.work && !row.work.fullSongTimeline) {
+          const previous = row.work.trim;
+          const trimmed = previous && (previous.start > 0 || previous.end < 8);
+          row.work = {...row.work,fullSongTimeline:true,trim:trimmed
+            ? {start:29.264+previous.start,end:29.264+previous.end} : null};
+        }
         const cover=localStorage.getItem('karaoke-cover:'+key);
         if (cover) {
           row.coverBlob=new Blob([Uint8Array.from(atob(cover),c=>c.charCodeAt(0))],{type:'image/jpeg'});
@@ -1394,16 +1402,25 @@
     };
     try {
       const [store, {recordingPlayer}] = await Promise.all([import('./recorded-songs.js'), import('./recording-player.js')]);
-      const [voice, savedCorrection] = row.example ? [
-        row.useRealStems && row.referenceUrl ? await sampleVocal(row) : previewAudioBlob(row.index, Math.min(row.duration, 8)),
-        row.example === 'ready' ? (row.useRealStems && row.referenceUrl ? await sampleVocal(row) : previewAudioBlob(row.index + 1, Math.min(row.duration, 8))) : null
-      ] : await Promise.all([store.loadVoice(row.id), store.loadCorrection(row.id)]);
+      let voice, savedCorrection;
+      if (row.useRealStems) {
+        const response = await fetch(row.referenceUrl);
+        if (!response.ok) throw Error('《晴天》完整人声读取失败');
+        voice = await response.blob();
+        if (row.example === 'ready') savedCorrection = voice;
+      } else if (row.example) {
+        const seconds = Math.min(row.duration,8);
+        voice = previewAudioBlob(row.index,seconds);
+        if (row.example === 'ready') savedCorrection = previewAudioBlob(row.index+1,seconds);
+      } else {
+        [voice,savedCorrection] = await Promise.all([store.loadVoice(row.id),store.loadCorrection(row.id)]);
+      }
       if (!playerBox.isConnected || !sheet.open) return;
       if (!voice) { playerBox.textContent = '未找到这次录制的人声文件'; return; }
       const stems = sourceSong(row).accompaniment || {};
       const backingUrl = row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
       const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
-      const duration = row.example ? Math.min(8,row.duration) : row.duration;
+      const duration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
       const demoStems = row.example && row.example !== 'unavailable' && !row.useRealStems;
       const correctionDialog = takeElement('dialog','take-correct-window');
       correctionDialog.setAttribute('aria-label','AI 人声修音');
@@ -1479,7 +1496,7 @@
           (run.hidden ? closeButton : run).focus();
         },
         clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast,
-        reference:demoStems ? previewAudioBlob(row.index+1,duration) : reference,
+        reference:demoStems ? previewAudioBlob(row.index+1,duration) : row.useRealStems ? voice : reference,
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
         offset:row.offset, rate:row.rate, delay:row.delay
       });
@@ -2744,19 +2761,6 @@
         });refreshDevAccompaniment()}
     }catch{}
     browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio._lyric=current.lyric||[];lyricOffset=current.lyricOffset||0;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()
-  }
-  let vocalExcerpt;
-  async function sampleVocal(row) {
-    const key = [row.referenceUrl,row.offset,row.duration].join('|');
-    if (vocalExcerpt?.key === key) return vocalExcerpt.blob;
-    const response = await fetch(row.referenceUrl);
-    if (!response.ok) throw Error('示例人声音轨读取失败');
-    const {renderWave} = await import('./work-export.js');
-    const blob = await renderWave(await response.blob(),null,row,new Uint8Array(),{
-      start:row.offset,end:row.offset+row.duration
-    });
-    vocalExcerpt = {key,blob};
-    return blob;
   }
   function previewAudioBlob(index, seconds){
     const rate=16000, frames=rate*seconds;

@@ -149,7 +149,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     if (!(end > 0)) return;
     const gap = Math.min(.01,end);
     const start = Math.min(Number(startControl.value),end-gap);
-    const stop = Math.max(Number(endControl.value),gap);
+    const lastStep = Math.floor(end * 100) / 100;
+    const stop = Number(endControl.value) >= lastStep ? end : Math.max(Number(endControl.value),gap);
     selection = changed === startControl ? {start:Math.min(start,stop-gap),end:stop} :
       {start,end:Math.max(stop,start+gap)};
     master.pause();
@@ -345,7 +346,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   render();
   async function drawWave(source, target, start, speed) {
     if (!window.OfflineAudioContext || duration>600) throw Error();
-    const sizeLimit = (source instanceof Blob ? 24 : 64)*1024*1024;
+    const sizeLimit = (source instanceof Blob && reference !== voice ? 24 : 64)*1024*1024;
     const blob = source instanceof Blob ? source : await fetch(source,{signal:waveRequest.signal}).then(response => {
       if (!response.ok || Number(response.headers.get('Content-Length'))>sizeLimit) throw Error();
       return response.blob();
@@ -364,12 +365,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const max=Math.max(.001,...values);
     values.forEach((value,i) => { target[i].style.height=(90*value/max)+'%'; });
   }
-  drawWave(voice,bars,0,1).catch(()=>{});
   const waveRequest=new AbortController();
+  const rawWave = drawWave(voice,bars,0,1);
+  rawWave.catch(()=>{});
   if (reference) {
     referenceStatus.textContent='加载中…';
     const referenceBars=bars.map(()=>referencePlot.appendChild(document.createElement('i')));
-    drawWave(reference,referenceBars,offset-delay*rate,rate).then(()=>{
+    const referenceWave = reference === voice && !offset && !delay && rate === 1
+      ? rawWave.then(() => bars.forEach((bar,i) => { referenceBars[i].style.height=bar.style.height; }))
+      : drawWave(reference,referenceBars,offset-delay*rate,rate);
+    referenceWave.then(()=>{
       referenceStatus.textContent='';
     }).catch(()=>{
       if (!disposed) referenceStatus.textContent='波形暂不可用';
