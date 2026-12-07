@@ -447,6 +447,7 @@
   }
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
   const lyricControl=$('.lyric-style-control');
+  let lyricDisplay=localStorage.getItem('karaoke-lyric-display')==='line'?'line':'word';
   const lyricButtons=lyricControl.querySelectorAll('[data-lyric-style]');
   const stageSettings=document.createElement('button');
   stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
@@ -455,6 +456,18 @@
   stageSettings.onclick=()=>{
     const body=openTool('演唱设置');
     body.append(lyricControl);
+    const displayLabel=document.createElement('label');
+    const displaySelect=document.createElement('select');
+    displaySelect.add(new Option('逐字高亮','word'));
+    displaySelect.add(new Option('逐行高亮','line'));
+    displaySelect.value=lyricDisplay;
+    displaySelect.onchange=()=>{
+      lyricDisplay=displaySelect.value;
+      localStorage.setItem('karaoke-lyric-display',lyricDisplay);
+      renderKaraoke(player,Number(player.position)||0);
+    };
+    displayLabel.append('歌词显示',displaySelect);
+    body.append(displayLabel);
     if (!native) {
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
@@ -743,7 +756,7 @@
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · ');
-    const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify(lines);
+    const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify([lyricDisplay,lines]);
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
       root.dataset.lines=key;
       root.dataset.layout=root.dataset.style;
@@ -753,7 +766,7 @@
       for(const line of lines){
         const row=document.createElement('p');
         row.dataset.time=line.time;
-        if(line.words?.length){
+        if(lyricDisplay==='word'&&line.words?.length){
           for(const word of line.words){
             const span=document.createElement('span');
             span.textContent=word.text;
