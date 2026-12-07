@@ -9,11 +9,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <div class="take-plot take-reference-plot" aria-hidden="true"></div>
       <section class="take-clip" aria-label="剪辑片段">
         <header class="clip-heading"><h3>剪辑片段</h3><button type="button">恢复整段</button></header>
-        <div class="clip-slider"><div class="clip-rail">
-          <input aria-label="起点" type="range" min="0" step="0.01">
-          <input aria-label="终点" type="range" min="0" step="0.01">
-        </div></div>
-        <div class="clip-times"><span>起点 <output></output></span><span>终点 <output></output></span></div>
+        <div class="clip-controls">
+          <span>起点 <output></output></span>
+          <div class="clip-slider"><div class="clip-rail">
+            <input aria-label="起点" type="range" min="0" step="0.01">
+            <input aria-label="终点" type="range" min="0" step="0.01">
+          </div></div>
+          <span>终点 <output></output></span>
+        </div>
       </section>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>

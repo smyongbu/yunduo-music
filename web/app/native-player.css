@@ -1302,7 +1302,7 @@
   }
   .take-sound-page {margin-top:auto}
   .take-clip {color:var(--take-ink);margin-bottom:12px}
-  .clip-heading,.clip-times {display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .clip-heading {display:flex;align-items:center;justify-content:space-between;gap:10px}
   .take-clip > .clip-heading {margin:0}
   .clip-heading h3 {margin:0;font-size:1rem;font-weight:650}
   .clip-heading button {position:relative;isolation:isolate;min-height:48px;min-width:48px;padding:0 8px;border:0;background:transparent;color:var(--take-ink);font-size:.8rem}
@@ -1315,8 +1315,8 @@
   .clip-rail input:last-child {left:var(--to);transform:translate(-50%,-50%)}
   .clip-rail input::-webkit-slider-thumb {appearance:none}
   .clip-rail input:focus-visible {outline:2px solid var(--take-ink);outline-offset:2px}
-  .clip-times {padding-top:0;color:var(--take-muted);font-size:.75rem}
-  .clip-times output {margin-inline-start:3px;color:var(--take-ink);font-variant-numeric:tabular-nums}
+  .clip-controls {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;color:var(--take-muted);font-size:.75rem;white-space:nowrap}
+  .clip-controls output {margin-inline-start:3px;color:var(--take-ink);font-variant-numeric:tabular-nums}
   .take-deck {padding:8px 0 0;color:var(--take-ink)}
   .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}
   .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
