@@ -42,7 +42,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <input aria-label="起点" type="range" min="0" step="0.01">
       <input aria-label="终点" type="range" min="0" step="0.01">
     </div></div>
-    <div class="clip-readouts"><span>起点 <output></output></span><span>终点 <output></output></span></div>`;
+    <div class="clip-readouts"><span>起点 <output></output></span><button type="button" aria-label="还原整段录音">还原</button><span>终点 <output></output></span></div>`;
   const [startControl,endControl] = editor.querySelectorAll('input');
   const [startLabel,endLabel] = editor.querySelectorAll('output');
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
@@ -84,6 +84,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
   let anchorIndex = null;
+  const resetClip = editor.querySelector('.clip-readouts button');
+  resetClip.onclick = () => {
+    anchorIndex = null;
+    selection = null;
+    applySelection(0);
+  };
   selectedLyrics.querySelectorAll('button').forEach((button, boundary) => {
     button.onclick = () => {
       const time = boundary === 0 ? selection?.start ?? 0 : selection?.end ?? Number(endControl.max);
@@ -334,6 +340,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const end = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration || 0;
     const from = Math.max(0,Math.min(selection?.start || 0,end));
     const to = Math.min(selection?.end ?? end,end);
+    resetClip.disabled = from === 0 && to === end;
     startControl.max=endControl.max=end;
     startControl.value=from;
     endControl.value=to;

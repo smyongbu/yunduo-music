@@ -1336,7 +1336,10 @@
   .clip-lyrics::after {height:81%}
   .clip-lyrics {--lyric-blue:#529bff;mask-image:linear-gradient(transparent,#000 10%,#000 86%,transparent);white-space:pre-line}
   .clip-lyrics small {display:block;font-size:12px;margin-top:5px;color:var(--take-muted)}
-  .clip-readouts {display:flex;justify-content:space-between;color:var(--take-muted);font-size:.85rem}
+  .clip-readouts {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;color:var(--take-muted);font-size:.85rem}
+  .clip-readouts > span:last-child {text-align:end}
+  .clip-readouts button {min-height:48px;min-width:48px;padding:0 10px;border:1px solid var(--take-line);border-radius:8px;background:var(--take-surface);color:var(--take-ink)}
+  .clip-readouts button:disabled {opacity:.45}
   .take-deck {padding:8px 0 0;color:var(--take-ink)}
   .take-heading {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px}
   .take-cover-toggle {display:block;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
