@@ -35,6 +35,35 @@ document.addEventListener('DOMContentLoaded',()=>{
   correction.textContent='歌曲修音';
   correction.onclick=()=>window.dispatchEvent(new CustomEvent('karaoke-dev-test',{detail:'recording-correction'}));
   guide.querySelector('[data-state="empty"]').after(correction);
+  const ratioLabel = guide.querySelector('.screen-ratio');
+  const navigation = ratioLabel.previousElementSibling;
+  const ratios = guide.querySelector('.ratios');
+  const mode = guide.querySelector('.preview-mode');
+  const settingsEntry = document.createElement('div');
+  settingsEntry.className = 'size-switch preview-settings-entry';
+  const openSettings = document.createElement('button');
+  openSettings.type = 'button';
+  openSettings.textContent = '预览设置';
+  openSettings.setAttribute('aria-haspopup', 'dialog');
+  settingsEntry.append(openSettings);
+  navigation.before(settingsEntry);
+
+  const settings = document.createElement('dialog');
+  settings.className = 'preview-settings-dialog';
+  settings.setAttribute('aria-labelledby', 'previewSettingsTitle');
+  const title = document.createElement('h2');
+  title.id = 'previewSettingsTitle';
+  title.textContent = '预览设置';
+  const footer = document.createElement('form');
+  footer.method = 'dialog';
+  footer.className = 'size-switch preview-settings-footer';
+  const done = document.createElement('button');
+  done.textContent = '完成';
+  footer.append(done);
+  settings.append(title, ratioLabel, ratios, mode, navigation, footer);
+  guide.append(settings);
+  openSettings.onclick = () => settings.showModal();
+
   const section=document.createElement('section');
   section.className='dev-test-panel';
   const heading=document.createElement('h2');heading.textContent='功能测试';
