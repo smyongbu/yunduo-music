@@ -337,9 +337,7 @@
     $('#miniPlayer').setAttribute('aria-label',karaoke?'K歌迷你播放器':'迷你播放器');
     $('#miniOpen').setAttribute('aria-label',karaoke?(canControl?'打开演唱页':label):'打开播放页');
     $('#miniTitle').textContent=song?.title||(karaoke?'选择演唱歌曲':'尚未选择歌曲');
-    $('#miniMeta').textContent=karaoke
-      ? (canControl?'K歌模式':candidate?'K歌模式 · '+label:'K歌模式')
-      : [song?.artist,song?.album].filter(Boolean).join(' · ');
+    $('#miniMeta').textContent=[song?.artist,song?.album].filter(Boolean).join(' · ');
     setUiIcon($('#miniPlay'),canControl?(player.playing?'pause':'play'):'mic');
     $('#miniPlay').setAttribute('aria-label',canControl?(player.playing?'暂停':'播放'):label);
     $('#miniNext').hidden=!canControl;
