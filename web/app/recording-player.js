@@ -69,7 +69,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const index of boundaryIndices) lyricView.children[index]?.classList.add('clip-boundary');
     [...lyricView.children].forEach((line,i) => {
       line.classList.toggle('clip-in-range', i >= boundaryIndices[0] && i <= boundaryIndices[1]);
-      line.setAttribute('aria-pressed',String(pickedLines.has(i)));
+      line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
     });
     const songTime = lyricTime(seconds);
     const index = cues.findLastIndex(line => line.time <= songTime);
@@ -85,10 +85,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const anchor = active || lyricView.firstElementChild;
     if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
-  const pickedLines = new Set();
+  let lyricRange = null;
   const resetClip = editor.querySelector('.clip-readouts button');
   resetClip.onclick = () => {
-    pickedLines.clear();
+    lyricRange = null;
     selection = null;
     applySelection(0);
   };
@@ -99,13 +99,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const toRecording = time => recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
     const max = Number(endControl.max);
     if (toRecording(cues[index].time) >= max) return;
-    if (!pickedLines.delete(index)) pickedLines.add(index);
-    if (!pickedLines.size) {
-      selection = null;
-      applySelection(0, false);
-      return;
-    }
-    const low = Math.min(...pickedLines), high = Math.max(...pickedLines);
+    let [low,high] = lyricRange ?? [index,index];
+    if (Math.abs(index-low) <= Math.abs(index-high)) low = index;
+    else high = index;
+    if (low > high) [low,high] = [high,low];
+    lyricRange = [low,high];
     const start = Math.max(0,toRecording(cues[low].time));
     const end = cues[high+1] ? Math.min(max,toRecording(cues[high+1].time)) : max;
     selection = {start,end};
@@ -146,7 +144,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       returnToDetails();
       animateClip(from,previewParts);
     });
-    pickedLines.clear();
+    lyricRange = null;
     followLyrics(selection?.start ?? 0);
     animateClip(before,editorParts);
     if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
@@ -204,7 +202,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     return clock(Math.floor(hundredths/100)) + '.' + String(hundredths%100).padStart(2,'0');
   }
   function changeClip(changed) {
-    pickedLines.clear();
+    lyricRange = null;
     const end = Number(endControl.max);
     if (!(end > 0)) return;
     const gap = Math.min(.01,end);
