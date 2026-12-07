@@ -55,12 +55,15 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function lyricTime(seconds) {
     return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
   }
+  function toRecording(time) {
+    return recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
+  }
   function followLyrics(seconds, scroll = true) {
     if (!cues.length) return;
-    const first = lyricTime(selection?.start ?? 0);
-    const last = lyricTime(selection?.end ?? Number(endControl.max));
-    const boundaryIndices = [cues.findLastIndex(line => line.time <= first),
-      cues.findLastIndex(line => line.time < last)];
+    const first = selection?.start ?? 0;
+    const last = selection?.end ?? Number(endControl.max);
+    const boundaryIndices = [cues.findLastIndex(line => toRecording(line.time) <= first),
+      cues.findLastIndex(line => toRecording(line.time) < last)];
     boundaryIndices.forEach((index,i) => {
       const text = cues[index]?.text || '尚未开始';
       if (boundaryTexts[i].textContent !== text) boundaryTexts[i].textContent = text;
@@ -96,7 +99,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const row = event.target.closest('[role="button"]');
     if (!row || !lyricView.contains(row)) return;
     const index = [...lyricView.children].indexOf(row);
-    const toRecording = time => recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
     const max = Number(endControl.max);
     if (toRecording(cues[index].time) >= max) return;
     let [low,high] = lyricRange ?? [index,index];
@@ -195,7 +197,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     drag.control.value=secondsAt(event)+drag.offset;
     changeClip(drag.control);
   };
-  slider.onlostpointercapture = () => { drag=null; };
+  slider.onlostpointercapture = () => {
+    if (drag) snapClipToLyrics(drag.control);
+    drag = null;
+  };
   let selection = trim && trim.start >= 0 && trim.end > trim.start ? {...trim} : null;
   function clipTime(value) {
     const hundredths=Math.round(value*100);
@@ -220,7 +225,21 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     followLyrics(cursor, scroll);
     root.dispatchEvent(new Event('take-trim-change',{bubbles:true}));
   }
-  for (const control of [startControl,endControl]) control.oninput = () => changeClip(control);
+  function snapClipToLyrics(control) {
+    if (!selection || !cues.length) return;
+    const max = Number(endControl.max);
+    const first = cues.findLast(line => toRecording(line.time) <= selection.start);
+    const next = cues.find(line => toRecording(line.time) >= selection.end);
+    selection = {
+      start:first ? Math.max(0,toRecording(first.time)) : 0,
+      end:next ? Math.min(max,toRecording(next.time)) : max
+    };
+    applySelection(control === startControl ? selection.start : selection.end);
+  }
+  for (const control of [startControl,endControl]) {
+    control.oninput = () => changeClip(control);
+    control.onchange = () => snapClipToLyrics(control);
+  }
   const tracks = new Map();
   let context, frame, disposed = false;
   let selectedVoice = 'raw';
