@@ -1430,7 +1430,7 @@
         {key:'voice',label:'原声',audio:voice}
       ];
       const updateVersions=renderWorkFields(details,row,versions(),editor,backingUrl,player.getTrim);
-      details.append(more);
+      details.append(more,takeElement('p','take-export-format','默认导出格式：WAV'));
       action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
@@ -1496,7 +1496,7 @@
     if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     const more = takeElement('div','take-extra-actions');
     renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor);
-    details.append(more);
+    details.append(more,takeElement('p','take-export-format','默认导出格式：WAV'));
     {
       const b = takeElement('section','take-work-form');
       b.append(takeElement('h3','','混音'));

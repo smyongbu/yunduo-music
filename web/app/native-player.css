@@ -1389,6 +1389,7 @@
   .take-management .tool-field:has(input[type=checkbox]) {margin:8px 0 0}
   .take-extra-actions .tool-action {min-height:48px;border:0;border-top:1px solid var(--take-line);background:transparent;color:var(--take-ink)}
   .take-extra-actions > .tool-action:last-child {color:var(--take-warning)}
+  .take-export-format {margin:12px 0 0;color:var(--take-muted);font-size:.86rem}
 }
 
 #phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] {
