@@ -42,7 +42,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       <input aria-label="起点" type="range" min="0" step="0.01">
       <input aria-label="终点" type="range" min="0" step="0.01">
     </div></div>
-    <div class="clip-readouts"><span>起点 <output></output></span><button type="button" aria-label="还原整段录音">还原</button><span>终点 <output></output></span></div>`;
+    <div class="clip-readouts"><span>起点 <output></output></span><button type="button" aria-label="恢复整段录音">恢复整段</button><span>终点 <output></output></span></div>`;
   const [startControl,endControl] = editor.querySelectorAll('input');
   const [startLabel,endLabel] = editor.querySelectorAll('output');
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
