@@ -1213,6 +1213,10 @@
     select(false);
     return details;
   }
+  function recordingSourceLyrics(row) {
+    const song = row.useRealStems ? tracks.find(track => track.id === row.songId) : sourceSong(row);
+    return {song, lines:song?.lyric?.length ? song.lyric : row.sourceLyrics || []};
+  }
   function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
     const formats = native ? ['wav'] : ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
@@ -1256,7 +1260,25 @@
     fields.lyrics.rows=4;
     fields.lyrics.maxLength=20000;
     fields.lyrics.placeholder='填写或粘贴歌词';
-    fields.lyrics.value=row.work?.lyrics ?? '';
+    let editedLyrics = row.work?.lyrics ?? '';
+    let lyricsTrim = row.work?.lyricsTrim;
+    if (lyricsTrim === undefined && editedLyrics && getTrim) lyricsTrim = getTrim();
+    const recordingDuration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
+    function lyricsForTrim(trim) {
+      const sameRange = lyricsTrim?.start === trim?.start && lyricsTrim?.end === trim?.end;
+      if (lyricsTrim === undefined ? Boolean(editedLyrics) : sameRange) {
+        return editedLyrics;
+      }
+      const {song,lines} = recordingSourceLyrics(row);
+      const rate = row.rate ?? 1;
+      const offset = (row.offset ?? 0) - (row.delay ?? 0)*rate - (Number(song?.lyricOffset) || 0);
+      const start = offset + (trim?.start ?? 0)*rate;
+      const end = offset + (trim?.end ?? recordingDuration)*rate;
+      const cues = lines.filter(line => line.text && Number.isFinite(Number(line.time)))
+        .sort((a,b) => a.time-b.time);
+      return cues.filter((cue,i) => cue.time < end && (cues[i+1]?.time ?? Infinity) > start)
+        .map(cue => cue.text).join('\n').slice(0,fields.lyrics.maxLength);
+    }
     lyricField.append(fields.lyrics);
     const lyricsDialog = takeElement('dialog','take-correct-window take-lyrics-window');
     lyricsDialog.setAttribute('aria-label','修改歌词');
@@ -1267,6 +1289,7 @@
     done.className = 'take-run';
     lyricsDialog.append(takeElement('h3','','修改歌词'),lyricField,done);
     const editLyrics = action(body,'修改歌词',() => {
+      fields.lyrics.value = lyricsForTrim(getTrim?.());
       sheet.parentElement.append(lyricsShade);
       sheet.inert = true;
       lyricsDialog.show();
@@ -1314,7 +1337,10 @@
     feedback.setAttribute('role','status');
     let pendingSave=Promise.resolve();
     function persist() {
-      const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
+      const {lyrics,...metadata} = fields;
+      const work=Object.fromEntries(Object.entries(metadata).map(([k,f])=>[k,f.value.trim()]));
+      work.lyrics = editedLyrics;
+      if (lyricsTrim !== undefined) work.lyricsTrim = lyricsTrim;
       if (getTrim) work.trim=getTrim();
       if (row.useRealStems) work.fullSongTimeline=true;
       row.work=work;
@@ -1337,7 +1363,11 @@
     body.addEventListener('input',event=>{
       if (Object.values(fields).includes(event.target)) autoSave();
     });
-    fields.lyrics.addEventListener('input',autoSave);
+    fields.lyrics.addEventListener('input',() => {
+      editedLyrics = fields.lyrics.value.trim();
+      if (getTrim) lyricsTrim = getTrim();
+      autoSave();
+    });
     trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,exportLabel(),async()=>{
       const format = exportFormat;
@@ -1361,7 +1391,7 @@
           try { picture=await coverJpeg(url,sleeveIndex(row)); }
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
-        const tags=await waveTags(work,picture);
+        const tags=await waveTags({...work,lyrics:lyricsForTrim(work.trim)},picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
           if (version.value==='mix' && !row.mixed) {
@@ -1527,13 +1557,13 @@
         trim:row.work?.trim,
         populateLyricRow, paintLyricProgress,
         getLyrics:() => {
-          const song = row.useRealStems ? tracks.find(track => track.id === row.songId) : sourceSong(row);
+          const {song,lines:originalLines} = recordingSourceLyrics(row);
           const plain = row.work?.lyrics?.trim() || '';
           const timed = plain.split(/\r?\n/).flatMap(line => {
             const text = line.replace(/\[[^\]]*\]/g,'').trim();
             return [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map(m => ({time:Number(m[1])*60+Number(m[2]),text}));
           });
-          const source = timed.length ? timed : song?.lyric || row.sourceLyrics || [];
+          const source = timed.length ? timed : originalLines;
           const shift = timed.length ? 0 : Number(song?.lyricOffset || 0);
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
             .map(line => ({...line,time:Number(line.time),
