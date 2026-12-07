@@ -1376,7 +1376,7 @@
   .take-play {width:52px;height:52px;flex:none}
   .take-play:disabled {opacity:.5}
   .take-play .ui-icon {width:26px;height:26px}
-  .take-channels {display:grid;grid-template-columns:minmax(0,3fr) minmax(48px,1fr);gap:10px;margin-top:8px}
+  .take-channels {display:grid;grid-template-columns:minmax(0,3fr) minmax(max-content,1fr);gap:10px;margin-top:8px}
   .take-voices {display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);padding:2px}
   .take-channels > button {align-self:center;outline:1px solid var(--take-line);outline-offset:-1px}
   .take-channels button {display:grid;align-content:center;min-width:0;min-height:48px;padding:2px;border:0;border-radius:10px;background:transparent;color:var(--take-muted)}
@@ -1389,8 +1389,8 @@
     background:color-mix(in srgb,var(--take-ink) 12%,transparent);color:var(--take-ink);
     transition:background-color 180ms ease,color 180ms ease,transform 220ms cubic-bezier(.2,.85,.3,1.2)
   }
-  .take-channels > button .ui-icon {width:18px;height:18px}
-  .take-channels > button strong {white-space:nowrap;font-size:12px;font-weight:600;line-height:1}
+  .take-channels > button .ui-icon {width:26px;height:26px}
+  .take-channels > button strong {white-space:nowrap;font-weight:600;line-height:1.2}
   .take-channels > button small {grid-column:1 / -1}
   .take-channels > button small:empty {display:none}
   .take-channels > button[aria-pressed=true] {background:#eeeaff;color:#5649a1;outline-color:transparent}
