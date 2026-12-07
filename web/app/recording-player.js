@@ -363,18 +363,19 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const {context, color, values} of waves) {
       if (!context) continue;
       const {width,height} = context.canvas;
-      const center = height/2;
+      const baseline = height-1;
       const x = index => (index*waveStep-left)*width/waveWindow;
-      const amplitude = index => (values[index] ?? 0)*center*.9;
+      const amplitude = index => (values[index] ?? 0)*baseline*.9;
       context.clearRect(0,0,width,height);
       context.fillStyle = color;
       context.globalAlpha = .25;
-      context.fillRect(0,center,width,1);
+      context.fillRect(0,baseline,width,1);
       context.globalAlpha = .75;
       context.beginPath();
-      context.moveTo(x(first),center-amplitude(first));
-      for (let i=first+1; i<=last; i++) context.lineTo(x(i),center-amplitude(i));
-      for (let i=last; i>=first; i--) context.lineTo(x(i),center+amplitude(i));
+      context.moveTo(x(first),baseline-amplitude(first));
+      for (let i=first+1; i<=last; i++) context.lineTo(x(i),baseline-amplitude(i));
+      context.lineTo(x(last),baseline);
+      context.lineTo(x(first),baseline);
       context.closePath();
       context.fill();
     }
