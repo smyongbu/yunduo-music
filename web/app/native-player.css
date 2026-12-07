@@ -1383,7 +1383,16 @@
   .take-channels strong {font-size:.9rem;font-weight:500}
   .take-channels small {font-size:.65rem;line-height:1.25}
   .take-channels button[aria-pressed=true] {background:var(--take-mint-surface);color:var(--take-mint)}
-  .take-channels > button[aria-pressed=true] strong::before {content:"✓";margin-right:.2em}
+  .take-channels > button {transition:background-color 180ms ease,color 180ms ease,outline-color 180ms ease}
+  .take-channels > button strong {display:grid;justify-items:center;position:relative;gap:3px}
+  .take-channels > button strong::after {content:"";width:26px;height:12px;border-radius:8px;background:color-mix(in srgb,currentColor 28%,transparent);transition:background-color 180ms ease}
+  .take-channels > button strong::before {content:"";position:absolute;z-index:1;left:calc(50% - 11px);bottom:2px;width:8px;height:8px;border-radius:50%;background:currentColor;transition:transform 180ms ease}
+  .take-channels > button[aria-pressed=true] {outline-color:var(--take-mint)}
+  .take-channels > button[aria-pressed=true] strong::before {transform:translateX(14px)}
+  .take-channels > button[aria-pressed=true] strong::after {background:color-mix(in srgb,currentColor 46%,transparent)}
+  @media (prefers-reduced-motion:reduce) {
+    .take-channels > button,.take-channels > button strong::before,.take-channels > button strong::after {transition:none}
+  }
   .take-channels button:disabled {opacity:.72}
   .take-correction {margin:14px 0 0;padding:14px 16px;border-radius:14px;background:var(--take-surface)}
   .take-editor-nav {display:flex;gap:4px;padding:3px;background:var(--take-surface);border-radius:12px}
