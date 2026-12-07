@@ -1307,10 +1307,10 @@
   .clip-heading button {min-height:48px;min-width:48px;padding:0 4px;border:0;background:transparent;color:var(--take-ink);font-size:.8rem}
   .clip-heading button:disabled {color:var(--take-muted);opacity:.6}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
-  .clip-rail {height:5px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
-  .clip-rail input {appearance:none;position:absolute;top:50%;width:14px;height:22px;border-radius:5px;margin:0;padding:0;border:0;background:var(--take-mint);pointer-events:none}
-  .clip-rail input:first-child {left:var(--from);transform:translate(-85%,-50%)}
-  .clip-rail input:last-child {left:var(--to);transform:translate(-15%,-50%)}
+  .clip-rail {height:2px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
+  .clip-rail input {appearance:none;position:absolute;top:50%;width:14px;height:14px;min-height:0;border-radius:50%;margin:0;padding:0;border:0;background:var(--take-mint);pointer-events:none}
+  .clip-rail input:first-child {left:var(--from);transform:translate(-50%,-50%)}
+  .clip-rail input:last-child {left:var(--to);transform:translate(-50%,-50%)}
   .clip-rail input::-webkit-slider-thumb {appearance:none}
   .clip-rail input:focus-visible {outline:2px solid var(--take-ink);outline-offset:2px}
   .clip-times {padding-top:0;color:var(--take-muted);font-size:.75rem}
