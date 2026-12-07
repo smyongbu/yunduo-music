@@ -139,16 +139,19 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       lyricView.append(line);
     }
     selectedLyrics.hidden = !cues.length;
+    slider.hidden = cues.length > 0;
+    const detailsParts = slider.hidden ? [previewParts[0],previewParts[2]] : previewParts;
+    const clipParts = slider.hidden ? [editorParts[0],editorParts[2]] : editorParts;
     if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
-    const before = bounds(previewParts);
+    const before = bounds(detailsParts);
     openClipEditor(editor,preview,returnToDetails => {
-      const from = bounds(editorParts);
+      const from = bounds(clipParts);
       returnToDetails();
-      animateClip(from,previewParts);
+      animateClip(from,detailsParts);
     });
     anchorIndex = null;
     followLyrics(selection?.start ?? 0);
-    animateClip(before,editorParts);
+    animateClip(before,clipParts);
     if (!reducedMotion.matches) lyricView.animate([{opacity:0},{opacity:1}],{duration:320});
   };
   const previewParts = [previewStart.parentElement,preview.querySelector('.clip-rail'),previewEnd.parentElement];
@@ -168,7 +171,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       const dx = (from.left-to.left)/scale, dy = (from.top-to.top)/scale;
       const initial = {translate:dx+'px '+dy+'px'};
       const final = {translate:'0px 0px'};
-      if (i === 1) {
+      if (el.classList.contains('clip-rail')) {
         initial.width = from.width/scale+'px';
         final.width = to.width/scale+'px';
       }
