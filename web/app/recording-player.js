@@ -379,10 +379,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       context.beginPath();
       const y = index => baseline-amplitude(index);
       context.moveTo(x(first),y(first));
-      for (let i=first; i<last; i++) {
-        context.quadraticCurveTo(x(i),y(i),(x(i)+x(i+1))/2,(y(i)+y(i+1))/2);
+      for (let i=first+1; i<=last; i++) {
+        context.lineTo(x(i),y(i));
       }
-      context.lineTo(x(last),y(last));
       context.strokeStyle = color;
       context.lineWidth = 2;
       context.stroke();
