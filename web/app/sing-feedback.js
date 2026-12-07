@@ -233,29 +233,27 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
       }
     }
     function drawReferenceRhythm() {
-      const center = h * .86;
+      if (!rhythm.length) return;
+      const baseline = h - .5;
       const maxHeight = h * .052;
       ctx.save();
-      ctx.strokeStyle = '#c5c1da30'; ctx.lineWidth = .75;
-      ctx.beginPath(); ctx.moveTo(0, center); ctx.lineTo(w, center); ctx.stroke();
-      if (!rhythm.length) { ctx.restore(); return; }
       const points = [];
       for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
         points.push({x: x(i), height: (rhythm[i] || 0) * maxHeight});
       }
       ctx.fillStyle = '#aaa9c475';
       ctx.beginPath();
-      ctx.moveTo(points[0].x, center - points[0].height);
-      // 中点二次曲线平滑连接上缘，沿原中心线闭合填色。
+      ctx.moveTo(points[0].x, baseline - points[0].height);
+      // 中点二次曲线平滑连接上缘，沿节奏区底边闭合填色。
       for (let i = 0; i < points.length - 1; i++) {
         const current = points[i], next = points[i + 1];
-        ctx.quadraticCurveTo(current.x, center - current.height,
-          (current.x + next.x) / 2, center - (current.height + next.height) / 2);
+        ctx.quadraticCurveTo(current.x, baseline - current.height,
+          (current.x + next.x) / 2, baseline - (current.height + next.height) / 2);
       }
       const last = points.at(-1);
-      ctx.lineTo(last.x, center - last.height);
-      ctx.lineTo(last.x, center);
-      ctx.lineTo(points[0].x, center);
+      ctx.lineTo(last.x, baseline - last.height);
+      ctx.lineTo(last.x, baseline);
+      ctx.lineTo(points[0].x, baseline);
       ctx.closePath(); ctx.fill();
       ctx.restore();
     }
