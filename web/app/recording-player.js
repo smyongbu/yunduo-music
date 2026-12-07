@@ -259,11 +259,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   render();
   async function drawWave(source, target, start, speed) {
     if (!window.OfflineAudioContext || duration>600) throw Error();
+    const sizeLimit = (source instanceof Blob ? 24 : 64)*1024*1024;
     const blob = source instanceof Blob ? source : await fetch(source,{signal:waveRequest.signal}).then(response => {
-      if (!response.ok || Number(response.headers.get('Content-Length'))>24*1024*1024) throw Error();
+      if (!response.ok || Number(response.headers.get('Content-Length'))>sizeLimit) throw Error();
       return response.blob();
     });
-    if (blob.size>24*1024*1024 || disposed) throw Error();
+    if (blob.size>sizeLimit || disposed) throw Error();
     const buffer=await new OfflineAudioContext(1,1,8000).decodeAudioData(await blob.arrayBuffer());
     if (disposed) return;
     const samples=buffer.getChannelData(0);
