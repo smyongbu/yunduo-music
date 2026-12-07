@@ -1327,8 +1327,7 @@
   .clip-lyrics [aria-pressed=true] {background:var(--take-mint-surface)}
   .clip-selected-lyrics {display:grid;gap:4px;margin-top:8px}
   .clip-selected-lyrics[hidden] {display:none}
-  .clip-selected-lyrics > button {display:flex;align-items:center;gap:10px;min-height:48px;width:100%;padding:8px 10px;text-align:start;cursor:pointer;border:0;background:var(--take-mint-surface);border-inline-start:2px solid var(--take-mint);border-radius:4px;color:var(--take-ink)}
-  .clip-selected-lyrics > button[aria-pressed=true] {box-shadow:inset 0 0 0 2px var(--take-mint)}
+  .clip-selected-lyrics > div {display:flex;align-items:center;gap:10px;min-height:48px;width:100%;padding:8px 10px;text-align:start;background:var(--take-mint-surface);border-inline-start:2px solid var(--take-mint);border-radius:4px;color:var(--take-ink)}
   .clip-selected-lyrics small {flex:none;color:var(--take-muted)}
   .clip-boundary-time {flex:none;margin-inline-start:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
   .clip-selected-lyrics strong {min-width:0;font-size:.9rem;font-weight:550;overflow-wrap:anywhere;max-height:3.4em;overflow:hidden}
