@@ -395,20 +395,7 @@
       if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
       for(const line of lines){
         const row=button('',()=>{selectLyric(row); if (selectedLyric) alignLyric(row);});
-        row.dataset.time = line.time;
-        const segments=line.words?.length?line.words:[line];
-        for(const segment of segments){
-          const span=document.createElement('span');
-          span.textContent=segment.text;
-          span.dataset.time=segment.time;
-          if(segment.end!=null)span.dataset.end=segment.end;
-          row.append(span);
-        }
-        if(line.translation){
-          const small=document.createElement('small');
-          small.textContent=line.translation;
-          row.append(small);
-        }
+        populateLyricRow(row,line);
         lyricPanel.append(row);
       }
     }
@@ -422,6 +409,25 @@
     if(!row)return;
     // 逐词歌词使用各词时间戳；普通 LRC 用相邻行的时间估算行内进度。
     const end=Number(lines[index+1]?.time??player.duration);
+    paintLyricProgress(row,clock,end);
+  }
+  function populateLyricRow(row,line) {
+    row.dataset.time = line.time;
+    const segments=line.words?.length?line.words:[line];
+    for(const segment of segments){
+      const span=document.createElement('span');
+      span.textContent=segment.text;
+      span.dataset.time=segment.time;
+      if(segment.end!=null)span.dataset.end=segment.end;
+      row.append(span);
+    }
+    if(line.translation){
+      const small=document.createElement('small');
+      small.textContent=line.translation;
+      row.append(small);
+    }
+  }
+  function paintLyricProgress(row,clock,end) {
     const spans=row.querySelectorAll('span[data-time]');
     spans.forEach((span,i)=>{
       const start=Number(span.dataset.time);
@@ -1424,6 +1430,7 @@
       let closeClipEditor;
       const player = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim,
+        populateLyricRow, paintLyricProgress,
         getLyrics:() => {
           const song = row.useRealStems ? tracks.find(track => track.id === row.songId) : sourceSong(row);
           const plain = row.work?.lyrics?.trim() || '';
@@ -1434,8 +1441,9 @@
           const source = timed.length ? timed : song?.lyric || row.sourceLyrics || [];
           const shift = timed.length ? 0 : Number(song?.lyricOffset || 0);
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
-            .map(line => ({text:line.text,time:Number(line.time)+shift})).sort((a,b)=>a.time-b.time);
-          return {lines,plain};
+            .map(line => ({...line,time:Number(line.time),
+              translation:playbackPrefs['显示歌词翻译']===false ? '' : line.translation})).sort((a,b)=>a.time-b.time);
+          return {lines,plain,shift,songDuration:song?.duration};
         },
         openClipEditor:(page,trigger) => {
           const close = $('#toolClose'), title = $('#toolTitle');

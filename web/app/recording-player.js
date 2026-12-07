@@ -1,5 +1,5 @@
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
-export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
+export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
     <div class="take-scope">
@@ -43,34 +43,58 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const [startLabel,endLabel] = editor.querySelectorAll('output');
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
   const lyricView = editor.querySelector('.clip-lyrics');
-  let cues = [], currentLine;
+  let cues = [], currentLine, lyricShift = 0, songDuration;
   function followLyrics(seconds) {
     if (!cues.length) return;
-    const songTime = offset + (seconds-delay)*rate;
+    const songTime = offset + (seconds-delay)*rate - lyricShift;
     const index = cues.findLastIndex(line => line.time <= songTime);
     const active = lyricView.children[index];
     if (active !== currentLine) {
       currentLine?.removeAttribute('aria-current');
+      currentLine?.classList.remove('current');
       active?.setAttribute('aria-current','true');
+      active?.classList.add('current');
       currentLine = active;
     }
+    if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? songDuration ?? offset+(duration-delay)*rate-lyricShift);
     const anchor = active || lyricView.firstElementChild;
-    lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight/2;
+    lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight*.19;
   }
   preview.onclick = () => {
     master.pause();
     const lyrics = getLyrics();
     cues = lyrics.lines;
+    lyricShift = lyrics.shift;
+    songDuration = lyrics.songDuration;
     currentLine = null;
     lyricView.replaceChildren();
-    const texts = cues.length ? cues.map(line => line.text) : [lyrics.plain || '暂无歌词'];
-    for (const text of texts) {
+    for (const cue of cues) {
       const line = document.createElement('div');
-      line.textContent = text;
+      populateLyricRow(line,cue);
       lyricView.append(line);
     }
+    if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
+    const sources = [previewStart.parentElement,preview.querySelector('.clip-rail'),previewEnd.parentElement];
+    const before = sources.map(el => el.getBoundingClientRect());
     openClipEditor(editor,preview);
     followLyrics(Number(startControl.value));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const scale = editor.getBoundingClientRect().width / editor.offsetWidth;
+    const targets = [startLabel.parentElement,rail,endLabel.parentElement];
+    const timing = {duration:320,easing:'cubic-bezier(.22,.7,.2,1)'};
+    targets.forEach((el,i) => {
+      const to = el.getBoundingClientRect();
+      const from = before[i];
+      const dx = (from.left-to.left)/scale, dy = (from.top-to.top)/scale;
+      const initial = {translate:dx+'px '+dy+'px'};
+      const final = {translate:'0px 0px'};
+      if (el === rail) {
+        initial.width = from.width/scale+'px';
+        final.width = to.width/scale+'px';
+      }
+      el.animate([initial,final],timing);
+    });
+    lyricView.animate([{opacity:0},{opacity:1}],timing);
   };
   let drag;
   function secondsAt(event) {
