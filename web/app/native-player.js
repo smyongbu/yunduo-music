@@ -1050,8 +1050,8 @@
   function takeHeading(body,row) {
     const deck = takeElement('section','take-deck');
     const header = takeElement('header','take-heading');
-    const meta = takeElement('div','take-meta', [recordingDate(row.created) + ' ' + takeTime(row.created),
-      time(row.duration), row.example ? '示例 · 可听 ' + Math.min(8,row.duration) + ' 秒' : ''].filter(Boolean).join(' · '));
+    const meta = takeElement('div','take-meta',
+      recordingDate(row.created) + ' ' + takeTime(row.created) + ' · ' + time(row.duration));
     const editor = takeElement('div','take-cover-editor');
     const toggle = button('',() => native ? changeCover('pick') : file.click());
     toggle.className = 'take-cover-toggle';
