@@ -345,13 +345,18 @@
 #phoneApp .queue-copy small { display:block; margin-top:2px; color:var(--player-muted); font-size:12px; }
 #phoneApp .queue-song-task .queue-copy small { display:inline; line-height:1.5; }
 #phoneApp .queue-song-task .queue-copy small + small::before { content:' · '; }
-#phoneApp #musicTools .queue-task > .tool-action {
-  grid-column:3; justify-self:end; width:auto; min-width:48px; min-height:48px;
-  padding:0 10px; border:1px solid #80808040; border-radius:10px;
-  background-color:#80808014; font-size:13px; white-space:nowrap; justify-content:center;
+#phoneApp .queue-controls {
+  grid-column:3; display:flex; align-items:center; gap:4px;
 }
-#phoneApp #musicTools .queue-task > .tool-action:active {background-color:#80808035}
-#phoneApp .queue-task > .queue-progress-ring {justify-self:end;margin-inline-end:2px}
+#phoneApp .queue-control {
+  display:grid; place-items:center; width:48px; height:48px; padding:0;
+  border:0; border-radius:50%; background:transparent; color:var(--player-text);
+}
+#phoneApp .queue-control .ui-icon {
+  box-sizing:content-box; width:18px; height:18px; padding:8px; border-radius:50%;
+  background:#80808020;
+}
+#phoneApp .queue-control:active .ui-icon {background:#80808044}
 #phoneApp .queue-progress-ring {
   position:relative;
   display:grid;

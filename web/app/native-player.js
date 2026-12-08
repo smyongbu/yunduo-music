@@ -2791,17 +2791,30 @@
         }
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
-        if (progress) {
-          const ring = takeElement('span','queue-progress-ring',task.percent+'%');
-          ring.style.setProperty('--queue-progress',task.percent+'%');
-          ring.setAttribute('role','progressbar');
-          ring.setAttribute('aria-label',name.textContent+'K歌素材准备进度');
-          ring.setAttribute('aria-valuenow',String(task.percent));
-          row.append(ring);
-        }
-        if(native && steps.some(step=>step.kind==='separation') && state!=='waiting'){
-          if(state==='held')action(row,'继续或重试',()=>perform('separationStart',{id:task.id}));
-          else action(row,'暂停生成',()=>perform('separationPause'));
+        const canControl = native && state !== 'waiting' && steps.some(step => step.kind === 'separation');
+        if (progress || canControl) {
+          const controls = takeElement('div','queue-controls');
+          if (canControl) {
+            const held = state === 'held';
+            const label = held ? '继续或重试' : '暂停生成';
+            const control = button('',held
+              ? () => perform('separationStart',{id:task.id})
+              : () => perform('separationPause'));
+            control.className = 'queue-control';
+            control.setAttribute('aria-label',label);
+            control.title = label;
+            control.append(uiIcon(held ? 'play' : 'pause'));
+            controls.append(control);
+          }
+          if (progress) {
+            const ring = takeElement('span','queue-progress-ring',task.percent+'%');
+            ring.style.setProperty('--queue-progress',task.percent+'%');
+            ring.setAttribute('role','progressbar');
+            ring.setAttribute('aria-label',name.textContent+'K歌素材准备进度');
+            ring.setAttribute('aria-valuenow',String(task.percent));
+            controls.append(ring);
+          }
+          row.append(controls);
         }
         list.append(row);
       });
