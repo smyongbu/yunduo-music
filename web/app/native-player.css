@@ -1431,7 +1431,7 @@
   .take-badge {border-radius:10px;padding:4px 9px;background:var(--take-raised);color:var(--take-ink)}
   #toolBody .take-description {margin:7px 0 0;color:var(--take-muted);font-size:.86rem;line-height:1.55}
   .take-run {width:100%;margin:12px 0 0;border-radius:10px}
-  .take-management {margin-top:18px;padding-top:14px;border-top:1px solid var(--take-line)}
+  .take-management {margin-top:18px}
   .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
   .take-management .take-meta:empty {display:none}
   .take-extra-actions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
