@@ -1145,6 +1145,13 @@
       }
     }
   }
+  function takeDetailBackdrop(row) {
+    const backdrop = takeElement('div','take-detail-backdrop');
+    backdrop.setAttribute('aria-hidden','true');
+    backdrop.append(takeArtwork(row));
+    sheet.before(backdrop);
+    return backdrop;
+  }
   function takeHeading(body,row) {
     const deck = takeElement('section','take-deck');
     const header = takeElement('header','take-heading');
@@ -1154,13 +1161,12 @@
     const toggle = button('',() => native ? changeCover('pick') : file.click());
     toggle.className = 'take-cover-toggle';
     toggle.setAttribute('aria-label','更换封面');
-    const backdrop = takeElement('div','take-detail-backdrop');
-    backdrop.setAttribute('aria-hidden','true');
-    function refreshArtwork() {
+    const backdrop = takeDetailBackdrop(row);
+    function refreshArtwork(updateBackdrop = true) {
       toggle.replaceChildren(takeArtwork(row),takeElement('span','take-cover-caption','换封面'));
-      backdrop.replaceChildren(takeArtwork(row));
+      if (updateBackdrop) backdrop.replaceChildren(takeArtwork(row));
     }
-    refreshArtwork();
+    refreshArtwork(false);
     const actions = takeElement('div','take-cover-actions');
     const reset = button('恢复默认', () => changeCover(''));
     const file = document.createElement('input');
@@ -1233,7 +1239,6 @@
     header.append(takeArtwork({...row,customCover:''}),copy);
     deck.setAttribute('aria-label','原曲信息');
     deck.append(header);
-    sheet.before(backdrop);
     body.append(deck);
     return editor;
   }
@@ -1349,6 +1354,23 @@
     const song = row.example && !row.useRealStems ? null : sourceSong(row);
     return {song, lines:song?.lyric?.length ? song.lyric : row.sourceLyrics || []};
   }
+  function takeMetadataFields(container,row,coverEditor) {
+    const body = takeElement('section','take-work-form');
+    const identity = takeElement('div','take-work-identity');
+    identity.append(coverEditor);
+    body.append(identity);
+    container.append(body);
+    const source = sourceSong(row);
+    const fields = {};
+    for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
+      const initial = key === 'artist' ? '' : row[key] ?? source[key] ?? '';
+      const field = input(key==='title' || key==='artist' ? identity : body,label,row.work?.[key] ?? initial);
+      field.maxLength = 200;
+      field.placeholder = key==='title' ? '填写歌名' : key==='artist' ? '填写你的名字' : '选填';
+      fields[key] = field;
+    }
+    return {body,fields};
+  }
   function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
     const formats = native ? ['wav'] : ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
@@ -1373,19 +1395,8 @@
     }
     formatGroup.append(choices);
     const saveLabel = '完成保存';
-    const body=takeElement('section','take-work-form');
-    const identity=takeElement('div','take-work-identity');
-    identity.append(editor);
-    body.append(identity);
+    const {body,fields} = takeMetadataFields(container,row,editor);
     const draftKey = row.example ? 'karaoke-work:'+(row.draftId || row.id) : null;
-    container.append(body);
-    const source = sourceSong(row), fields = {};
-    for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
-      const initial = key === 'artist' ? '' : row[key] ?? source[key] ?? '';
-      fields[key] = input(key==='title' || key==='artist' ? identity : body,label,row.work?.[key] ?? initial);
-      fields[key].maxLength=200;
-      fields[key].placeholder=key==='title' ? '填写歌名' : key==='artist' ? '填写你的名字' : '选填';
-    }
     const lyricList = takeElement('div','take-lyric-list');
     const lyricLimit = 20000;
     function appendSentence(text, after) {
@@ -1688,21 +1699,22 @@
 
   function editCompletedWork(row, back) {
     const body = recordingPage('修改基本信息',back,'返回作品列表');
-    const form = takeElement('section','take-work-form');
-    body.append(form);
-    const fields = [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']].map(([key,label]) => {
-      const field = input(form,label,row.work?.[key] ?? row[key] ?? '');
-      field.maxLength = 200;
-      return [key,field];
-    });
+    takeDetailBackdrop(row);
+    const infoPage = takeElement('section','take-info-page');
+    body.append(infoPage);
+    const artwork = takeArtwork(row);
+    artwork.classList.add('take-work-artwork');
+    const {body:form,fields} = takeMetadataFields(infoPage,row,artwork);
+    const actions = takeElement('section','take-management');
+    infoPage.append(actions);
     const feedback = takeElement('p','take-meta');
     feedback.setAttribute('role','status');
-    const saveButton = action(form,'保存',async () => {
+    const saveButton = action(actions,'保存',async () => {
       const work = {...row.work};
-      for (const [key,field] of fields) work[key] = field.value.trim();
+      for (const [key,field] of Object.entries(fields)) work[key] = field.value.trim();
       if (!work.title) {
         feedback.textContent = '请填写歌名';
-        fields[0][1].focus();
+        fields.title.focus();
         return;
       }
       saveButton.disabled = true;
@@ -1716,7 +1728,8 @@
         saveButton.disabled = false;
       }
     });
-    form.append(feedback);
+    saveButton.classList.add('take-work-export');
+    actions.append(feedback);
   }
 
   async function completedRecording(row, anchor, back) {
