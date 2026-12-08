@@ -939,7 +939,7 @@
     return art;
   }
   const takeActions = {
-    ready:'听对比', available:'去修音', unavailable:'听原声', failed:'重试修音',
+    ready:'去修音', available:'去修音', unavailable:'听原声', failed:'重试修音',
     running:'看状态', original:'听原声', mixed:'去试听'
   };
   function recordingPage(title, back, backLabel) {
@@ -982,8 +982,8 @@
     });
     body.append(layouts,filters,list);
     let storedRows = [];
-    let activeFilter = view.filter || 'all';
-    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','未修音'],['ready','已完成作品']];
+    let activeFilter = native ? 'all' : view.filter === 'ready' ? 'ready' : 'pending';
+    const groups = native ? [['all','全部录音']] : [['pending','未修音'],['ready','已完成作品']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
       control.append(takeElement('span','take-count'));
@@ -996,7 +996,6 @@
       toggle.checked = showRecordingExamples;
       toggle.onchange = () => {
         showRecordingExamples = toggle.checked;
-        activeFilter = 'all';
         renderRows();
       };
     }
@@ -1006,11 +1005,10 @@
         ? recordingExamples.filter(row => isInLibrary(sourceSong(row)))
         : [];
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
-      const ready = rows.filter(row => row.hasCorrection || row.example === 'ready');
-      const pending = rows.filter(row => ['available','failed','running'].includes(takeState(row)));
-      const latest = rows.find(row => !row.example) || rows[0];
-      const all = latest ? [latest, ...rows.filter(row => row !== latest)] : [];
-      const subsets = {all, pending, ready};
+      const hasCompletedWork = row => row.hasCorrection || row.example === 'ready';
+      const subsets = {all:rows, pending:rows.filter(row => !hasCompletedWork(row)), ready:rows.filter(hasCompletedWork)};
+      const filtered = subsets[activeFilter];
+      const latest = !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
       groups.forEach(([key], i) => {
         buttons[i].setAttribute('aria-pressed', String(key === activeFilter));
         buttons[i].lastChild.textContent = subsets[key].length;
@@ -1018,7 +1016,7 @@
       layoutButtons.forEach((control,i) => control.setAttribute('aria-pressed',String(i === Number(bySong))));
       const songGroups = new Map();
       let day;
-      const visible = bySong && activeFilter === 'all' ? rows : subsets[activeFilter];
+      const visible = latest ? [latest, ...filtered.filter(row => row !== latest)] : filtered;
       const songKeys = new Map(), songCounts = new Map();
       if (bySong) for (const row of visible) {
         const songId = row.songId ?? sourceSong(row).id;
@@ -1030,7 +1028,7 @@
         const key = songKeys.get(row);
         const grouped = songCounts.get(key)>1;
         const label = recordingDate(row.created);
-        const featured = !bySong && activeFilter === 'all' && row === latest;
+        const featured = row === latest;
         let parent = list;
         if (grouped) {
           const title = row.title?.trim() || '未命名歌曲';
@@ -1086,10 +1084,10 @@
         }
         parent.append(item);
       }
-      if (!subsets[activeFilter].length) {
+      if (!visible.length) {
         const empty = takeElement('div','take-empty');
         empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : '还没有录音'),
-          takeElement('span','take-meta',rows.length ? '切换到「全部」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
+          takeElement('span','take-meta',rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
         list.append(empty);
       }
     }
