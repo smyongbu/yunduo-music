@@ -2631,6 +2631,7 @@
     lyrics: '生成或对齐歌词',
     correction: '修正演唱音准'
   };
+  let examplePaused = false;
   const queueExamples = [
     {title:'午后练习', kind:'separation', percent:42, state:'running'},
     {title:'回家路上 · 第 2 次录音', kind:'correction', state:'running'},
@@ -2649,7 +2650,7 @@
     if (active && Object.hasOwn(stages, active.status)) {
       const held = active.status === 'paused' || active.status === 'failed';
       tasks.push({id:active.songId, title:songTitle(active), kind:'separation', state:held?'held':'running',
-        detail:stages[active.status], simulated:!native, percent:active.status === 'generating'
+        detail:stages[active.status], simulated:!native, percent:(active.status === 'generating' || (!native && active.status === 'paused'))
           ? Math.floor(Math.max(0, Math.min(1, Number(active.progress)||0))*100) : undefined});
     }
     for (const [kind,jobs] of [['lyrics',lyricJobs],['correction',correctionJobs]]) {
@@ -2688,7 +2689,8 @@
       const samples = [...withCovers, ...tracks.filter(song => !song.cover)];
       let nextSong = 0;
       tasks = queueExamples.map(task => task.kind === 'correction' ? task :
-        {...task, media:samples[nextSong++]});
+        {...task, media:samples[nextSong++], ...(examplePaused && task.state === 'running'
+          ? {state:'held', detail:'已暂停'} : {})});
     }
     body.replaceChildren();
     if (!tasks.length) {
@@ -2711,7 +2713,6 @@
       const section = takeElement('section','queue-section');
       const header = takeElement('h3','queue-heading',heading);
       header.append(takeElement('span','queue-count',groups.size+(state==='correction'?' 条':' 首')));
-      if (demo && !body.childElementCount) header.append(takeElement('small','queue-demo','模拟预览'));
       const list = takeElement(state === 'waiting'?'ol':'ul','queue-rows');
       Array.from(groups.values()).forEach((steps,index) => {
         const task = steps[0];
@@ -2737,15 +2738,19 @@
         }
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
-        const canControl = native && state !== 'waiting' && steps.some(step => step.kind === 'separation');
+        const canControl = state !== 'waiting' && steps.some(step => step.kind === 'separation');
         if (progress || canControl) {
           const controls = takeElement('div','queue-controls');
           if (canControl) {
             const held = state === 'held';
             const label = held ? '继续或重试' : '暂停生成';
-            const control = button('',held
-              ? () => perform('separationStart',{id:task.id})
-              : () => perform('separationPause'));
+            const control = button('', () => {
+              if (native) return held ? perform('separationStart',{id:task.id}) : perform('separationPause');
+              if (demo) examplePaused = !held;
+              else if (previewActive) previewActive.accompaniment.status = held ? 'generating' : 'paused';
+              renderLibrary();
+              renderPreparationQueue();
+            });
             control.className = 'queue-control';
             control.setAttribute('aria-label',label);
             control.title = label;
@@ -2797,7 +2802,7 @@
   const previewQueue=[];
   let previewActive=null;
   setInterval(()=>{
-    if(native||!previewActive)return;
+    if(native||!previewActive||previewActive.accompaniment.status !== 'generating')return;
     const state=previewActive.accompaniment;
     state.progress=Math.min(1,(state.progress||0)+.025);
     if(state.progress>=1){
