@@ -1223,6 +1223,22 @@
     const infoButton = button('歌曲信息',() => select(true));
     nav.append(audioButton,infoButton);
     body.append(nav,sound,details);
+    let swipeStart;
+    body.onpointerdown = event => {
+      swipeStart = null;
+      if (!nav.isConnected || !event.isPrimary || event.button !== 0 ||
+          event.target.closest('button,input,textarea,select,label,a,[contenteditable],.clip-editor')) return;
+      swipeStart = {id:event.pointerId,x:event.clientX,y:event.clientY};
+    };
+    body.onpointercancel = () => { swipeStart = null; };
+    body.onpointerup = event => {
+      if (swipeStart?.id !== event.pointerId) return;
+      const x = event.clientX-swipeStart.x, y = event.clientY-swipeStart.y;
+      swipeStart = null;
+      if (!nav.isConnected || nav.hidden || Math.abs(x) < 48 || Math.abs(x) < Math.abs(y)*1.5) return;
+      const showInfo = x < 0;
+      if (details.hidden === showInfo) select(showInfo);
+    };
     select(false);
     return details;
   }

@@ -1308,6 +1308,7 @@
     display:flex;
     flex-direction:column;
   }
+  & #toolBody:has(> .take-editor-nav:not([hidden])) {touch-action:pan-y pinch-zoom}
   .take-sound-page {margin-top:auto}
   .take-clip {color:var(--take-ink);margin-bottom:12px}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
