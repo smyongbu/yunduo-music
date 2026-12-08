@@ -370,7 +370,7 @@ class ComposeActivity : BaseMusicActivity() {
         put("album", song.album); put("genre", song.genre); put("duration", song.duration / 1000.0)
         val safePath = if (song.isRemote()) Uri.parse(song.data).buildUpon().encodedAuthority(Uri.parse(song.data).host.orEmpty()).build().toString() else song.data
         put("folder", if (song.isLocal()) File(song.data).parent.orEmpty() else "远程音乐"); put("path", safePath)
-        put("accompaniment", separation.result(song));(generatedSources[song.id]?:separation.originalId(song))?.let{put("sourceSongId",it)};karaokeTracks[song.id]?.let{put("karaokeTrack",it)};recordingSources[song.id]?.let{put("recordingId",it)}
+        put("accompaniment", separation.result(song));(generatedSources[song.id]?:separation.originalId(song))?.let{put("sourceSongId",it.toString())};karaokeTracks[song.id]?.let{put("karaokeTrack",it)};recordingSources[song.id]?.let{put("recordingId",it)}
         put("modified", song.dateModified); put("cover", if (song.isLocal()) "$origin/cover/${song.id}" else "")
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }

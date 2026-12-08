@@ -60,6 +60,15 @@ class DevEntryTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('播放队列', body.decode('utf-8'))
 
+    def test_karaoke_stage_layout_is_defined_in_the_shared_page(self):
+        marker = 'id="homePage" class="page home-page scoring-stage"'
+        html = (ROOT / 'web/app/index.html').read_text(encoding='utf-8')
+        self.assertIn(marker, html)
+        status, body = self.request('/app/mount.js')
+        self.assertEqual(status, 200)
+        mounted = json.loads(body.decode('utf-8').split('=', 1)[1].removesuffix(';'))
+        self.assertIn(marker, mounted)
+
     def test_only_public_model_catalog_json_is_served(self):
         status, body = self.request('/app/separation-model.json')
         self.assertEqual(status, 200)

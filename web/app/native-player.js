@@ -351,8 +351,10 @@
   }
   function applyState(data){
     if(native&&data.song?.id&&!data.song.recordingId){
-      const {lyric,...fields}=songInformation(data.song.sourceSongId||data.song.id);
-      data={...data,song:{...data.song,...fields},lyric:lyric??data.lyric};
+      const sourceSongId=data.song.sourceSongId==null?null:String(data.song.sourceSongId);
+      const {lyric,...fields}=songInformation(sourceSongId||data.song.id);
+      const cover=data.song.cover||tracks.find(song=>song.id===sourceSongId)?.cover||'';
+      data={...data,song:{...data.song,sourceSongId,cover,...fields},lyric:lyric??data.lyric};
     }
     if (selectedLyric && (player.song?.id !== data.song?.id || ['starting','recording'].includes(data.karaoke?.status))) clearLyricPreview();
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
@@ -362,7 +364,7 @@
     playing=!!data.playing; clearInterval(playTimer);
     if(data.separation)updateSeparation(data.separation);
     const duration=Math.max(0,Number(data.duration||song?.duration)||0),position=Math.max(0,Number(data.position)||0);
-    const title=song?.title || '尚未选择歌曲';
+    const title=activeId&&song?.title || '尚未选择歌曲';
     $('#singTitle').textContent=title;$('#miniTitle').textContent=title;$('#musicTitle').textContent=title;
     $('#miniMeta').textContent=[song?.artist,song?.album].filter(Boolean).join(' · ');
     syncMiniMode();
@@ -738,13 +740,13 @@
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     if (native) {
       setRecordingControl(session.status);
-      record.disabled=!recording&&/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||'');
+      record.disabled=!recording&&(!activeId||/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||''));
     }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符','recording-saved')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
-    $('.now-song-info p').textContent=[data.song?.artist,kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · ');
+    $('.now-song-info p').textContent=activeId?[data.song?.artist,kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify([lyricDisplay,lines]);
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
       root.dataset.lines=key;
@@ -2381,6 +2383,7 @@
     $('#miniPlay').onclick=event=>activeId&&(listenOnly||player.song?.recordingId||isKaraokePlayback())?perform('toggle'):openMiniKaraoke(event.currentTarget);
     $('#musicPlay').onclick=()=>perform('toggle');
     $('#singPlay').onclick=event=>{
+      if(!activeId)return navigate('library');
       if(!listenOnly&&!player.song?.sourceSongId&&!player.song?.recordingId){
         play(player.song?.id,true,event.currentTarget);
         return;

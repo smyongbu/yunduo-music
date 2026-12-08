@@ -35,6 +35,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const tune=document.createElement('button'), retry=document.createElement('button');
   tune.className='stage-tool tune'; tune.textContent='调音'; tune.setAttribute('aria-expanded','false');
   retry.className='stage-tool retry'; retry.textContent='重唱';
+  tune.hidden=retry.hidden=true;
   const settings=document.createElement('section');
   settings.className='latency-popover'; settings.hidden=true;
   settings.innerHTML=`<div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
@@ -136,7 +137,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }
     url = next;
     view.hidden = !url;
-    page.classList.toggle('scoring-stage',Boolean(url));
+    tune.hidden=retry.hidden=!url;
     settings.hidden=true;
     tune.setAttribute('aria-expanded','false');
     loadReference();
