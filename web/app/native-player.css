@@ -1541,7 +1541,8 @@
 }
 .take-lyric-heading {flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #8884}
 #phoneApp .take-lyric-heading .take-run {width:auto;padding:0 18px}
-.take-lyric-list {min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 12px}
+.take-lyric-list {min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:4px 14px 12px}
+.take-lyric-list::-webkit-scrollbar {display:none}
 .take-lyric-row {display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;gap:6px;border-bottom:1px solid #8883}
 .take-lyric-row span {font-size:.8rem;text-align:center;opacity:.65;font-variant-numeric:tabular-nums}
 .take-lyric-row:focus-within {background:#8882;border-radius:8px}
