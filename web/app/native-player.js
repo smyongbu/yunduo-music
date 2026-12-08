@@ -838,6 +838,11 @@
         created:now - (index * 5 * 3600 + 90) * 1000
       });
     });
+    const finished = recordingExamples.filter(row => row.example === 'ready' && !row.completedFile);
+    recordingExamples.push(...finished.map((row,i) => ({
+      ...row, id:'completed-'+row.id, created:now-i*3600000,
+      duration:Math.min(8,row.duration), completedFile:row.title+'.wav'
+    })));
   }
   const recordingLabels = {
     completed:'已保存', ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
@@ -940,8 +945,8 @@
   }
   const takeActions = {
     completed:'分享或导出',
-    ready:'去修音', available:'去修音', unavailable:'听原声', failed:'重试修音',
-    running:'看状态', original:'听原声', mixed:'去试听'
+    ready:'去修音', available:'去修音', unavailable:'去修音', failed:'去修音',
+    running:'去修音', original:'去修音', mixed:'去修音'
   };
   function recordingPage(title, back, backLabel) {
     const body = settingsPage(title, back, backLabel);
@@ -1641,7 +1646,8 @@
     const loading = takeElement('p','','正在读取作品…');
     body.append(loading);
     try {
-      const file = await (await import('./recorded-songs.js')).loadVoice(row.id);
+      const file = row.example ? previewAudioBlob(row.index,row.duration) :
+        await (await import('./recorded-songs.js')).loadVoice(row.id);
       if (!loading.isConnected || !sheet.open) return;
       if (!file?.size) throw Error('找不到已保存的歌曲文件');
       loading.remove();
