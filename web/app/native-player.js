@@ -1289,7 +1289,10 @@
         incoming.inert = false;
         body.classList.remove('take-swipe-active');
         if (commit && nav.isConnected) select(toInfo);
-        else incoming.hidden = true;
+        else {
+          incoming.hidden = true;
+          indicator.style.transform = indicatorTransform(Number(!toInfo));
+        }
       };
       finishTransition = finish;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
