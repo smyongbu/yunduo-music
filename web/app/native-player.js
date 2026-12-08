@@ -1223,22 +1223,76 @@
     const infoButton = button('歌曲信息',() => select(true));
     nav.append(audioButton,infoButton);
     body.append(nav,sound,details);
-    let swipeStart;
+    let swipe;
+    let finishTransition;
     body.onpointerdown = event => {
-      swipeStart = null;
-      if (!nav.isConnected || !event.isPrimary || event.button !== 0 ||
-          event.target.closest('button,input,textarea,select,label,a,[contenteditable],.clip-editor')) return;
-      swipeStart = {id:event.pointerId,x:event.clientX,y:event.clientY};
+      if (!nav.isConnected || sheet.dataset.title !== '录音详情' || !event.isPrimary || event.button !== 0 ||
+          event.target.closest('button,input,textarea,select,label,a,[contenteditable]')) return;
+      finishTransition?.();
+      swipe = {id:event.pointerId,x:event.clientX,y:event.clientY};
     };
-    body.onpointercancel = () => { swipeStart = null; };
-    body.onpointerup = event => {
-      if (swipeStart?.id !== event.pointerId) return;
-      const x = event.clientX-swipeStart.x, y = event.clientY-swipeStart.y;
-      swipeStart = null;
-      if (!nav.isConnected || nav.hidden || Math.abs(x) < 48 || Math.abs(x) < Math.abs(y)*1.5) return;
-      const showInfo = x < 0;
-      if (details.hidden === showInfo) select(showInfo);
+    body.onpointermove = event => {
+      if (swipe?.id !== event.pointerId) return;
+      const x = event.clientX-swipe.x, y = event.clientY-swipe.y;
+      if (!swipe.incoming) {
+        if (Math.max(Math.abs(x),Math.abs(y)) < 8) return;
+        const toInfo = details.hidden;
+        if (Math.abs(x) < Math.abs(y)*1.5 || (toInfo ? x >= 0 : x <= 0)) {
+          swipe = null;
+          return;
+        }
+        const incoming = toInfo ? details : sound;
+        const outgoing = toInfo ? sound : details;
+        const width = outgoing.offsetWidth;
+        Object.assign(swipe,{incoming,outgoing,toInfo,width,
+          scale:width/outgoing.getBoundingClientRect().width,direction:toInfo ? -1 : 1});
+        body.classList.add('take-swipe-active');
+        incoming.classList.add('take-swipe-preview');
+        incoming.inert = true;
+        incoming.hidden = false;
+        incoming.style.top = nav.offsetTop+nav.offsetHeight+'px';
+        body.setPointerCapture(event.pointerId);
+      }
+      const {incoming,outgoing,width,scale,direction} = swipe;
+      swipe.distance = Math.min(width,Math.max(0,x*scale*direction));
+      outgoing.style.transform = 'translateX('+swipe.distance*direction+'px)';
+      incoming.style.transform = 'translateX('+(swipe.distance-width)*direction+'px)';
     };
+    function endSwipe(event) {
+      if (swipe?.id !== event.pointerId) return;
+      const {incoming,outgoing,toInfo,width,distance,direction} = swipe;
+      swipe = null;
+      if (!incoming) return;
+      const commit = event.type === 'pointerup' && distance >= width*.25;
+      const destination = commit ? width : 0;
+      const animations = [];
+      const finish = () => {
+        if (finishTransition !== finish) return;
+        finishTransition = null;
+        for (const animation of animations) animation.cancel();
+        for (const page of [incoming,outgoing]) page.style.removeProperty('transform');
+        incoming.style.removeProperty('top');
+        incoming.classList.remove('take-swipe-preview');
+        incoming.inert = false;
+        body.classList.remove('take-swipe-active');
+        if (commit && nav.isConnected) select(toInfo);
+        else incoming.hidden = true;
+      };
+      finishTransition = finish;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finish();
+        return;
+      }
+      for (const [page,offset] of [[outgoing,0],[incoming,width]]) {
+        const transform = 'translateX('+(destination-offset)*direction+'px)';
+        animations.push(page.animate([{transform:page.style.transform},{transform}],
+          {duration:220,easing:'cubic-bezier(.22,.8,.25,1)',fill:'forwards'}));
+      }
+      animations[0].onfinish = finish;
+    }
+    body.onpointerup = endSwipe;
+    body.onpointercancel = endSwipe;
+    body.onlostpointercapture = endSwipe;
     select(false);
     return details;
   }
