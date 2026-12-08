@@ -336,7 +336,7 @@
     const canControl=!karaoke||isKaraokePlayback();
     const candidate=tracks.find(track=>track.id===(song?.sourceSongId||song?.id));
     const label=candidate?(hasPlayableAccompaniment(candidate)?'开始K歌':'演唱素材准备'):'选择演唱歌曲';
-    setUiIcon($('#miniPlay'),canControl?(player.playing?'pause':'play'):'mic');
+    setUiIcon($('#miniPlay'),karaoke?'mic':(player.playing?'pause':'play'));
     $('#miniPlay').setAttribute('aria-label',canControl?(player.playing?'暂停':'播放'):label);
   }
   function openMiniKaraoke(){
@@ -987,7 +987,13 @@
     return new Date(timestamp).toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', hour12:false});
   }
   function previewRecordingRows() {
-    return native ? [] : recordingExamples.filter(row => isInLibrary(sourceSong(row)));
+    return native ? [] : recordingExamples.filter(row => isInLibrary(sourceSong(row))).map(row => {
+      if (!row.completedFile) return row;
+      try {
+        const work = JSON.parse(localStorage.getItem('karaoke-work:'+row.id));
+        return work ? {...row,work} : row;
+      } catch { return row; }
+    });
   }
   async function recordingsSheet(view = {}) {
     const body = recordingPage(view.playlist ? '已完成作品' : '我的录音', () => sheet.close(), '返回曲库');
@@ -1070,7 +1076,7 @@
         const item = button('', event => {
           const sheetScroll = sheet.scrollTop;
           const back = () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll:sheetScroll, id:row.id});
-          if (row.completedFile) completedRecording(row, event.currentTarget);
+          if (row.completedFile) completedRecording(row, event.currentTarget, back);
           else if (native) recordingTools(row, back);
           else browserRecording(row, back);
         });
@@ -1662,11 +1668,62 @@
     Object.assign(row, changes);
     onRecordingChange?.(row.id, changes, corrected);
   }
-  async function completedRecording(row, anchor) {
+  function playCompletedWork(row, file, back) {
+    const body = recordingPage(row.work?.title || row.title,back,'返回作品列表');
+    $('#toolTitle').dataset.userText = 'true';
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.style.width = '100%';
+    audio.setAttribute('aria-label','作品播放');
+    const url = URL.createObjectURL(file);
+    audio.src = url;
+    body.append(audio);
+    releaseRecordingAudio = () => {
+      audio.pause();
+      URL.revokeObjectURL(url);
+    };
+    fileAudio.pause();
+    audio.play().catch(() => { if (audio.isConnected) audio.focus(); });
+  }
+
+  function editCompletedWork(row, back) {
+    const body = recordingPage('修改基本信息',back,'返回作品列表');
+    const form = takeElement('section','take-work-form');
+    body.append(form);
+    const fields = [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']].map(([key,label]) => {
+      const field = input(form,label,row.work?.[key] ?? row[key] ?? '');
+      field.maxLength = 200;
+      return [key,field];
+    });
+    const feedback = takeElement('p','take-meta');
+    feedback.setAttribute('role','status');
+    const saveButton = action(form,'保存',async () => {
+      const work = {...row.work};
+      for (const [key,field] of fields) work[key] = field.value.trim();
+      if (!work.title) {
+        feedback.textContent = '请填写歌名';
+        fields[0][1].focus();
+        return;
+      }
+      saveButton.disabled = true;
+      try {
+        if (row.example) localStorage.setItem('karaoke-work:'+row.id,JSON.stringify(work));
+        else await (await import('./recorded-songs.js')).saveWork(row.id,work);
+        row.work = work;
+        if (form.isConnected && sheet.open) back();
+      } catch {
+        feedback.textContent = '保存失败，请重试。';
+        saveButton.disabled = false;
+      }
+    });
+    form.append(feedback);
+  }
+
+  async function completedRecording(row, anchor, back) {
     const trigger = anchor.querySelector('.take-completed-more').getBoundingClientRect();
     const shade = takeElement('div','take-work-menu-shade');
     const menu = takeElement('dialog','song-dropdown take-work-menu');
-    menu.setAttribute('aria-label',row.title+'作品操作');
+    menu.setAttribute('aria-label',(row.work?.title || row.title)+'作品操作');
     menu.setAttribute('aria-modal','true');
     const body = takeElement('div','take-work-menu-body');
     const loading = takeElement('p','','正在读取作品…');
@@ -1705,6 +1762,14 @@
       if (!menu.open) return;
       if (!file?.size) throw Error('找不到已保存的歌曲文件');
       loading.remove();
+      action(body,'播放',() => {
+        menu.close();
+        playCompletedWork(row,file,back);
+      });
+      action(body,'修改基本信息',() => {
+        menu.close();
+        editCompletedWork(row,back);
+      });
       const music = new File([file],row.completedFile,{type:file.type});
       const shareData = {files:[music]};
       if (navigator.share && navigator.canShare?.(shareData)) {
