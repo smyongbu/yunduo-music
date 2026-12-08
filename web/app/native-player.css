@@ -1470,11 +1470,6 @@
 #phoneApp .take-correct-close {position:absolute;right:5px;top:7px;width:48px;height:48px;border:0;background:transparent;color:inherit;font-size:24px}
 .take-correct-window .take-description {margin:12px 0 18px;font-size:.9rem;line-height:1.5;opacity:.82}
 #phoneApp .take-correct-window .take-run {width:100%;min-height:48px;border:0;border-radius:12px;background:#dcd9ff;color:#211d35;font-weight:600}
-#phoneApp #musicTools .take-edit-lyrics {
-  width:100%;min-height:48px;margin-top:12px;border:1px solid var(--take-line);
-  border-radius:12px;background:var(--take-surface);color:var(--take-ink);text-align:center;
-}
-#phoneApp #musicTools .take-edit-lyrics:active {background:var(--take-raised)}
 #phoneApp .take-correct-shade .take-lyrics-window[open] {
   display:flex;flex-direction:column;height:auto;max-height:78%;padding:0;overflow:hidden;
 }

@@ -482,7 +482,17 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordDelete" -> {withContext(Dispatchers.IO){karaoke.remove(args.getString("id"))};true}
                         "recordMix" -> {karaoke.mix(args.getString("id"),args.optDouble("voiceGain",.7),args.optDouble("musicGain",.7),args.optLong("offsetMs",0));true}
                         "recordPlay" -> {val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};val song=Song.Remote("K歌录音", "录音作品", "我的录音",0,Uri.fromFile(file).toString(),file.length(),"","",null,0,"","");recordingSources[song.id]=args.getString("id");remoteSongs[song.id.toString()]=song;MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true}
-                        "recordExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};saveWave(file,"K歌录音-${args.getString("id").take(8)}-${args.getString("kind")}.wav");true}
+                        "recordExport" -> {
+                            check(exportingAudio==null){"请先完成上一次保存"}
+                            val id=args.getString("id")
+                            val kind=args.getString("kind")
+                            val file=withContext(Dispatchers.IO){
+                                if(kind=="backing") karaoke.backingFile(id) else karaoke.file(id,kind)
+                            }
+                            val name=if(kind=="backing") "K歌录音-${id.take(8)}-伴奏.wav" else "K歌录音-${id.take(8)}-${kind}.wav"
+                            saveWave(file,name)
+                            true
+                        }
                         "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveWave(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
                         "library" -> refresh()
                         "importAudio" -> { audioImportMode = args.optString("mode", "copy"); require(audioImportMode in setOf("copy", "move", "link")); pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }

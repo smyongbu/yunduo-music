@@ -1310,7 +1310,7 @@
     const heading = takeElement('header','take-lyric-heading');
     heading.append(takeElement('h3','','修改歌词'),done);
     lyricsDialog.append(heading,lyricList);
-    const editLyrics = action(body,'修改歌词',() => {
+    const editLyrics = action(more,'修改歌词',() => {
       lyricList.replaceChildren();
       for (const line of lyricsForTrim(getTrim?.()).split(/\r?\n/)) appendSentence(line);
       numberSentences();
@@ -1320,7 +1320,6 @@
       lyricList.scrollTop = 0;
       done.focus({preventScroll:true});
     });
-    editLyrics.classList.add('take-edit-lyrics');
     editLyrics.setAttribute('aria-haspopup','dialog');
     lyricsDialog.onclose = () => {
       if (lyricsDialog.open) return;
@@ -1687,10 +1686,29 @@
       ];
       const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,player.getTrim,playerBox);
       details.insertBefore(more,details.querySelector('.take-export-format'));
-      action(more,'导出原声',() => {
+      const exportVoice = action(more,'导出原声',() => {
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
       });
+      const exportBacking = action(more,'导出伴奏',async () => {
+        exportBacking.disabled = true;
+        try {
+          let audio;
+          if (demoStems) audio = previewAudioBlob(row.index-12,duration);
+          else {
+            const response = await fetch(backingUrl);
+            if (!response.ok) throw Error('伴奏读取失败');
+            audio = await response.blob();
+          }
+          const extension = audio.type.includes('mpeg') ? 'mp3' : audio.type.includes('mp4') ? 'm4a' :
+            audio.type.includes('flac') ? 'flac' : audio.type.includes('ogg') ? 'ogg' :
+            audio.type.includes('webm') ? 'webm' : audio.type.includes('wav') ? 'wav' : '';
+          download(row.title+'-伴奏'+(extension ? '.'+extension : ''),audio);
+        } catch (error) { toast(error.message || '伴奏导出失败'); }
+        finally { exportBacking.disabled = !backingUrl && !demoStems; }
+      });
+      exportBacking.disabled = !backingUrl && !demoStems;
+      more.prepend(...more.querySelectorAll('.take-export-backing'),exportVoice,exportBacking);
       const remove = action(more,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => browserRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
@@ -1772,6 +1790,7 @@
       });
     }
     action(more,'导出人声',() => perform('recordExport',{id:row.id,kind:'voice'}));
+    action(more,'导出伴奏',() => perform('recordExport',{id:row.id,kind:'backing'}));
     if (row.mixed) action(more,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
     action(more,'删除录音',() => {
       const b = settingsPage('删除录音',() => recordingTools(row,back),'返回作品');

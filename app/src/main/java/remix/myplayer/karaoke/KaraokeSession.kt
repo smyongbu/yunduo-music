@@ -138,6 +138,13 @@ class KaraokeSession private constructor(private val context:Context){
   if(previous.startsWith("photo:")) coverFile(id,previous.removePrefix("photo:")).delete()
   return next
  }
+ fun backingFile(id:String):File {
+  val meta=JSONObject(File(directory(id),"record.json").readText())
+  check(meta.optString("status")=="complete") {"录音尚未保存"}
+  val file=File(meta.getString("accompaniment"))
+  check(file.isFile && file.length()>44) {"伴奏文件已不可用"}
+  return file
+ }
  fun file(id:String,kind:String):File {require(kind in setOf("voice","mix"));val file=File(directory(id),"$kind.wav");check(file.isFile&&file.length()>44){"音轨尚未保存"};return file}
  @Synchronized fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
  suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO){mixLock.lock();try{
