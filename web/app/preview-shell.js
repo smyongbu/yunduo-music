@@ -24,11 +24,13 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(!guide)return;
   // 独立预览用此链接进入开发页，开发页自身无需重复入口。
   guide.querySelector('a[href="http://127.0.0.1:17897/"]')?.closest('p')?.remove();
+  // 外壳仍复用历史预览页面，正式开发页没有演示导入页。
+  guide.querySelector('[data-state="empty"]')?.remove();
   const correction=document.createElement('button');
   correction.type='button';
   correction.textContent='歌曲修音';
   correction.onclick=()=>window.dispatchEvent(new CustomEvent('karaoke-dev-test',{detail:'recording-correction'}));
-  guide.querySelector('[data-state="empty"]').after(correction);
+  guide.querySelector('[data-state="library"]').after(correction);
   const ratioLabel = guide.querySelector('.screen-ratio');
   const navigation = ratioLabel.previousElementSibling;
   const ratios = guide.querySelector('.ratios');

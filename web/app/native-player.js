@@ -1998,7 +1998,7 @@
     if(collection){renderGroups();return}
     const songs=visibleTracks();visibleIds=songs.map(s=>s.id);visibleSongNames=visibleIds;
     syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('添加歌曲',()=>addPlaylistSongs(filter.id)),button('管理',()=>playlistActions(filter.id)))}
-    $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='打开左上角菜单，选择“导入音乐”。';$('#libraryImport').hidden=true;
+    $('#libraryEmpty').hidden=!!songs.length;$('#libraryEmpty h2').textContent=libraryScope==='history'?'还没有播放记录':'暂无歌曲';$('#libraryEmpty p').textContent='打开左上角菜单，选择“导入音乐”。';
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
@@ -3154,7 +3154,6 @@
   };
   listenOnly=!persistedMode;appRoot.classList.toggle('listen-only',listenOnly);applyPlayerMode();
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
-  $('#pick').onclick=addSongs;
   if (!native) {
     const button=$('#recordButton');
     button.textContent='跟唱评分';

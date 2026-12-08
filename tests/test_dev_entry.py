@@ -53,6 +53,7 @@ class DevEntryTests(unittest.TestCase):
         self.assertIn('previewDarkMode', text)
         self.assertNotIn('所有音频操作均为演示', text)
         self.assertNotIn('data-state="complete"', text)
+        self.assertIn('data-state="library"', text)
 
     def test_shared_frontend_is_served(self):
         status, body = self.request('/app/native-player.js')
@@ -93,6 +94,8 @@ class DevEntryTests(unittest.TestCase):
         self.assertEqual(status, 200)
         text = body.decode('utf-8')
         self.assertIn('musicPage', text)
+        self.assertIn('drawerImport', text)
+        self.assertNotIn('songsPage', text)
         self.assertNotIn('<script', text)
 
     def test_parent_traversal_is_denied(self):
