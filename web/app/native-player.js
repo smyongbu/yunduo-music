@@ -964,7 +964,7 @@
     const body = recordingPage('我的录音', () => sheet.close(), '返回曲库');
     const filters = takeElement('div','take-filters');
     filters.setAttribute('role','group');
-    filters.setAttribute('aria-label','按修音状态筛选');
+    filters.setAttribute('aria-label','筛选录音');
     const list = takeElement('div','recorded-songs','正在读取录音…');
     const layouts = takeElement('div','take-layouts');
     layouts.setAttribute('role','group');
@@ -983,7 +983,7 @@
     body.append(layouts,filters,list);
     let storedRows = [];
     let activeFilter = view.filter || 'all';
-    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','未修音'],['ready','已修音']];
+    const groups = native ? [['all','全部录音']] : [['all','全部'],['pending','未修音'],['ready','已完成作品']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
       control.append(takeElement('span','take-count'));
