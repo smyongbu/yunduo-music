@@ -1199,10 +1199,10 @@
 #phoneApp .take-detail-backdrop:has(+ #musicTools[open].recording-page:is([data-title="录音详情"],[data-title="剪辑录音"])) {
   display:block;
 }
-#phoneApp :is(.take-stage-backdrop,.take-detail-backdrop) .take-art {
+#phoneApp :is(#musicTools .take-stage-backdrop,.take-detail-backdrop) .take-art {
   position:absolute;inset:-28px;width:auto;height:auto;filter:blur(55px) saturate(1.15);opacity:.75
 }
-#phoneApp :is(.take-stage-backdrop,.take-detail-backdrop)::after {
+#phoneApp :is(#musicTools .take-stage-backdrop,.take-detail-backdrop)::after {
   content:"";position:absolute;inset:0;background:var(--stage-shade)
 }
 
