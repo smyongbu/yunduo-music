@@ -844,7 +844,6 @@
     running:'修音中', original:'仅原声', mixed:'已有混音'
   };
   const correctionJobs = new Map();
-  let showRecordingExamples = true;
   let onRecordingChange, releaseRecordingAudio;
   function clearRecordingAudio() {
     sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
@@ -992,20 +991,9 @@
       filters.append(control);
       return control;
     });
-    if (!native) {
-      const toggle = input(body,'显示模拟录音','','checkbox');
-      toggle.parentElement.classList.add('take-demo-toggle');
-      toggle.checked = showRecordingExamples;
-      toggle.onchange = () => {
-        showRecordingExamples = toggle.checked;
-        renderRows();
-      };
-    }
     function renderRows() {
       list.replaceChildren();
-      const examples = showRecordingExamples
-        ? recordingExamples.filter(row => isInLibrary(sourceSong(row)))
-        : [];
+      const examples = native ? [] : recordingExamples.filter(row => isInLibrary(sourceSong(row)));
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
       const subsets = {all:rows, pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
@@ -1065,7 +1053,7 @@
         copy.append(takeElement('strong','take-name',grouped ? (row.work?.title || label + ' ' + takeTime(row.created)) : (row.work?.title || row.title)));
         const meta = takeElement('span','take-meta');
         const stamp = (featured || bySong ? label + ' ' : '') + takeTime(row.created);
-        meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration), row.example ? '示例' : ''].filter(Boolean).join(' · ');
+        meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration)].filter(Boolean).join(' · ');
         copy.append(meta);
         const cue = takeElement('span','take-cue',takeActions[state]);
         cue.append(uiIcon('back'));
