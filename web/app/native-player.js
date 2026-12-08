@@ -340,9 +340,9 @@
     setUiIcon($('#miniPlay'),karaoke&&!song?.recordingId?'mic':(player.playing?'pause':'play'));
     $('#miniPlay').setAttribute('aria-label',canControl?(player.playing?'暂停':'播放'):label);
   }
-  function openMiniKaraoke(){
+  function openMiniKaraoke(source){
     const song=tracks.find(track=>track.id===player.song?.id);
-    if(song)return play(song.id);
+    if(song)return play(song.id,true,source);
     navigate('library');
     $('#toggleSearch').focus();
   }
@@ -2173,7 +2173,7 @@
     if(category()==='ready')songs=songs.filter(song=>song.accompaniment?.status==='ready');
     return songs;
   }
-  const preparingRows=new Set();
+  const preparationFlights=new Set();
   let lastLibraryView;
   renderLibrary = function(){
     drawLibrary();
@@ -2251,7 +2251,16 @@
     navigate('home');
     return true;
   }
-  async function play(id,open=true){if(!listenOnly){const song=tracks.find(t=>t.id===id)||player.song;if(!hasPlayableAccompaniment(song)){requestPreparation(song);return}await startKaraoke(id);return}const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});if(result!==null&&open)navigate(listenOnly?'music':'home')}
+  async function play(id,open=true,preparationSource){
+    if(!listenOnly){
+      const song=tracks.find(t=>t.id===id)||player.song;
+      if(!hasPlayableAccompaniment(song))return requestPreparation(song,preparationSource);
+      await startKaraoke(id);
+      return;
+    }
+    const result=await perform('play',{id,queue:visibleIds.length?visibleIds:tracks.map(t=>t.id)});
+    if(result!==null&&open)navigate(listenOnly?'music':'home');
+  }
   function queueSourceId(song){
     return String(song.sourceSongId??song.id);
   }
@@ -2356,17 +2365,17 @@
         toggle.disabled=false;
       }
     };
-    $('#miniOpen').onclick=()=>{
+    $('#miniOpen').onclick=event=>{
       if(!activeId)return navigate('library');
       if(listenOnly||player.song?.recordingId)return navigate('music');
       if(isKaraokePlayback())return navigate('home');
-      return openMiniKaraoke();
+      return openMiniKaraoke(event.currentTarget);
     };
-    $('#miniPlay').onclick=()=>activeId&&(listenOnly||player.song?.recordingId||isKaraokePlayback())?perform('toggle'):openMiniKaraoke();
+    $('#miniPlay').onclick=event=>activeId&&(listenOnly||player.song?.recordingId||isKaraokePlayback())?perform('toggle'):openMiniKaraoke(event.currentTarget);
     $('#musicPlay').onclick=()=>perform('toggle');
-    $('#singPlay').onclick=()=>{
+    $('#singPlay').onclick=event=>{
       if(!listenOnly&&!player.song?.sourceSongId&&!player.song?.recordingId){
-        play(player.song?.id);
+        play(player.song?.id,true,event.currentTarget);
         return;
       }
       perform('toggle');
@@ -2451,15 +2460,15 @@
       }
     }catch{status.textContent='无法读取歌曲音频。'}
   }
-  async function animatePreparationShortcut(songId){
+  async function animatePreparationShortcut(songId,origin){
     const id=String(songId);
-    const selector='[data-song-id="'+CSS.escape(id)+'"]';
-    const list=$('#libraryList');
-    const row=list.querySelector(selector);
-    if(!row?.animate || preparingRows.has(id) || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    if(preparationFlights.has(id)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const sourceElement=origin??$('#libraryList').querySelector('[data-song-id="'+CSS.escape(id)+'"]');
+    if(!sourceElement?.animate)return;
+    const targetButton=$('#libraryPage').hidden?$('#backToLibrary'):$('#libraryMenu');
     const bounds=appRoot.getBoundingClientRect();
-    const source=row.getBoundingClientRect();
-    const target=$('#libraryMenu').getBoundingClientRect();
+    const source=sourceElement.getBoundingClientRect();
+    const target=targetButton.getBoundingClientRect();
     if(!bounds.width || !source.width || !target.width)return;
     const scale=bounds.width/appRoot.offsetWidth;
     const x=source.left+source.width/2;
@@ -2473,24 +2482,29 @@
     cue.setAttribute('aria-hidden','true');
     cue.style.left=((x-bounds.left)/scale+appRoot.scrollLeft)+'px';
     cue.style.top=((y-bounds.top)/scale+appRoot.scrollTop)+'px';
-    const snapshot=row.cloneNode(true);
-    snapshot.removeAttribute('data-song-id');
-    snapshot.style.width=row.offsetWidth+'px';
-    snapshot.style.height=row.offsetHeight+'px';
-    snapshot.style.padding=getComputedStyle(row).padding;
+    const snapshot=sourceElement.matches('.library-song')?sourceElement.cloneNode(true):null;
+    if(snapshot){
+      snapshot.removeAttribute('data-song-id');
+      snapshot.style.width=sourceElement.offsetWidth+'px';
+      snapshot.style.height=sourceElement.offsetHeight+'px';
+      snapshot.style.padding=getComputedStyle(sourceElement).padding;
+      cue.append(snapshot);
+    }
     const note=uiIcon('note');
-    cue.append(snapshot,note);
+    cue.append(note);
     appRoot.append(cue);
-    preparingRows.add(id);
+    preparationFlights.add(id);
 
     try{
-      const collapse={duration:220,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
-      snapshot.animate([{opacity:1,scale:'1'},{opacity:0,scale:'.56'}],collapse);
-      note.animate([{opacity:0,offset:0},{opacity:0,offset:.45},{opacity:1,offset:1}],collapse);
-      await cue.animate([
-        {width:source.width/scale+'px',height:source.height/scale+'px',borderRadius:'6px',backgroundColor:'#1b2520'},
-        {width:'38px',height:'38px',borderRadius:'19px',backgroundColor:'#48f5a4'}
-      ],collapse).finished;
+      if(snapshot){
+        const collapse={duration:220,easing:'cubic-bezier(.45,0,.23,1)',fill:'forwards'};
+        snapshot.animate([{opacity:1,scale:'1'},{opacity:0,scale:'.56'}],collapse);
+        note.animate([{opacity:0,offset:0},{opacity:0,offset:.45},{opacity:1,offset:1}],collapse);
+        await cue.animate([
+          {width:source.width/scale+'px',height:source.height/scale+'px',borderRadius:'6px',backgroundColor:'#1b2520'},
+          {width:'38px',height:'38px',borderRadius:'19px',backgroundColor:'#48f5a4'}
+        ],collapse).finished;
+      }
 
       const frames=Array.from({length:25},(_,index)=>{
         const t=index/24;
@@ -2504,14 +2518,14 @@
         };
       });
       await cue.animate(frames,{duration:640,easing:'cubic-bezier(.28,.06,.38,1)',fill:'forwards'}).finished;
-      $('#libraryMenu svg').animate([
+      targetButton.querySelector('svg')?.animate([
         {transform:'scale(1)',color:'inherit'},
         {transform:'scale(1.2)',color:'var(--player-accent,#00e887)',offset:.35},
         {transform:'scale(1)',color:'inherit'}
       ],{duration:240,easing:'ease-out'});
     }finally{
       cue.remove();
-      preparingRows.delete(id);
+      preparationFlights.delete(id);
     }
   }
 
@@ -2562,7 +2576,6 @@
     const karaokeAction=action(body,label,async()=>{
       const current=track(song.id)||song;
       if(!hasPlayableAccompaniment(current)){
-        animatePreparationShortcut(current.id);
         sheet.close();
         requestPreparation(current);
         return;
@@ -2810,11 +2823,16 @@
     syncMiniMode();
     if (!listenOnly) for (const song of tracks) void prepareKaraokeLyrics(song);
   }
-  function requestPreparation(song){
+  function requestPreparation(song,source){
     if(!song?.id)return toast('请先选择歌曲');
     if(hasPlayableAccompaniment(song))return startKaraoke(song.id);
+    if(!native){
+      if(song.accompanimentByModel)return toast('当前模型的音轨尚未准备好');
+      if(song===previewActive||previewQueue.includes(song))return;
+      if(song.accompaniment?.status==='ready'&&song.accompaniment.simulated)return;
+    }
+    void animatePreparationShortcut(song.id,source);
     if(native)return perform('separationStart',{id:song.id});
-    if(song.accompanimentByModel)return toast('当前模型的音轨尚未准备好');
     enqueuePreview(song);
   }
   const previewQueue=[];
@@ -2839,8 +2857,6 @@
     previewQueue.forEach((song,index)=>song.accompaniment={status:'queued',position:index+1,simulated:true});
   }
   function enqueuePreview(song){
-    if(song===previewActive||previewQueue.includes(song))return;
-    if(song.accompaniment?.status==='ready'&&song.accompaniment?.simulated)return;
     song.accompaniment={status:'queued',position:previewQueue.length+1,simulated:true};
     previewQueue.push(song);
     advancePreviewQueue();
