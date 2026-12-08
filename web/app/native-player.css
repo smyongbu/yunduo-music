@@ -1261,6 +1261,7 @@
   .take-feature {
     position:relative;isolation:isolate;overflow:hidden;grid-template-columns:auto minmax(0,1fr);
     min-height:158px;gap:34px;padding:18px 19px 19px;border-radius:21px;
+    border:1px solid #ffffff38;
     color:#fff6ee;background:#22232d;
   }
   .take-feature:active {background:#22232d}
@@ -1298,6 +1299,25 @@
   &:is([data-title="录音详情"],[data-title="剪辑录音"]) #toolClose {width:48px;min-height:48px;background:transparent}
   &:is([data-title="录音详情"],[data-title="剪辑录音"]) #toolTitle {font-size:1.13rem;letter-spacing:0}
   &:is([data-title="录音详情"],[data-title="剪辑录音"]) #toolBody {margin-top:8px}
+  &[data-title="录音详情"] {
+    padding-top:6px;
+    > .row:first-child {
+      top:0;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
+      align-items:center;gap:0;min-height:52px;padding:0 clamp(14px,4.5cqw,22px);
+      background:linear-gradient(to bottom,color-mix(in srgb,var(--take-bg) 78%,transparent),transparent);
+      backdrop-filter:none;
+    }
+    #toolTitle {
+      grid-area:1 / 2;margin:0;text-align:center;font-size:1.05rem;line-height:1.35;font-weight:600;
+    }
+    #toolClose {
+      grid-area:1 / 1;display:grid;place-items:center;border-radius:50%;
+      background:radial-gradient(circle,var(--take-raised) 0 18px,transparent 19px);
+    }
+    #toolClose:active {
+      background:radial-gradient(circle,var(--take-line) 0 18px,transparent 19px);
+    }
+  }
   &[open]:has(.take-sound-page:not([hidden],.take-swipe-preview)) {
     display:flex !important;
     flex-direction:column;
