@@ -1476,9 +1476,9 @@
 }
 #phoneApp #musicTools .take-edit-lyrics:active {background:var(--take-raised)}
 #phoneApp .take-correct-shade .take-lyrics-window[open] {
-  display:flex;flex-direction:column;height:78%;padding:0;overflow:hidden;
+  display:flex;flex-direction:column;height:auto;max-height:78%;padding:0;overflow:hidden;
 }
-.take-lyric-heading {display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #8884}
+.take-lyric-heading {flex:none;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #8884}
 #phoneApp .take-lyric-heading .take-run {width:auto;padding:0 18px}
 .take-lyric-list {min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 12px}
 .take-lyric-row {display:grid;grid-template-columns:2em minmax(0,1fr);align-items:center;gap:6px;border-bottom:1px solid #8883}
