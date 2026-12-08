@@ -113,11 +113,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   }
   function stop(savePreview=false) {
     comparison.finish(savePreview);
-    if(savePreview){
-      audio.pause();
-      settings.hidden=false;
-      tune.setAttribute('aria-expanded','true');
-    }
+    if(savePreview) audio.pause();
     if (stream) showScore(true);
     take++;
     starting = false;
