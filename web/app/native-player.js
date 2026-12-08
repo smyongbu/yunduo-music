@@ -250,7 +250,7 @@
       if(event==='library')applyLibrary(data);
       if(event==='state')applyState(data);
     },
-    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-correct-window[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
+    back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-correct-window[open],.take-work-menu[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
   };
   function applyLibrary(data){tracks=data.songs||[];listRows=data.playlists||[];browserHistories=data.history||browserHistories;renderLibrary();}
   function track(id){return tracks.find(t=>t.id===id)||player.song;}
@@ -853,6 +853,7 @@
   const correctionJobs = new Map();
   let onRecordingChange, releaseRecordingAudio;
   function clearRecordingAudio() {
+    appRoot.querySelector('.take-work-menu[open]')?.close();
     sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
     appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
@@ -1048,7 +1049,7 @@
         const item = button('', event => {
           const sheetScroll = sheet.scrollTop;
           const back = () => recordingsSheet({filter:activeFilter, scroll:sheetScroll, id:row.id});
-          if (row.completedFile) completedRecording(row, back, event.currentTarget);
+          if (row.completedFile) completedRecording(row, event.currentTarget);
           else if (native) recordingTools(row, back);
           else browserRecording(row, back);
         });
@@ -1640,21 +1641,47 @@
     Object.assign(row, changes);
     onRecordingChange?.(row.id, changes, corrected);
   }
-  async function completedRecording(row, back, anchor) {
+  async function completedRecording(row, anchor) {
     const trigger = anchor.querySelector('.take-completed-more').getBoundingClientRect();
-    const body = openTool(row.title);
-    $('#toolTitle').dataset.userText = 'true';
-    sheet.classList.add('song-dropdown');
-    sheet.addEventListener('close',() => {
-      if (!sheet.open && sheet.classList.contains('song-dropdown') && sheet.dataset.title === row.title) back();
-    },{once:true});
+    const shade = takeElement('div','take-work-menu-shade');
+    const menu = takeElement('dialog','song-dropdown take-work-menu');
+    menu.setAttribute('aria-label',row.title+'作品操作');
+    menu.setAttribute('aria-modal','true');
+    const body = takeElement('div','take-work-menu-body');
     const loading = takeElement('p','','正在读取作品…');
+    loading.setAttribute('role','status');
     body.append(loading);
-    positionSongDropdown(trigger);
+    menu.append(body);
+    shade.append(menu);
+    sheet.parentElement.append(shade);
+    sheet.inert = true;
+    menu.show();
+    positionSongDropdown(trigger,menu);
+    shade.onclick = event => {
+      if (event.target === shade) menu.close();
+    };
+    menu.onclose = () => {
+      shade.remove();
+      if (!appRoot.querySelector('.take-correct-window[open],.take-work-menu[open]')) sheet.inert = false;
+      if (sheet.open && anchor.isConnected && !sheet.inert) anchor.focus({preventScroll:true});
+    };
+    menu.onkeydown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        menu.close();
+      }
+      if (event.key === 'Tab') {
+        const buttons = [...body.querySelectorAll('button:not(:disabled)')];
+        if (!buttons.length || (event.shiftKey ? event.target === buttons[0] : event.target === buttons.at(-1))) {
+          event.preventDefault();
+          (event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+        }
+      }
+    };
     try {
       const file = row.example ? previewAudioBlob(row.index,row.duration) :
         await (await import('./recorded-songs.js')).loadVoice(row.id);
-      if (!loading.isConnected || !sheet.open || !sheet.classList.contains('song-dropdown')) return;
+      if (!menu.open) return;
       if (!file?.size) throw Error('找不到已保存的歌曲文件');
       loading.remove();
       const music = new File([file],row.completedFile,{type:file.type});
@@ -1668,7 +1695,7 @@
         });
       }
       action(body,'导出',() => download(music.name,music));
-      positionSongDropdown(trigger);
+      positionSongDropdown(trigger,menu);
       body.querySelector('button').focus({preventScroll:true});
     } catch (error) {
       loading.textContent = error.message || '作品读取失败';
@@ -2389,14 +2416,14 @@
     body.querySelector('button').focus({preventScroll:true});
   }
 
-  function positionSongDropdown(trigger) {
-    const layer = sheet.parentElement.getBoundingClientRect();
-    const scale = layer.height / sheet.parentElement.clientHeight;
+  function positionSongDropdown(trigger, menu = sheet) {
+    const layer = menu.parentElement.getBoundingClientRect();
+    const scale = layer.height / menu.parentElement.clientHeight;
     const below = (trigger.bottom - layer.top) / scale;
-    const above = (trigger.top - layer.top) / scale - sheet.offsetHeight;
-    const position = below + sheet.offsetHeight <= sheet.parentElement.clientHeight - 8 ? below : above;
-    sheet.style.setProperty('--song-menu-top', position + 'px');
-    sheet.style.setProperty('--song-menu-right', (layer.right - trigger.right) / layer.width * 100 + '%');
+    const above = (trigger.top - layer.top) / scale - menu.offsetHeight;
+    const position = below + menu.offsetHeight <= menu.parentElement.clientHeight - 8 ? below : above;
+    menu.style.setProperty('--song-menu-top', position + 'px');
+    menu.style.setProperty('--song-menu-right', (layer.right - trigger.right) / layer.width * 100 + '%');
   }
 
   function createPlaylist(songIds){
