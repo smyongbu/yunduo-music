@@ -511,6 +511,14 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "toggle" -> { command(Command.PLAY_PAUSE); true }
                         "pause" -> { command(Command.PAUSE); true }
+                        "stopPlayback" -> {
+                            karaoke.stop()
+                            MusicServiceRemote.service?.let { service ->
+                                service.playback.pause()
+                                service.removeFromQueue(service.playback.getPlaylist().map { it.id })
+                            }
+                            true
+                        }
                         "background" -> { moveTaskToBack(true); true }
                         "exit" -> { command(Command.CLOSE_NOTIFY); moveTaskToBack(true); true }
                         "next" -> { command(Command.SKIP_TO_NEXT); true }

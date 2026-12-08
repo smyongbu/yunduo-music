@@ -347,12 +347,13 @@
     if (selectedLyric && (player.song?.id !== data.song?.id || ['starting','recording'].includes(data.karaoke?.status))) clearLyricPreview();
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     practice?.setReferenceArtist(song?.artist);
-    if(song?.id && song.id!=='-1' && song.id!=='0')activeId=song.id;
+    activeId=song?.id && song.id!=='-1' && song.id!=='0' ? song.id : '';
     syncCurrentSong();
     playing=!!data.playing; clearInterval(playTimer);
     if(data.separation)updateSeparation(data.separation);
     const duration=Math.max(0,Number(data.duration||song?.duration)||0),position=Math.max(0,Number(data.position)||0);
-    if(song?.title){$('#singTitle').textContent=song.title;$('#miniTitle').textContent=song.title;$('#musicTitle').textContent=song.title;}
+    const title=song?.title || '尚未选择歌曲';
+    $('#singTitle').textContent=title;$('#miniTitle').textContent=title;$('#musicTitle').textContent=title;
     $('#miniMeta').textContent=[song?.artist,song?.album].filter(Boolean).join(' · ');
     syncMiniMode();
     $('#musicArtist').textContent=song?.artist||'未知歌手';$('#musicAlbum').textContent=song?.album||'未知专辑';
@@ -2104,16 +2105,26 @@
   }
   function installControls(){
     $('#songSearch').oninput=()=>renderLibrary();
-    $('#karaokeModeToggle').onclick=()=>{
-      setKaraokeMode(listenOnly);
-      save();
+    $('#karaokeModeToggle').onclick=async event=>{
+      const toggle=event.currentTarget;
+      const enable=listenOnly;
+      toggle.disabled=true;
+      try {
+        if(!native)await browserLibraryReady;
+        if(await perform('stopPlayback')===null)return;
+        setKaraokeMode(enable);
+        save();
+      } finally {
+        toggle.disabled=false;
+      }
     };
     $('#miniOpen').onclick=()=>{
+      if(!activeId)return navigate('library');
       if(listenOnly)return navigate('music');
       if(isKaraokePlayback())return navigate('home');
       return openMiniKaraoke();
     };
-    $('#miniPlay').onclick=()=>listenOnly||isKaraokePlayback()?perform('toggle'):openMiniKaraoke();
+    $('#miniPlay').onclick=()=>activeId&&(listenOnly||isKaraokePlayback())?perform('toggle'):openMiniKaraoke();
     $('#musicPlay').onclick=()=>perform('toggle');
     $('#singPlay').onclick=()=>{
       if(!listenOnly&&!player.song?.sourceSongId&&!player.song?.recordingId){
@@ -3008,6 +3019,22 @@
       case 'play':{const song=track(args.id);const accompaniment=action==='separationPlay';const url=accompaniment?song?.accompaniment?.url:song?.url;if(!url)throw Error('请先导入本机音频');setGuideSource(accompaniment?song.accompaniment?.vocalsUrl:null);activeId=song.id;queue=(args.queue||(accompaniment?[song.id]:tracks.map(s=>s.id))).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);fileAudio._lyric=song.lyric||[];lyricOffset=song.lyricOffset||0;fileAudio._sourceSongId=accompaniment?song.id:null;fileAudio._karaokeBackingUrl=accompaniment?url:null;fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';fileAudio.src=url;await fileAudio.play();browserHistories=browserHistories.filter(h=>h.id!==song.id);browserHistories.unshift({id:song.id,at:Date.now(),count:1});if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:song.title,artist:song.artist,album:song.album});save();return true;}
       case 'toggle':if(!fileAudio.src)throw Error('请先选择一首导入歌曲');if(fileAudio.paused)await fileAudio.play();else fileAudio.pause();return true;
       case 'pause':fileAudio.pause();return true;
+      case 'stopPlayback':{
+        fileAudio.pause();
+        fileAudio.removeAttribute('src');
+        fileAudio.load();
+        fileAudio._lyric=[];
+        fileAudio._sourceSongId=null;
+        fileAudio._karaokeBackingUrl=null;
+        fileAudio._karaokeTrack=null;
+        activeId='';
+        queue=[];
+        lyricOffset=0;
+        setGuideSource('');
+        if('mediaSession' in navigator)navigator.mediaSession.metadata=null;
+        browserState();
+        return true;
+      }
       case 'seek':fileAudio.currentTime=Math.max(0,Math.min(fileAudio.duration||0,args.seconds));return true;
       case 'next':case 'previous':{if(!queue.length)throw Error('队列为空');let index=queue.findIndex(t=>t.id===activeId);index=browserMode===1?Math.floor(Math.random()*queue.length):(index+(action==='next'?1:-1)+queue.length)%queue.length;return browserRequest(fileAudio._sourceSongId?'separationPlay':'play',{id:queue[index].id,queue:queue.map(t=>t.id)});}
       case 'mode':browserMode=(browserMode+1)%3;browserState();save();return true;
