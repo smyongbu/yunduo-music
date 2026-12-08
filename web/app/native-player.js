@@ -216,8 +216,10 @@
   musicCredits.append($('#musicArtist'), $('#musicAlbum'));
   $('.music-header > span').remove();
   $('.music-progress').before($('.music-info'));
-  $('#musicBack').setAttribute('aria-label','返回曲库');
-  $('#musicBack').replaceChildren(uiIcon('back'));
+  for (const back of [$('#musicBack'), $('#backToLibrary')]) {
+    back.setAttribute('aria-label','返回曲库');
+    back.replaceChildren(uiIcon('back'));
+  }
   const musicViews=document.createElement('div');
   musicViews.className='music-views';
   const coverButton=button('封面',()=>showMusicView(false));
@@ -2839,7 +2841,7 @@
       }
       appRoot.style.setProperty('--lyric-font-scale',webSettings.fontScale);
       appRoot.querySelectorAll('button,h1,h2,h3,p,label,small,output,select').forEach(el=>{
-        if(el.matches('#homePage.scoring-stage .mode button,#homePage .stage-tool,.lyrics[data-style=apple] p,#musicLyricPanel button,#lyricPlayhead,#musicTitle,#musicArtist,#musicAlbum')) {
+        if(el.matches('#toolTitle,#homePage.scoring-stage .mode button,#homePage .stage-tool,.lyrics[data-style=apple] p,#musicLyricPanel button,#lyricPlayhead,#musicTitle,#musicArtist,#musicAlbum')) {
           el.style.removeProperty('font-size');
           return;
         }
