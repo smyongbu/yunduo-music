@@ -314,7 +314,7 @@
   display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:8px 12px;
   align-items:center; padding:10px 4px; border-bottom:1px solid #80808026;
 }
-#phoneApp #musicTools {
+#phoneApp :is(#musicTools,.take-detail-backdrop) {
   .take-art {--sleeve:48px;display:block;position:relative;width:var(--sleeve);height:var(--sleeve);flex:none;isolation:isolate}
   .take-sleeve {
     position:absolute;inset:0;z-index:1;border-radius:11px;
@@ -1192,6 +1192,20 @@
   --take-blue:#514180;
   --take-blue-surface:#eee8ff;
 }
+#phoneApp .phone-dialog-layer > .take-detail-backdrop {
+  position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;display:none;
+  background:#171923;
+}
+#phoneApp .take-detail-backdrop:has(+ #musicTools[open].recording-page:is([data-title="录音详情"],[data-title="剪辑录音"])) {
+  display:block;
+}
+#phoneApp :is(.take-stage-backdrop,.take-detail-backdrop) .take-art {
+  position:absolute;inset:-28px;width:auto;height:auto;filter:blur(55px) saturate(1.15);opacity:.75
+}
+#phoneApp :is(.take-stage-backdrop,.take-detail-backdrop)::after {
+  content:"";position:absolute;inset:0;background:var(--stage-shade)
+}
+
 #phoneApp #musicTools.recording-page {
   & > .row:first-child {
     background:var(--take-bg);color:var(--take-ink);z-index:3;min-height:60px;gap:6px;
@@ -1259,8 +1273,8 @@
   .take-row[data-state=failed] .take-cue,.take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
   .take-row[data-state=running] .take-cue,.take-badge[data-state=running] {background:var(--take-blue-surface);color:var(--take-blue)}
   .take-feature {
-    position:relative;isolation:isolate;overflow:hidden;grid-template-columns:auto minmax(0,1fr);
-    min-height:158px;gap:34px;padding:18px 19px 19px;border-radius:21px;
+    position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1fr) auto;
+    min-height:158px;gap:10px;padding:18px 36px 19px 19px;border-radius:21px;
     border:1px solid #ffffff38;
     color:#fff6ee;background:#22232d;
   }
@@ -1283,11 +1297,9 @@
     --take-peach:var(--stage-progress);--take-peach-ink:#211d35;
     --take-blue:#dedaff;--take-blue-surface:#ada5ff24;
     --take-glass-header:#17192355;--take-dialog:#262733f5;
-    isolation:isolate;padding-inline:clamp(14px,4.5cqw,22px);
+    z-index:1;isolation:isolate;background:transparent;padding-inline:clamp(14px,4.5cqw,22px);
   }
   .take-stage-backdrop {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;mask-image:linear-gradient(#000 84%,transparent)}
-  .take-stage-backdrop .take-art {position:absolute;inset:-28px;width:auto;height:auto;filter:blur(55px) saturate(1.15);opacity:.75}
-  .take-stage-backdrop::after {content:"";position:absolute;inset:0;background:var(--stage-shade)}
   .take-feature .take-stage-backdrop {mask-image:none}
   .take-feature .take-stage-backdrop .take-art {inset:-40px;filter:blur(25px) saturate(1.15)}
   .take-feature .take-stage-backdrop::after {background:var(--stage-shade),#14191e38}
@@ -1349,7 +1361,7 @@
   .clip-preview-rail::after {left:var(--to)}
   &[open][data-title="剪辑录音"] {display:flex !important;flex-direction:column;overflow:hidden}
   &[data-title="剪辑录音"] #toolBody {display:flex;flex:1 1 0;min-height:0;padding-bottom:12px;flex-direction:column}
-  &[data-title="剪辑录音"] #toolBody > :not(.clip-editor,.take-stage-backdrop) {display:none}
+  &[data-title="剪辑录音"] #toolBody > :not(.clip-editor) {display:none}
   .clip-editor {flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto auto auto;width:100%;min-height:0}
   .clip-editor:has(> .clip-selected-lyrics[hidden]) {grid-template-rows:minmax(0,1fr) auto auto}
   .clip-lyrics [role=button] {cursor:pointer}
@@ -1479,11 +1491,14 @@
   .take-export-choices label:has(:checked) {background:var(--take-raised)}
 }
 
+#phoneApp[data-ui-theme="light"] .phone-dialog-layer > .take-detail-backdrop {
+  background:#f3f3f8;
+  --stage-shade:linear-gradient(155deg,#f3f3f8ae,#f3f3f8c9 48%,#f3f3f8);
+}
 #phoneApp[data-ui-theme="light"] #musicTools.recording-page:is([data-title="录音详情"],[data-title="剪辑录音"]) {
   --take-bg:#f3f3f8;--take-surface:#ffffff78;--take-raised:#e7e6ef;
   --take-ink:#22212e;--take-muted:#525160;--take-line:#45425238;
   --take-mint:#514589;--take-mint-surface:#e1dcf8;--take-peach:#514589;--take-peach-ink:#fff;
-  --stage-shade:linear-gradient(155deg,#f3f3f8ae,#f3f3f8c9 48%,#f3f3f8);
   .take-plot i {background:color-mix(in srgb,var(--player-accent,#00e887) 65%,#202329)}
   --lyric-active:#22212e;--lyric-inactive:#656371;
   --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;

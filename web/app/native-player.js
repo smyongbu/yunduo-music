@@ -847,6 +847,7 @@
   let showRecordingExamples = true;
   let onRecordingChange, releaseRecordingAudio;
   function clearRecordingAudio() {
+    sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
     appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
     releaseRecordingAudio?.();
@@ -1075,7 +1076,7 @@
           const backdrop = takeElement('span','take-stage-backdrop');
           backdrop.setAttribute('aria-hidden','true');
           backdrop.append(takeArtwork(row));
-          item.append(backdrop,takeArtwork(row,true),copy);
+          item.append(backdrop,copy,takeArtwork(row,true));
         } else {
           item.append(takeArtwork(row),copy,cue);
         }
@@ -1126,7 +1127,7 @@
     const toggle = button('',() => native ? changeCover('pick') : file.click());
     toggle.className = 'take-cover-toggle';
     toggle.setAttribute('aria-label','更换封面');
-    const backdrop = takeElement('div','take-stage-backdrop');
+    const backdrop = takeElement('div','take-detail-backdrop');
     backdrop.setAttribute('aria-hidden','true');
     function refreshArtwork() {
       toggle.replaceChildren(takeArtwork(row),takeElement('span','take-cover-caption','换封面'));
@@ -1205,7 +1206,8 @@
     header.append(takeArtwork({...row,customCover:''}),copy);
     deck.setAttribute('aria-label','原曲信息');
     deck.append(header);
-    body.append(backdrop,deck);
+    sheet.before(backdrop);
+    body.append(deck);
     return editor;
   }
   function recordingEditors(body, sound, pause) {
