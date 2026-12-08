@@ -1213,19 +1213,30 @@
     nav.setAttribute('aria-label','录音编辑页面');
     const details = takeElement('section','take-info-page');
     details.hidden = true;
+    const indicator = takeElement('span','take-editor-indicator');
+    indicator.setAttribute('aria-hidden','true');
+    const indicatorTransform = progress =>
+      'translateX(calc((100% + var(--take-editor-gap)) * '+progress+'))';
+    let swipe;
+    let finishTransition;
     const select = info => {
       if (info) pause?.();
       sound.hidden = info;
       details.hidden = !info;
       audioButton.setAttribute('aria-pressed',String(!info));
       infoButton.setAttribute('aria-pressed',String(info));
+      indicator.style.transform = indicatorTransform(Number(info));
     };
-    const audioButton = button('编辑声音',() => select(false));
-    const infoButton = button('歌曲信息',() => select(true));
-    nav.append(audioButton,infoButton);
+    const choose = info => {
+      if (swipe?.incoming) return;
+      finishTransition?.();
+      select(info);
+    };
+    const audioButton = button('编辑声音',() => choose(false));
+    const infoButton = button('歌曲信息',() => choose(true));
+    nav.append(indicator,audioButton,infoButton);
     body.append(nav,sound,details);
-    let swipe;
-    let finishTransition;
+    const swipeTabPosition = (toInfo,progress) => toInfo ? progress : 1-progress;
     body.onpointerdown = event => {
       if (!nav.isConnected || sheet.dataset.title !== '录音详情' || !event.isPrimary || event.button !== 0 ||
           event.target.closest('button,input,textarea,select,label,a,[contenteditable]')) return;
@@ -1254,10 +1265,11 @@
         incoming.style.top = nav.offsetTop+nav.offsetHeight+'px';
         body.setPointerCapture(event.pointerId);
       }
-      const {incoming,outgoing,width,scale,direction} = swipe;
+      const {incoming,outgoing,toInfo,width,scale,direction} = swipe;
       swipe.distance = Math.min(width,Math.max(0,x*scale*direction));
       outgoing.style.transform = 'translateX('+swipe.distance*direction+'px)';
       incoming.style.transform = 'translateX('+(swipe.distance-width)*direction+'px)';
+      indicator.style.transform = indicatorTransform(swipeTabPosition(toInfo,swipe.distance/width));
     };
     function endSwipe(event) {
       if (swipe?.id !== event.pointerId) return;
@@ -1284,10 +1296,14 @@
         finish();
         return;
       }
-      for (const [page,offset] of [[outgoing,0],[incoming,width]]) {
-        const transform = 'translateX('+(destination-offset)*direction+'px)';
-        animations.push(page.animate([{transform:page.style.transform},{transform}],
-          {duration:220,easing:'cubic-bezier(.22,.8,.25,1)',fill:'forwards'}));
+      const timing = {duration:220,easing:'cubic-bezier(.22,.8,.25,1)',fill:'forwards'};
+      const targets = [
+        [outgoing,'translateX('+destination*direction+'px)'],
+        [incoming,'translateX('+(destination-width)*direction+'px)'],
+        [indicator,indicatorTransform(swipeTabPosition(toInfo,destination/width))]
+      ];
+      for (const [element,transform] of targets) {
+        animations.push(element.animate([{transform:element.style.transform},{transform}],timing));
       }
       animations[0].onfinish = finish;
     }
