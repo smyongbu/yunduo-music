@@ -1340,13 +1340,12 @@
       radio.onchange = () => {
         exportFormat = format;
         localStorage.setItem(formatKey,format);
-        if (!publish.disabled) publish.textContent = exportLabel();
       };
       label.append(radio,document.createTextNode(format.toUpperCase()));
       choices.append(label);
     }
     formatGroup.append(choices);
-    const exportLabel = () => '生成歌曲（'+exportFormat.toUpperCase()+'）';
+    const saveLabel = '完成保存';
     const body=takeElement('section','take-work-form');
     const identity=takeElement('div','take-work-identity');
     identity.append(editor);
@@ -1521,7 +1520,7 @@
       autoSave();
     });
     trimSource?.addEventListener('take-trim-change',autoSave);
-    const publish=action(exportArea,exportLabel(),async()=>{
+    const publish=action(exportArea,saveLabel,async()=>{
       const format = exportFormat;
       publish.disabled=true;
       publish.textContent='正在生成音乐文件…';
@@ -1573,7 +1572,7 @@
         feedback.textContent=message;
       }
       finally {
-        publish.textContent=exportLabel();
+        publish.textContent=saveLabel;
         publish.disabled=false;
       }
     });
