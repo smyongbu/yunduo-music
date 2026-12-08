@@ -27,10 +27,26 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var job:Job?=null
  @Volatile private var reserved=false
  @Volatile private var capture:AudioRecord?=null
+ @Volatile var microphoneDelayMs=0
+ @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
+ fun setMonitor(preset:String,reverb:Double,enabled:Boolean) {
+  val tone=when(preset) {
+   "natural" -> KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0)
+   "warm" -> KaraokeMonitor.Tone(3.0,-1.5,-22.0,2.4)
+   "bright" -> KaraokeMonitor.Tone(-2.0,3.0,-21.0,2.6)
+   "ktv" -> KaraokeMonitor.Tone(1.0,1.0,-24.0,3.0)
+   else -> error("未知调音预设")
+  }
+  require(reverb in 0.0..1.0){"混响强度无效"}
+  monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled)
+ }
  @Volatile private var state=JSONObject().put("status","idle")
  @Volatile private var reference=emptyList<Pair<Double,Double>>()
  @Volatile private var referenceKey=""
  @Volatile private var referenceStatus=""
+ @Volatile private var referenceEngine=""
+ @Volatile private var analysis = Analysis(0L, DoubleArray(0), emptyList())
+ private data class Analysis(val revision:Long, val rms:DoubleArray, val notes:List<Pair<Double,Double>>, val hop:Double=.01)
  private var referenceJob:Job?=null
  private val pitches=ArrayDeque<Pair<Double,Double>>()
  var onDone:(()->Unit)?=null
@@ -49,10 +65,68 @@ class KaraokeSession private constructor(private val context:Context){
  fun isRecording()=reserved||job?.isActive==true
  fun snapshot(position:Double):JSONObject {
   val data=JSONObject(state.toString())
-  data.put("reference",JSONArray(reference.filter{it.first>=position-8&&it.first<=position+8}.map{JSONArray(listOf(it.first,it.second))}))
+  data.put("analysisRevision",analysis.revision)
   data.put("referenceStatus",referenceStatus)
-  synchronized(pitches){data.put("pitches",JSONArray(pitches.map{JSONArray(listOf(it.first,it.second))}))}
+  data.put("referenceEngine",referenceEngine)
+  synchronized(pitches){data.put("pitches",JSONArray(pitches.filter{it.first in position-8..position+8}.map{JSONArray(listOf(it.first,it.second))}))}
   return data
+ }
+ fun analysisFor(revision:Long):JSONObject {
+  val current=analysis
+  check(current.revision==revision){"音准数据正在更新"}
+  return JSONObject()
+   .put("rms",JSONArray(current.rms.map { round(it*100_000)/100_000 }))
+   .put("hop",current.hop)
+   .put("pitches",JSONArray(current.notes.map { JSONArray(listOf(it.first,it.second)) }))
+ }
+
+ private suspend fun measureVocalLevel(vocals:File):DoubleArray = RandomAccessFile(vocals,"r").use{file->
+  val coroutine=currentCoroutineContext()
+  val frames=((file.length()-44)/4).coerceAtLeast(0)
+  val window=2205
+  val samples=DoubleArray(((frames+window-1)/window).toInt())
+  val bytes=ByteArray(window*4)
+  val pcm=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+  file.seek(44)
+  for(i in samples.indices){
+   coroutine.ensureActive()
+   val count=min(window.toLong(),frames-i.toLong()*window).toInt()
+   file.readFully(bytes,0,count*4)
+   pcm.position(0)
+   var power=0.0
+   repeat(count){
+    val value=(pcm.short.toInt()+pcm.short.toInt())/65536.0
+    power+=value*value
+   }
+   samples[i]=sqrt(power/count)
+  }
+  samples
+ }
+
+ private suspend fun estimateReference(vocals:File):List<Pair<Double,Double>> = RandomAccessFile(vocals,"r").use{file->
+  val job=currentCoroutineContext()
+  val frames=(file.length()-44)/4
+  val window=2205
+  val bytes=ByteArray(window*4)
+  val pcm=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+  val mono=ShortArray(window/4)
+  val notes=mutableListOf<Pair<Double,Double>>()
+  file.seek(44)
+  for(frame in 0L until frames step window.toLong()){
+   job.ensureActive()
+   val sourceCount=min(window.toLong(),frames-frame).toInt()
+   file.readFully(bytes,0,sourceCount*4)
+   pcm.position(0)
+   val count=sourceCount/4
+   repeat(count){i->
+    var sum=0
+    repeat(8){sum+=pcm.short.toInt()}
+    mono[i]=(sum/8).toShort()
+   }
+   val hz=AudioMath.pitch(mono,count,11025).hz
+   if(hz>0)notes.add(frame/44100.0 to hz)
+  }
+  notes
  }
  @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>,source:JSONObject=JSONObject()):String {
   check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
@@ -68,6 +142,7 @@ class KaraokeSession private constructor(private val context:Context){
    val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());var frames=0L
    val cues=meta.getJSONArray("lyricTimes")
    val scoring=KaraokeNoteScore(reference,(0 until cues.length()).map{cues.getDouble(it)})
+   val monitor=KaraokeMonitor()
    var score:JSONObject?=null
    try {
     val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);check(minimum>0){"设备不支持录音采样率"}
@@ -76,12 +151,14 @@ class KaraokeSession private constructor(private val context:Context){
     val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
      while(!stopping.get()){
       val n=recorder.read(input,0,input.size);if(n<=0){if(stopping.get())break;error("录音读取失败")}
+      runCatching{monitor.write(input,n,monitorSettings)}.onFailure{monitor.close()}
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
       val pitch=AudioMath.pitch(input,n)
-      scoring.capture(meta.getDouble("offset")+(frames-n)/44100.0,pitch.hz)
+      val sampleTime=meta.getDouble("offset")+(frames-n)/44100.0-microphoneDelayMs/1000.0
+      scoring.capture(sampleTime,pitch.hz)
       if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
-      if(pitch.hz>0)synchronized(pitches){pitches.addLast(meta.getDouble("offset")+frames/44100.0 to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
+      if(pitch.hz>0&&sampleTime>=0)synchronized(pitches){pitches.addLast(sampleTime to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
       state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
       check(frames<44100L*3600){"已达到一小时录音上限"}
      }
@@ -92,10 +169,15 @@ class KaraokeSession private constructor(private val context:Context){
     state=JSONObject().put("status","complete").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("noteScore",score)
     android.util.Log.i("K歌录音正常","录音已保存")
    }catch(e:Throwable){state=JSONObject().put("status","failed").put("id",id).put("error",e.message?:"录音失败");android.util.Log.e("K歌录音错误",e.javaClass.simpleName)}
-   finally{runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
+   finally{monitor.close();runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
   }
  }
  fun stop(){stopping.set(true)}
+ fun clearTakeFeedback() {
+  check(!isRecording()){"请先停止并保存录音"}
+  synchronized(pitches){pitches.clear()}
+  state=JSONObject().put("status","idle")
+ }
  private fun directory(id:String):File {require(id.matches(Regex("[a-f0-9-]{36}"))){"录音编号无效"};return File(root,id)}
  private fun atomicMeta(dir:File,meta:JSONObject){val part=File(dir,"record.json.part");part.writeText(meta.toString());check(part.renameTo(File(dir,"record.json")))}
  fun list():JSONArray=JSONArray(root.listFiles().orEmpty().filter{it.isDirectory}.mapNotNull{dir->runCatching{JSONObject(File(dir,"record.json").readText()).takeIf{it.optString("status")=="complete"&&File(dir,"voice.wav").isFile}?.apply{remove("accompaniment");put("mixed",File(dir,"mix.wav").isFile)}}.getOrNull()}.sortedByDescending{it.optLong("created")})
@@ -172,12 +254,20 @@ class KaraokeSession private constructor(private val context:Context){
   referenceJob?.cancel()
   referenceKey=key
   reference=emptyList()
+  analysis=Analysis(analysis.revision+1,DoubleArray(0),emptyList())
   referenceStatus="正在准备 RMVPE 音高"
+  referenceEngine=""
   referenceJob=scope.launch {referenceLock.withLock {
    try {
-    val cached=File(vocals.parentFile,"pitch-rmvpe-${RmvpeReference.VERSION}-${vocals.length()}-${vocals.lastModified()}.json")
+    val levels=measureVocalLevel(vocals)
+    ensureActive()
+    synchronized(this@KaraokeSession) {
+     if(referenceKey==key)analysis=Analysis(analysis.revision+1,levels,emptyList())
+    }
+    val rmvpe=RmvpeReference(context)
+    val cached=File(vocals.parentFile,"pitch-rmvpe-${rmvpe.cacheVersion}-${vocals.length()}-${vocals.lastModified()}.json")
     val data=runCatching{JSONArray(cached.readText())}.getOrNull()?:run{
-     val rows=RmvpeReference(context).analyze(vocals){message->
+     val rows=rmvpe.analyze(vocals){message->
       if(referenceKey==key)referenceStatus=message
      }
      ensureActive()
@@ -187,18 +277,41 @@ class KaraokeSession private constructor(private val context:Context){
      rows
     }
     ensureActive()
-    if(referenceKey==key){
-     reference=(0 until data.length()).map{val row=data.getJSONArray(it);row.getDouble(0) to row.getDouble(1)}
-     referenceStatus=if(reference.isEmpty())"RMVPE 未检测到有效音高" else ""
+    val notes=(0 until data.length()).map{val row=data.getJSONArray(it);row.getDouble(0) to row.getDouble(1)}
+    synchronized(this@KaraokeSession) {
+     if(referenceKey==key){
+      reference=notes
+      analysis=Analysis(analysis.revision+1,levels,notes)
+      referenceStatus=if(notes.isEmpty())"RMVPE 未检测到有效音高" else ""
+      referenceEngine="RMVPE"
+     }
     }
    } catch(cancelled:CancellationException){
     throw cancelled
    } catch(error:Exception){
-    if(referenceKey==key){
-     referenceStatus="RMVPE 音高准备失败，重新进入演唱可重试"
-     referenceKey=""
-    }
     android.util.Log.e("K歌音高错误",error.javaClass.simpleName)
+    if(referenceKey!=key)return@withLock
+    referenceStatus="正在计算本地备用音高"
+    try {
+     val notes=estimateReference(vocals)
+     ensureActive()
+     synchronized(this@KaraokeSession) {
+      if(referenceKey==key){
+       reference=notes
+       analysis=Analysis(analysis.revision+1,analysis.rms,notes,.05)
+       referenceStatus=if(notes.isEmpty())"未检测到可评分的原唱音高" else ""
+       referenceEngine="本地备用音高"
+      }
+     }
+    } catch(cancelled:CancellationException){
+     throw cancelled
+    } catch(fallbackError:Exception){
+     if(referenceKey==key){
+      referenceStatus="无法准备参考音高，仍可播放和录音"
+      referenceKey=""
+     }
+     android.util.Log.e("K歌音高错误",fallbackError.javaClass.simpleName)
+    }
    }
   }}
  }

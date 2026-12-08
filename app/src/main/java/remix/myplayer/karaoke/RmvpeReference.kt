@@ -18,6 +18,11 @@ import kotlin.math.*
 /** RMVPE 参考旋律在后台预计算，每帧间隔 10 毫秒。 */
 internal class RmvpeReference(context: Context) {
     private val folder = File(context.noBackupFilesDir, "resource-packs/rmvpe/$VERSION")
+    private val installedExport by lazy {
+        File(context.noBackupFilesDir, "resource-packs/rmvpe/$EXPORT_VERSION/rmvpe.onnx")
+            .takeIf { valid(it, EXPORT_SIZE, EXPORT_SHA256) }
+    }
+    val cacheVersion: String get() = if (installedExport != null) EXPORT_VERSION else VERSION
 
     suspend fun analyze(vocals: File, status: (String) -> Unit): JSONArray {
         val model = modelFile(status)
@@ -80,6 +85,7 @@ internal class RmvpeReference(context: Context) {
     }
 
     private suspend fun modelFile(status: (String) -> Unit): File {
+        installedExport?.let { return it }
         check(folder.isDirectory || folder.mkdirs()) { "无法创建 RMVPE 模型目录" }
         val target = File(folder, "rmvpe.onnx")
         if (valid(target)) return target
@@ -130,8 +136,8 @@ internal class RmvpeReference(context: Context) {
         return target
     }
 
-    private fun valid(file: File): Boolean {
-        if (file.length() != SIZE) return false
+    private fun valid(file: File, size: Long = SIZE, sha256: String = SHA256): Boolean {
+        if (file.length() != size) return false
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
             val buffer = ByteArray(131072)
@@ -141,7 +147,7 @@ internal class RmvpeReference(context: Context) {
                 digest.update(buffer, 0, count)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == SHA256
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == sha256
     }
 
     private external fun create(modelPath: String): Long
@@ -154,6 +160,9 @@ internal class RmvpeReference(context: Context) {
         private const val MIB = 1048576
         private const val SIZE = 185845903L
         private const val SHA256 = "648e1a7bf3795f39498841d35c2a100ab4997c045e7d5ed555b02aef0f3dfa32"
+        private const val EXPORT_VERSION = "beb93afb92c26f6e"
+        private const val EXPORT_SIZE = 361969528L
+        private const val EXPORT_SHA256 = "beb93afb92c26f6e11cf523a537602191b25f11cdf0feef34a25980bd4426f5f"
         private const val URL_STRING = "https://huggingface.co/Scicom-intl/rmvpe-onnx/resolve/df25b8a1296f183d0bd8ddabeb616f0dcbf26d54/rmvpe.onnx"
         init { System.loadLibrary("karaoke_separation") }
     }

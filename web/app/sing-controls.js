@@ -1,0 +1,18 @@
+import { vocalPresets } from './sing-comparison.js';
+
+export function mountStageControls(page) {
+  const bar=page.querySelector('.playback-bar');
+  const tune=document.createElement('button'), retry=document.createElement('button');
+  tune.className='stage-tool tune'; tune.textContent='调音'; tune.setAttribute('aria-expanded','false');
+  retry.className='stage-tool retry'; retry.textContent='重唱';
+  tune.hidden=retry.hidden=true;
+  const settings=document.createElement('section');
+  settings.className='latency-popover'; settings.hidden=true;
+  settings.innerHTML=`<div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
+      `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
+    ).join('')}</div>
+    <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
+    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>`;
+  bar.append(tune,retry,settings);
+  return {tune,retry,settings};
+}

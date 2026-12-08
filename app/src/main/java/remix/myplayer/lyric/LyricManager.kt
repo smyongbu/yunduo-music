@@ -465,21 +465,26 @@ class LyricManager @Inject constructor(
     }
   }
 
-  fun updateLyrics(song: Song, provider: ILyricsProvider? = null): Job? {
+  fun updateLyrics(song: Song, provider: ILyricsProvider? = null, preserve: Boolean = false): Job? {
     if (!song.valid()) {
       return null
     }
     updateLyricsJob?.cancel()
     updateLyricsJob = launch(Dispatchers.IO) {
       updateMutex.withLock {
-        lyrics = null
-        _currentNextLyricsLine.value = CurrentNextLyricsLine.SEARCHING
+        if (!preserve) {
+          lyrics = null
+          _currentNextLyricsLine.value = CurrentNextLyricsLine.SEARCHING
+        }
         // 分离文件仍沿用原曲的内嵌歌词、本地LRC、偏移和在线检索标识。
-        val sourceId = remix.myplayer.karaoke.LocalSeparation.get(context).originalId(song)
+        val separation = remix.myplayer.karaoke.LocalSeparation.get(context)
+        val sourceId = separation.originalId(song)
         val lyricSong = sourceId?.let { songRepository.song(it) } ?: song
         val s = lyricSearcher.getLyricsAndOffset(lyricSong, provider)
         ensureActive()
-        lyrics = LrcParser.mergeTranslations(s.first, lyricPrefs.translationEnabled)
+        val searched = LrcParser.mergeTranslations(s.first, lyricPrefs.translationEnabled)
+        val generated = if (sourceId != null && provider == null) separation.lyricCache(lyricSong) else null
+        lyrics = if (generated?.isFile == true) remix.myplayer.karaoke.KaraokeLyrics.merge(generated, searched, s.second) else searched
         offset = s.second
       }
       updateProgress()

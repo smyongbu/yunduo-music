@@ -88,6 +88,10 @@ class ComposeActivity : BaseMusicActivity() {
     private val separation by lazy { remix.myplayer.karaoke.LocalSeparation.get(this) }
     private val generatedSources=mutableMapOf<Long,Long>()
     private val karaokeTracks=mutableMapOf<Long,String>()
+    private var karaokeGuideGain = 0f
+    private var karaokeVocalFiles = emptyMap<Long, File>()
+    private var analyzedSongId:Long? = null
+    private var generatedLyricFile: File? = null
     private val recordingSources=mutableMapOf<Long,String>()
     private val karaoke by lazy { remix.myplayer.karaoke.KaraokeSession.get(this) }
     private var recordingPermissionSong:String?=null
@@ -377,11 +381,27 @@ class ComposeActivity : BaseMusicActivity() {
     private fun state(): JSONObject {
         val state = MusicStateSource.currentPlaybackUiState
         val progress = MusicStateSource.currentProgressState
+        karaokeVocalFiles[state.song.id]?.let { vocals ->
+            if (analyzedSongId != state.song.id) {
+                analyzedSongId=state.song.id
+                generatedLyricFile = null
+                karaoke.prepareReference(vocals)
+                generatedSources[state.song.id]?.let { id ->
+                    lifecycleScope.launch { runCatching { separation.enqueueExistingLyrics(resolve(id.toString())) } }
+                }
+            }
+            val cache = File(vocals.parentFile, remix.myplayer.karaoke.KaraokeLyrics.CACHE)
+            if (generatedLyricFile != cache && cache.isFile) {
+                generatedLyricFile = cache
+                lyrics.updateLyrics(state.song, preserve = true)
+            }
+        }
         return JSONObject().apply {
             put("song", songJson(state.song)); put("playing", state.isPlaying)
             put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
             put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
             put("separation",separation.snapshot());put("karaoke",karaoke.snapshot(progress.position/1000.0))
+            put("karaokeGuideGain", karaokeGuideGain)
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
             put("lyricOffset", lyrics.offset / 1000.0)
             put("lyric", JSONArray(lyrics.lyrics.orEmpty().map {
@@ -407,9 +427,10 @@ class ComposeActivity : BaseMusicActivity() {
         }
         emit("library", data); return data
     }
-    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original)){
+    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original), keepGuideGain:Boolean = false){
         require(kind in setOf("original","accompaniment")){"音轨类型无效"}
         val service=MusicServiceRemote.service?:error("播放服务尚未就绪")
+        val guideFiles = mutableMapOf<String, File>()
         val items=order.map { item ->
             val song=if(kind=="original")item else {
                 val file=withContext(Dispatchers.IO){separation.accompaniment(item)}
@@ -417,17 +438,26 @@ class ComposeActivity : BaseMusicActivity() {
             }
             generatedSources[song.id]=item.id;karaokeTracks[song.id]=kind
             if(song.isRemote())remoteSongs[song.id.toString()]=song
+            if (kind=="accompaniment") {
+                val vocals = withContext(Dispatchers.IO) { separation.vocals(item) }
+                guideFiles[song.id.toString()] = vocals
+            }
             song
         }
+        if (!keepGuideGain) karaokeGuideGain=0f
+        karaokeVocalFiles=guideFiles.mapKeys{it.key.toLong()}
+        analyzedSongId=null
+        service.playback.setKaraokeGuideFiles(guideFiles, karaokeGuideGain)
         service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
         if(position>0)service.playback.seek(position)
-        if(separation.result(original).optString("status")=="ready")withContext(Dispatchers.IO){karaoke.prepareReference(separation.vocals(original))}
     }
     private suspend fun startRecording(original:Song){
         check(!karaoke.isRecording()){"已有录音任务"}
         val position=MusicStateSource.currentProgressState.position
         val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
-        playKaraoke(original,"accompaniment",position)
+        if(karaokeTracks[MusicStateSource.currentPlaybackUiState.song.id]!="accompaniment") {
+            playKaraoke(original,"accompaniment",position,keepGuideGain=true)
+        }
         MusicServiceRemote.service?.playback?.pause()
         val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
         val source=JSONObject().put("artist",original.artist).put("album",original.album).put("genre",original.genre)
@@ -453,8 +483,15 @@ class ComposeActivity : BaseMusicActivity() {
                     if(karaoke.isRecording()&&request.getString("action") in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay"))error("请先停止并保存录音")
                     val result: Any = when (request.getString("action")) {
                         "separationStatus" -> separation.snapshot()
-                        "separationStart" -> { val song=resolve(args.getString("id")); separation.enqueue(song); true }
-                        "separationPause" -> { separation.pause(); true }
+                        "separationStart" -> {
+                            val song=resolve(args.getString("id"))
+                            if(args.optBoolean("lyricsOnly"))separation.enqueueExistingLyrics(song,retry=true) else separation.enqueue(song)
+                            true
+                        }
+                        "separationPause" -> {
+                            if(args.optBoolean("lyricsOnly"))separation.pauseExistingLyrics() else separation.pause()
+                            true
+                        }
                         "separationPlay" -> {
                             val original=resolve(args.getString("id"))
                             val ids=args.optJSONArray("queue")
@@ -462,8 +499,37 @@ class ComposeActivity : BaseMusicActivity() {
                             playKaraoke(original,"accompaniment",0,order.ifEmpty{listOf(original)});true
                         }
                         "karaokeTrack" -> {val current=MusicStateSource.currentPlaybackUiState.song;val wasPlaying=MusicStateSource.currentPlaybackUiState.isPlaying;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;playKaraoke(resolve(id.toString()),args.getString("track"),MusicStateSource.currentProgressState.position);if(!wasPlaying)MusicServiceRemote.service?.playback?.pause();true}
+                        "karaokeGuide" -> {
+                            val gain=args.getDouble("gain")
+                            require(gain in 0.0..1.0){"音量无效"}
+                            check(karaokeTracks[MusicStateSource.currentPlaybackUiState.song.id]=="accompaniment"){"请先开始演唱"}
+                            val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
+                            karaokeGuideGain=gain.toFloat()
+                            playback.setKaraokeGuideGain(karaokeGuideGain)
+                            true
+                        }
+                        "karaokeRestart" -> {
+                            check(!karaoke.isRecording()){"请先停止并保存录音"}
+                            check(karaokeTracks[MusicStateSource.currentPlaybackUiState.song.id]=="accompaniment"){"请先开始演唱"}
+                            val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
+                            karaoke.clearTakeFeedback()
+                            playback.seek(0)
+                            playback.start()
+                            true
+                        }
                         "recordStart" -> {val current=MusicStateSource.currentPlaybackUiState.song;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;val original=resolve(id.toString());if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){recordingPermissionSong=original.id.toString();microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO);JSONObject().put("pending",true)}else{startRecording(original);true}}
                         "recordStop" -> {karaoke.stop();true}
+                        "karaokeAnalysis" -> withContext(Dispatchers.IO) { karaoke.analysisFor(args.getLong("revision")) }
+                        "karaokeDelay" -> {
+                            val delay=args.getInt("milliseconds")
+                            require(delay in 0..800){"延迟校准值无效"}
+                            karaoke.microphoneDelayMs=delay
+                            true
+                        }
+                        "karaokeMonitor" -> {
+                            karaoke.setMonitor(args.getString("preset"),args.getDouble("reverb"),args.getBoolean("enabled"))
+                            true
+                        }
                         "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
                         "recordPickCover" -> chooseRecordingCover(args.getString("id"))
                         "recordWork" -> withContext(Dispatchers.IO) {

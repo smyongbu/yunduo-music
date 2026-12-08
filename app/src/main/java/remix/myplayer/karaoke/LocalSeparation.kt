@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import remix.myplayer.data.model.audio.Song
@@ -19,6 +21,12 @@ import kotlin.math.*
 class LocalSeparation private constructor(private val context:Context) {
  private val root=File(context.noBackupFilesDir,"karaoke").apply{mkdirs()}
  private val catalog=JSONObject(context.assets.open("app/separation-model.json").bufferedReader().use{it.readText()})
+ private val lyricModel=JSONObject(context.assets.open("app/lyric-model.json").bufferedReader().use{it.readText()})
+ private val attemptedLyrics=mutableSetOf<File>()
+ private val lyricInference=Mutex()
+ private val stopExistingLyrics=AtomicBoolean(false)
+ @Volatile private var existingLyricsWorker:Job?=null
+ @Volatile private var existingLyricsTask:JSONObject?=null
  private val models=catalog.getJSONArray("models")
  private val selected=catalog.getString("defaultModel")
  private val manifest:JSONObject get()=(0 until models.length()).map{models.getJSONObject(it)}.first{it.getString("id")==selected}
@@ -43,7 +51,7 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun verifyModels():Boolean {val files=manifest.getJSONArray("files");return (0 until files.length()).all{val spec=files.getJSONObject(it);val file=File(pack,spec.getString("path"));file.isFile&&file.length()==spec.getLong("bytes")&&sha(file)==spec.getString("sha256")}}
  private fun checkStop(){if(stop.get())throw InterruptedIOException("任务已暂停")}
  private fun update(status:String,message:String,progress:Double=0.0){task=JSONObject().put("status",status).put("modelId",selected).put("songId",queued?.optString("id","")?:"").put("title",queued?.optString("title","")?:"").put("message",message).put("progress",progress);onUpdate?.invoke(message)}
- @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("revision",revision).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
+ @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("existingLyricsTask",existingLyricsTask).put("revision",revision).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
  private fun descriptor(song:Song):JSONObject {
   require(song.isLocal()){ "请先将远程歌曲下载到手机，再生成伴奏" }
 
@@ -63,6 +71,31 @@ class LocalSeparation private constructor(private val context:Context) {
  fun accompaniment(song:Song):File {check(result(song).optString("status")=="ready"){"伴奏尚未生成完成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"accompaniment.wav");check(sha(file)==meta.getString("accompanimentSha256")){"伴奏校验失败，请重新生成"};return file}
  fun vocals(song:Song):File {check(result(song).optString("status")=="ready"){"人声音轨尚未生成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"vocals.wav");check(sha(file)==meta.getString("vocalsSha256")){"人声音轨校验失败"};return file}
  fun originalId(song:Song):Long?=runCatching{val path=Uri.parse(song.data).takeIf{it.scheme=="file"}?.path?:return null;val file=File(path).canonicalFile;check(file.toPath().startsWith(File(root,"results").canonicalFile.toPath()));JSONObject(File(file.parentFile,"ready.json").readText()).getJSONObject("source").getString("id").toLong()}.getOrNull()
+ fun lyricCache(song:Song):File? = if (song.isLocal()) File(directory(descriptor(song)),KaraokeLyrics.CACHE) else null
+ @Synchronized fun enqueueExistingLyrics(song:Song,retry:Boolean=false) {
+  val cache=lyricCache(song)?:return
+  if (cache.isFile || existingLyricsWorker?.isActive==true || (!retry && cache in attemptedLyrics) || result(song).optString("status")!="ready") return
+  attemptedLyrics.add(cache)
+  stopExistingLyrics.set(false)
+  fun progress(status:String,message:String,p:Double) {
+   existingLyricsTask=JSONObject().put("status",status).put("songId",song.id.toString())
+    .put("title",song.title).put("message",message).put("progress",p)
+  }
+  progress("lyrics","正在准备歌词识别",0.0)
+  existingLyricsWorker=scope.launch {
+   try {
+    generateLyrics(cache.parentFile!!,cache,::progress){
+     if(stopExistingLyrics.get())throw InterruptedIOException("歌词识别已暂停")
+    }
+    existingLyricsTask=null
+   }catch(e:InterruptedIOException){progress("paused","歌词识别已暂停",0.0)}
+   catch(e:Exception){
+    android.util.Log.w("K歌歌词","歌词准备失败：${e.javaClass.simpleName}")
+    progress("lyricsFailed","歌词识别失败，可重试",0.0)
+   }
+  }
+ }
+ fun pauseExistingLyrics(){stopExistingLyrics.set(true)}
  @Synchronized fun enqueue(song:Song){
   require(song.duration<=3600000L){"单次暂时支持一小时以内的歌曲"}
   val source=descriptor(song)
@@ -80,10 +113,27 @@ class LocalSeparation private constructor(private val context:Context) {
  fun pause(){stop.set(true)}
  @Synchronized fun run(action:String){if(worker?.isActive==true)return;stop.set(false);worker=scope.launch {
   try {android.util.Log.i("K歌生成正常","开始本地任务")
-   if(action=="generate"){check(queued!=null){"没有待处理歌曲"};val required=(queued!!.optLong("duration")/1000.0*44100*16).toLong()+180_000_000;check(root.usableSpace>required){"手机剩余空间不足，请至少预留临时音频及模型空间"}}
+   if(action=="generate")check(queued!=null){"没有待处理歌曲"}
    do {
     ensureModel()
-    if(action=="generate")generate(queued!!) else update("idle","模型已就绪")
+    if(action=="generate"){
+     val source=queued!!
+     val dir=directory(source)
+     if(!hasStems(dir)){
+      val required=(source.optLong("duration")/1000.0*44100*16).toLong()+180_000_000
+      check(root.usableSpace>required){"手机剩余空间不足，请至少预留临时音频及模型空间"}
+      generate(source)
+     }
+     val cache=File(dir,KaraokeLyrics.CACHE)
+     synchronized(this@LocalSeparation){attemptedLyrics.add(cache)}
+     val message=try {
+      if(!cache.isFile)generateLyrics(dir,cache,::update,::checkStop)
+      if(JSONArray(cache.readText()).length()>0)"K歌素材已就绪" else "伴奏已就绪，未识别到歌词"
+     }catch(e:InterruptedIOException){throw e}
+     catch(e:Exception){android.util.Log.w("K歌歌词","歌词准备失败：${e.javaClass.simpleName}");null}
+     queueFile.delete()
+     update(if(message==null)"lyricsFailed" else "complete",message?:"伴奏已就绪，歌词识别失败，可重试",1.0)
+    } else update("idle","模型已就绪")
     synchronized(this@LocalSeparation){
      if(waiting.isEmpty())queued=null else {
       queued=waiting.removeAt(0);atomic(queueFile,queued!!);saveWaiting();update("queued","准备下一首歌曲")
@@ -94,7 +144,8 @@ class LocalSeparation private constructor(private val context:Context) {
    catch(e:Throwable){android.util.Log.e("K歌生成错误",e.javaClass.simpleName);update("failed",e.message?:"生成失败，请重试")}
    finally {revision=System.currentTimeMillis();onDone?.invoke()}
  }}
- private fun downloadModel(spec:JSONObject, destination:File) {
+ private fun downloadModel(spec:JSONObject, destination:File, url:String=manifest.getString("url"), label:String="Demucs", lyric:Boolean=false,
+                           progress:(String,String,Double)->Unit=::update, checkpoint:()->Unit=::checkStop) {
   val expected = spec.getLong("bytes")
   val part = File(destination.parentFile, destination.name + ".part")
   if (part.length() >= expected && (part.length() != expected || sha(part) != spec.getString("sha256"))) {
@@ -102,7 +153,8 @@ class LocalSeparation private constructor(private val context:Context) {
   }
   val offset = part.length()
   if (offset < expected) {
-   val connection = URL(manifest.getString("url")).openConnection() as HttpURLConnection
+   check(destination.parentFile!!.usableSpace > expected - offset + 10_000_000) { "可用空间不足，无法下载$label" }
+   val connection = URL(url).openConnection() as HttpURLConnection
    connection.connectTimeout = 15000
    connection.readTimeout = 15000
    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
@@ -121,7 +173,7 @@ class LocalSeparation private constructor(private val context:Context) {
       val initialBytes = bytes
       var lastUpdate = startedAt - 250
       while (true) {
-       checkStop()
+       checkpoint()
        val size = input.read(buffer)
        if (size < 0) break
        bytes += size
@@ -131,7 +183,9 @@ class LocalSeparation private constructor(private val context:Context) {
        if (now - lastUpdate >= 250) {
         val bytesPerSecond = (bytes - initialBytes) * 1000 / max(1L, now - startedAt)
         val secondsLeft = (expected - bytes) / max(1L, bytesPerSecond)
-        update("downloading", "Demucs · ${bytes / 1048576} / ${expected / 1048576} MiB · ${bytesPerSecond / 1024} KiB/s · 剩约 ${secondsLeft} 秒", bytes.toDouble() / expected)
+        val fraction=bytes.toDouble() / expected
+        val completion=if(lyric).9+.05*fraction else fraction
+        progress(if(lyric)"lyrics" else "downloading", "$label · ${bytes / 1048576} / ${expected / 1048576} MiB · ${bytesPerSecond / 1024} KiB/s · 剩约 ${secondsLeft} 秒", completion)
         lastUpdate = now
        }
       }
@@ -141,10 +195,43 @@ class LocalSeparation private constructor(private val context:Context) {
     connection.disconnect()
    }
   }
-  checkStop()
-  update("installing", "正在校验 Demucs 权重")
-  check(part.length() == expected && sha(part) == spec.getString("sha256")) { "Demucs 模型校验失败，请重试" }
-  check(part.renameTo(destination)) { "无法保存 Demucs 模型" }
+  checkpoint()
+  progress(if(lyric)"lyrics" else "installing", "正在校验 $label", if(lyric).95 else 0.0)
+  check(part.length() == expected && sha(part) == spec.getString("sha256")) { "$label 校验失败，请重试" }
+  check(part.renameTo(destination)) { "无法保存 $label" }
+ }
+
+ private fun hasStems(dir:File):Boolean {
+  val meta=runCatching { JSONObject(File(dir,"ready.json").readText()) }.getOrNull() ?: return false
+  return listOf("vocals","accompaniment").all { stem ->
+   val file=File(dir,"$stem.wav")
+   AudioFiles.validWav(file,meta.optLong("frames")) && sha(file)==meta.optString(stem+"Sha256")
+  }
+ }
+
+ private suspend fun generateLyrics(dir:File, cache:File, progress:(String,String,Double)->Unit, checkpoint:()->Unit)=lyricInference.withLock {
+  checkpoint()
+  if(cache.isFile)return@withLock
+  val folder=File(context.noBackupFilesDir,"resource-packs/${lyricModel.getString("id")}/${lyricModel.getString("version")}").apply{mkdirs()}
+  val files=lyricModel.getJSONArray("files")
+  progress("lyrics","正在准备歌词识别",.9)
+  for(index in 0 until files.length()){
+   checkpoint()
+   val spec=files.getJSONObject(index)
+   val name=spec.getString("path")
+   val target=File(folder,name)
+   if(target.length()!=spec.getLong("bytes")||sha(target)!=spec.getString("sha256")){
+    downloadModel(spec,target,"${lyricModel.getString("source")}/$name","歌词识别模型",true,progress,checkpoint)
+   }
+  }
+  val words=KaraokeLyrics.recognize(File(dir,"vocals.wav"),File(folder,"model.int8.onnx"),File(folder,"tokens.txt")){ amount ->
+   checkpoint()
+   progress("lyrics","正在识别演唱歌词 · ${(amount*100).toInt()}%",.95+.05*amount)
+  }
+  checkpoint()
+  val part=File(dir,cache.name+".part")
+  part.writeText(words.toString())
+  check(part.renameTo(cache)){"无法保存识别歌词"}
  }
 
  private fun openSeparator(): StereoSeparator {
@@ -190,7 +277,7 @@ class LocalSeparation private constructor(private val context:Context) {
   update("verifying","正在校验伴奏与人声文件",.98);check(outputs.all{AudioFiles.validWav(it,frames)}){"生成的WAV校验失败"}
   val meta=JSONObject().put("frames",frames).put("source",source).put("modelSha256",manifest.getString("sha256")).put("vocalsSha256",sha(outputs[0])).put("accompanimentSha256",sha(outputs[1]))
   check(outputs[0].renameTo(File(dir,"vocals.wav")));check(outputs[1].renameTo(File(dir,"accompaniment.wav")));atomic(File(dir,"ready.json"),meta)
-  pcm.delete();decoded.delete();checkpoint.delete();tailFile.delete();queueFile.delete();update("complete","伴奏已就绪",1.0);revision=System.currentTimeMillis()
+  pcm.delete();decoded.delete();checkpoint.delete();tailFile.delete();revision=System.currentTimeMillis()
  }
  companion object {@Volatile private var instance:LocalSeparation?=null;fun get(context:Context):LocalSeparation=instance?:synchronized(this){instance?:LocalSeparation(context.applicationContext).also{instance=it}}}
 }

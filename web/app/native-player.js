@@ -13,6 +13,7 @@
   let guideLevel = 0;
   let guideUrl = '';
   let practice;
+  let nativeFeedback;
   function setGuideSource(url) {
     practice?.source(url || '');
     guideAudio.pause();
@@ -505,7 +506,7 @@
     };
     displayLabel.append('歌词显示',displaySelect);
     body.append(displayLabel);
-    if (!native) {
+    {
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
       pitchStyleSelect.setAttribute('aria-label','音准显示样式');
@@ -516,7 +517,7 @@
       if(!pitchStyleSelect.value)pitchStyleSelect.value='bars';
       pitchStyleSelect.onchange=()=>{
         localStorage.setItem('karaoke-pitch-style',pitchStyleSelect.value);
-        practice?.setPitchStyle(pitchStyleSelect.value);
+        (nativeFeedback||practice)?.setPitchStyle(pitchStyleSelect.value);
       };
       pitchStyle.append('音准样式',pitchStyleSelect);body.append(pitchStyle);
       const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
@@ -535,6 +536,7 @@
         delay.value=slider.value=value;
         slider.setAttribute('aria-valuetext',value+' 毫秒');
         localStorage.setItem('sing-delay-ms',value);
+        if(native)void perform('karaokeDelay',{milliseconds:Number(value)});
       }
       slider.setAttribute('aria-valuetext',slider.value+' 毫秒');
       slider.oninput=()=>saveDelay(slider.value);
@@ -794,6 +796,7 @@
     const scoredSong=String(data.song?.sourceSongId??data.song?.id)===String(session.songId);
     const score=scoredSong?session.noteScore:null;
     if(native)showStageScore(score?.score);
+    if(nativeFeedback){nativeFeedback.update(data,position);return}
     $('.pitch-panel').hidden=!recording&&!score&&!session.referenceStatus&&!session.reference?.length&&!session.pitches?.length;
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
@@ -2162,7 +2165,7 @@
     if(playbackPrefs['显示专辑名']!==false&&album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
     // 仅以手机校验过的实际成品判断伴奏状态。
-    if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(!['ready','complete'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
+    if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(state==='lyrics')parts.unshift('正在识别歌词');else if(!['ready','complete','lyricsFailed'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
     return parts.join(' · ');
   }
   function isInLibrary(song){
@@ -2708,12 +2711,19 @@
     const songTitle = task => task.title || tracks.find(song => String(song.id) === String(task.songId))?.title || '未知歌曲';
     const tasks = [];
     const stages = {queued:'准备中', downloading:'下载模型', installing:'安装模型', decoding:'解码中',
-      generating:'', verifying:'校验中', paused:'已暂停', failed:'处理失败'};
+      generating:'', verifying:'校验中', lyrics:active?.message, lyricsFailed:'歌词识别失败', paused:'已暂停', failed:'处理失败'};
     if (active && Object.hasOwn(stages, active.status)) {
-      const held = active.status === 'paused' || active.status === 'failed';
-      tasks.push({id:active.songId, title:songTitle(active), kind:'separation', state:held?'held':'running',
+      const held = ['paused','failed','lyricsFailed'].includes(active.status);
+      const kind = ['lyrics','lyricsFailed'].includes(active.status) ? 'lyrics' : 'separation';
+      tasks.push({id:active.songId, title:songTitle(active), kind, controllable:true, state:held?'held':'running',
         detail:stages[active.status], simulated:!native, percent:(active.status === 'generating' || (!native && active.status === 'paused'))
           ? Math.floor(Math.max(0, Math.min(1, Number(active.progress)||0))*100) : undefined});
+    }
+    const existingLyrics = native && separationState?.existingLyricsTask;
+    if (existingLyrics) {
+      const held = existingLyrics.status !== 'lyrics';
+      tasks.push({id:existingLyrics.songId,title:songTitle(existingLyrics),kind:'lyrics',lyricsOnly:true,controllable:true,
+        state:held?'held':'running',detail:existingLyrics.message});
     }
     for (const [kind,jobs] of [['lyrics',lyricJobs],['correction',correctionJobs]]) {
       for (const song of jobs.values()) tasks.push({id:song.id, title:song.title, media:song, kind, state:'running', simulated:!!song.example});
@@ -2800,14 +2810,14 @@
         }
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
-        const canControl = state !== 'waiting' && steps.some(step => step.kind === 'separation');
+        const canControl = state !== 'waiting' && steps.find(step => step.kind === 'separation' || step.controllable);
         if (progress || canControl) {
           const controls = takeElement('div','queue-controls');
           if (canControl) {
             const held = state === 'held';
             const label = held ? '继续或重试' : '暂停生成';
             const control = button('', () => {
-              if (native) return held ? perform('separationStart',{id:task.id}) : perform('separationPause');
+              if (native) return perform(held?'separationStart':'separationPause',{id:canControl.id,lyricsOnly:!!canControl.lyricsOnly});
               if (demo) examplePaused = !held;
               else if (previewActive) previewActive.accompaniment.status = held ? 'generating' : 'paused';
               renderLibrary();
@@ -3152,8 +3162,8 @@
       description.append(model,timing);modelList.append(term,description);
     }
     modelRow('人声与伴奏','Demucs v4 · htdemucs','分离原唱人声和伴奏，安卓端本地运行');
-    modelRow('原唱参考音高','RMVPE','用于音准线和跟唱评分，进入演唱页后分析');
-    modelRow('生成或对齐歌词','Whisper Small',native?'开发页可用，安卓尚未接入':'在演唱素材准备中生成歌词或逐字对齐');
+    modelRow('原唱参考音高','RMVPE',native?'进入演唱页后分析，模型不可用时使用本地音高估计':'用于音准线和跟唱评分，进入演唱页后分析');
+    modelRow('生成或对齐歌词',native?'SenseVoiceSmall INT8':'Whisper Small','在演唱素材准备中生成歌词或逐字对齐');
     body.append(modelList);
   }
   async function settingCategory(id){
@@ -3471,15 +3481,22 @@
       practice.setReferenceArtist(player.song?.artist);
       button.onclick=practice.toggle;
     }).catch(()=>{button.onclick=()=>toast('跟唱模块加载失败，请刷新重试');});
-  } else $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
+  } else {
+    $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
+    import('./sing-native-feedback.js').then(({setupNativeFeedback})=>{
+      nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform,notify:toast});
+      if(player.song)renderKaraoke(player,Number(player.position)||0);
+    }).catch(()=>toast('音准与节奏界面加载失败'));
+    const delay=Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0));
+    if(delay)void perform('karaokeDelay',{milliseconds:delay});
+  }
   appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
-    if(['starting','recording'].includes(player.karaoke?.status))return toast('请先停止录音');
     const popover=$('#volumePopover');
     popover.hidden=!popover.hidden;
     b.setAttribute('aria-expanded',String(!popover.hidden));
     $('#quickVolume').setAttribute('aria-label','原唱音量');
-    $('#quickVolume').disabled=!native && !guideUrl;
-    $('#quickVolume').value=native ? $('#quickVolume').value : Math.round(guideLevel*100);
+    $('#quickVolume').disabled=native ? !isKaraokePlayback() : !guideUrl;
+    $('#quickVolume').value=Math.round((native ? Number(player.karaokeGuideGain)||0 : guideLevel)*100);
     if (!native && !guideUrl && !popover.hidden) toast('这首歌没有独立原唱人声');
     $('#quickVolumeValue').textContent=$('#quickVolume').value+'%';
   });
@@ -3491,9 +3508,7 @@
       syncGuide();
       return;
     }
-    const kind=value>0?'original':'accompaniment';
-    if((native?player.karaoke?.track:fileAudio._karaokeTrack)!==kind)await perform('karaokeTrack',{track:kind});
-    await perform('volume',{value:value>0?value/100:1});
+    await perform('karaokeGuide',{gain:value/100});
   };
   if(native)Promise.all([perform('webSettings'),perform('playbackSettings'),perform('playbackOptions')]).then(([values,flags,options])=>{if(values){webSettings={...webSettings,...values};Object.assign(playbackPrefs,flags||{},options||{});applyWebSettings();renderLibrary()}});else applyWebSettings();
   listRows=saved.playlists||[];

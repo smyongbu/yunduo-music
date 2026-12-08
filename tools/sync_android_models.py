@@ -22,18 +22,24 @@ def main():
     adb = [str(args.adb), '-s', args.serial]
     registry = json.loads((args.model_root / '模型清单.json').read_bytes())['models']
     catalog = json.loads((ROOT / 'web/app/separation-model.json').read_bytes())
+    lyric_model = json.loads((ROOT / 'web/app/lyric-model.json').read_bytes())
     assets = [
         (f'{model["id"]}/{model["version"]}/{item["path"]}', item['bytes'], item['sha256'])
-        for model in catalog['models'] for item in model['files']
+        for model in [*catalog['models'], lyric_model] for item in model['files']
     ]
     kotlin = (ROOT / 'app/src/main/java/remix/myplayer/karaoke/RmvpeReference.kt').read_text(encoding='utf-8')
-    version = re.search(r'const val VERSION = "([^"]+)"', kotlin)[1]
-    size = int(re.search(r'const val SIZE = (\d+)L', kotlin)[1])
-    sha = re.search(r'const val SHA256 = "([0-9a-f]+)"', kotlin)[1]
-    assets.append((f'rmvpe/{version}/rmvpe.onnx', size, sha))
+
+    def rmvpe(prefix=''):
+        version = re.search(rf'const val {prefix}VERSION = "([^"]+)"', kotlin)[1]
+        size = int(re.search(rf'const val {prefix}SIZE = (\d+)L', kotlin)[1])
+        sha = re.search(rf'const val {prefix}SHA256 = "([0-9a-f]+)"', kotlin)[1]
+        return f'rmvpe/{version}/rmvpe.onnx', size, sha
+
+    pitch_variants = [rmvpe(), rmvpe('EXPORT_')]
     sources = {
-        (file['bytes'], file['sha256']): args.model_root / model['relativeDirectory'] / file['path']
-        for model in registry if 'relativeDirectory' in model for file in model.get('files', [])
+        (file['bytes'], file['sha256']): args.model_root / folder / file['path']
+        for model in registry if (folder := model.get('relativeDirectory') or model.get('directory'))
+        for file in model.get('files', [])
         if 'bytes' in file and 'sha256' in file
     }
 
@@ -48,6 +54,13 @@ def main():
         return result.split()[:2] == [str(size), sha]
 
     private('true')
+    for variant in pitch_variants:
+        path, size, sha = variant
+        if valid(shlex.quote('no_backup/resource-packs/' + path), size, sha):
+            assets.append(variant)
+            break
+    else:
+        assets.append(next((variant for variant in pitch_variants if variant[1:] in sources), pitch_variants[0]))
     missing = []
     for path, size, sha in assets:
         remote = shlex.quote('no_backup/resource-packs/' + path)

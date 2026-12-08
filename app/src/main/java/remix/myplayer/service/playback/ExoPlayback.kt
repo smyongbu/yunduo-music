@@ -157,6 +157,16 @@ class ExoPlayback(
     }
   }
 
+  private val karaokeGuide = KaraokeGuide(context, player)
+
+  fun setKaraokeGuideFiles(files: Map<String, File>, initialGain: Float) {
+    karaokeGuide.replaceFiles(files, initialGain)
+  }
+
+  fun setKaraokeGuideGain(value: Float) {
+    karaokeGuide.gain = value
+  }
+
   // 构建MediaSource
   private fun buildSource(song: Song): MediaSource {
     val mediaItem =
@@ -408,6 +418,7 @@ class ExoPlayback(
   }
 
   override fun release() {
+    karaokeGuide.release()
     player.release()
     isPrepared = false
     callback = null
@@ -437,6 +448,7 @@ class ExoPlayback(
 
   override fun setVolume(volume: Float) {
     player.volume = volume
+    karaokeGuide.updateBackingVolume()
   }
 
   override fun applyReplayGain() {
