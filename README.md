@@ -43,6 +43,8 @@ K 歌模式下，迷你播放器右侧的列表按钮打开「演唱队列」。
 接口边界测试：python -m unittest discover -s tests -v
 前端语法检查：node --check web/app/native-player.js
 
+开发 APK 只包含模型清单和推理代码。用户要求安装时，使用原签名覆盖安装，随后运行「python tools/sync_android_models.py --adb <adb路径> --serial <设备序列号> --model-root <共享模型仓库>」。脚本按大小及 SHA-256 查找 Demucs 和 RMVPE 的安卓权重，跳过手机上已匹配的文件。传输先校验暂存文件，再替换私有目录中的模型副本。共享仓库缺少对应权重时，脚本会列出缺项。
+
 ## 安卓源码
 app 复用 APlayer 的音乐服务、ExoPlayer、Room、歌词来源、封面、媒体通知、耳机与小组件，ComposeActivity 用受限本地 WebView 加载网页主界面。原Compose业务页面保留为参考，主界面不跳入它们。feature_smb 是上游SMB模块，third-party/taglib 是固定提交的子模块。
 

@@ -57,13 +57,15 @@ def main():
         with zipfile.ZipFile(part) as apk:
             assert apk.testzip() is None, 'APK损坏'
             catalog = json.loads(apk.read('assets/app/separation-model.json'))
-            for model in catalog['models']:
-                if not model.get('bundled', True):
-                    continue
-                for item in model['files']:
-                    name = f'assets/separation-models/{model["id"]}/{model["version"]}/{item["path"]}'
-                    data = apk.read(name)
-                    assert len(data) == item['bytes'] and hashlib.sha256(data).hexdigest() == item['sha256'], '内置模型校验失败'
+            if any(model.get('bundled', True) for model in catalog['models']):
+                raise ValueError('Android developer packages must use external model weights')
+            model_files = [
+                name for name in apk.namelist()
+                if (name.startswith('assets/separation-models/') and not name.endswith('/'))
+                or Path(name).suffix.lower() in {'.onnx', '.ort', '.pt', '.pth', '.safetensors', '.gguf', '.tflite', '.ckpt'}
+            ]
+            if model_files:
+                raise ValueError(f'APK contains model weights: {model_files}')
             # 通用包必须合入可选SMB实现，不能只交付有入口的基础包。
             assert any(b'SmbClientDelegateImpl' in apk.read(n) for n in apk.namelist() if n.endswith('.dex')), '缺少SMB模块'
             for name in apk.namelist():
