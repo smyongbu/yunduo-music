@@ -1030,6 +1030,10 @@
   gap: 2px;
   border-radius: 12px;
 }
+#phoneApp dialog.song-dropdown {
+  --glass-surface:linear-gradient(155deg, rgb(110 123 137 / 24%), rgb(25 30 38 / 34%));
+  --glass-filter:blur(8px) saturate(125%);
+}
 #phoneApp :is(dialog.song-dropdown, #musicTools:is(.playback-settings-glass, .playlist-picker, [data-title="简单设置"])),
 #phoneApp #miniPlayer,
 #phoneApp #musicPage .music-transport::before,
