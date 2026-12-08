@@ -1071,7 +1071,10 @@
           item.classList.add('take-feature');
           copy.prepend(takeElement('span','take-latest','最新录音'));
           copy.append(cue);
-          item.append(takeArtwork(row,true),copy);
+          const backdrop = takeElement('span','take-stage-backdrop');
+          backdrop.setAttribute('aria-hidden','true');
+          backdrop.append(takeArtwork(row));
+          item.append(backdrop,takeArtwork(row,true),copy);
         } else {
           item.append(takeArtwork(row),copy,cue);
         }

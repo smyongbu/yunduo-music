@@ -1261,19 +1261,16 @@
   .take-feature {
     position:relative;isolation:isolate;overflow:hidden;grid-template-columns:auto minmax(0,1fr);
     min-height:158px;gap:34px;padding:18px 19px 19px;border-radius:21px;
-    color:#412d32;background:#ffe2b2;
+    color:#fff6ee;background:#22232d;
   }
-  .take-feature:active {background:#f6d4a3}
-  .take-feature::after {
-    content:"";position:absolute;inset:auto 0 5px;height:2px;pointer-events:none;opacity:.38;
-    background:repeating-linear-gradient(to right,#a87555 0 3px,transparent 3px 8px);
-  }
+  .take-feature:active {background:#22232d}
+  .take-feature:active .take-stage-backdrop {opacity:.78}
   .take-feature .take-art {--sleeve:clamp(76px,24vw,110px)}
   .take-feature .take-copy {gap:4px;justify-items:start}
-  .take-latest {font-size:.78rem;color:#785046;line-height:1.5}
+  .take-latest {font-size:.78rem;color:#eee7ee;line-height:1.5}
   .take-feature .take-name {font-size:1.5rem;line-height:1.18;letter-spacing:-.035em}
-  .take-feature .take-meta {color:#745047;line-height:1.5}
-  .take-row.take-feature .take-cue {margin-top:5px;padding:6px 12px;background:#513741;color:#fff6e9}
+  .take-feature .take-meta {color:#eee7ee;line-height:1.5}
+  .take-row.take-feature .take-cue {margin-top:5px;padding:6px 12px;background:#171923;color:#fff6ee}
   .take-empty {display:grid;justify-items:center;text-align:center;gap:10px;padding:45px 8px}
   .take-empty .take-art {--sleeve:74px;margin:6px 15px 13px 0}
   .take-empty strong {font-size:1.1rem;font-weight:500}
@@ -1290,6 +1287,9 @@
   .take-stage-backdrop {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;mask-image:linear-gradient(#000 84%,transparent)}
   .take-stage-backdrop .take-art {position:absolute;inset:-28px;width:auto;height:auto;filter:blur(55px) saturate(1.15);opacity:.75}
   .take-stage-backdrop::after {content:"";position:absolute;inset:0;background:var(--stage-shade)}
+  .take-feature .take-stage-backdrop {mask-image:none}
+  .take-feature .take-stage-backdrop .take-art {inset:-40px;filter:blur(25px) saturate(1.15)}
+  .take-feature .take-stage-backdrop::after {background:var(--stage-shade),#14191e38}
   &:is([data-title="录音详情"],[data-title="剪辑录音"]) > .row:first-child {
     margin-inline:calc(-1 * clamp(14px,4.5cqw,22px));padding-inline:10px;
     background:var(--take-glass-header);backdrop-filter:blur(22px);
