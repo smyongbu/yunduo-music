@@ -986,8 +986,11 @@
   function takeTime(timestamp) {
     return new Date(timestamp).toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', hour12:false});
   }
+  function previewRecordingRows() {
+    return native ? [] : recordingExamples.filter(row => isInLibrary(sourceSong(row)));
+  }
   async function recordingsSheet(view = {}) {
-    const body = recordingPage('我的录音', () => sheet.close(), '返回曲库');
+    const body = recordingPage(view.playlist ? '已完成作品' : '我的录音', () => sheet.close(), '返回曲库');
     const filters = takeElement('div','take-filters');
     filters.setAttribute('role','group');
     filters.setAttribute('aria-label','筛选录音');
@@ -1007,8 +1010,9 @@
       return control;
     });
     body.append(layouts,filters,list);
+    filters.hidden = Boolean(view.playlist);
     let storedRows = [];
-    let activeFilter = native ? 'all' : view.filter === 'ready' ? 'ready' : 'pending';
+    let activeFilter = view.playlist || view.filter === 'ready' ? 'ready' : native ? 'all' : 'pending';
     const groups = native ? [['all','全部录音']] : [['pending','未修音'],['ready','已完成作品']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
@@ -1018,7 +1022,7 @@
     });
     function renderRows() {
       list.replaceChildren();
-      const examples = native ? [] : recordingExamples.filter(row => isInLibrary(sourceSong(row)));
+      const examples = previewRecordingRows();
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
       const subsets = {all:rows, pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
@@ -1065,7 +1069,7 @@
         }
         const item = button('', event => {
           const sheetScroll = sheet.scrollTop;
-          const back = () => recordingsSheet({filter:activeFilter, scroll:sheetScroll, id:row.id});
+          const back = () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll:sheetScroll, id:row.id});
           if (row.completedFile) completedRecording(row, event.currentTarget);
           else if (native) recordingTools(row, back);
           else browserRecording(row, back);
@@ -1105,7 +1109,7 @@
       if (!visible.length) {
         const empty = takeElement('div','take-empty');
         empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : '还没有录音'),
-          takeElement('span','take-meta',rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
+          takeElement('span','take-meta',view.playlist ? '完成保存后，作品会出现在这里。' : rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
         list.append(empty);
       }
     }
@@ -1123,7 +1127,7 @@
       renderRows();
       if (view.id) {
         const previous = [...list.querySelectorAll('.take-row')].find(item => item.dataset.take === String(view.id));
-        (previous || buttons[0]).focus({preventScroll:true});
+        (previous || (view.playlist ? layoutButtons[Number(bySong)] : buttons[0])).focus({preventScroll:true});
         if (view.scroll != null) sheet.scrollTop = view.scroll;
         else previous?.scrollIntoView({block:'nearest'});
       }
@@ -2096,8 +2100,17 @@
     const query=$('#songSearch').value.toLowerCase();let entries;const available=tracks.filter(t=>!deletedSongs.has(t.id)&&!webSettings.hiddenIds.includes(t.id)&&!webSettings.blacklist.some(path=>t.folder===path||t.path===path||t.path?.startsWith(path.replace(/\/$/,'')+'/')));
     if(category()==='playlist')entries=listRows.map(l=>({id:l.id,title:l.name,songs:available.filter(t=>l.songs.includes(t.id))}));
     else {const groups=new Map();available.forEach(t=>{const key=t[category()]||'未知';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t)});entries=Array.from(groups,([id,songs])=>({id,title:category()==='folder'?id.split(/[\\/]/).pop():id,songs}));}
+    if (category()==='playlist') entries.unshift({title:'已完成作品',songs:[],completedWorks:true});
     entries=entries.filter(e=>e.title.toLowerCase().includes(query));$('#collectionHeading').textContent=entries.length+' 项';$('#collectionList').className='collection-list '+collectionView;
-    entries.forEach(e=>{const tile=button('',()=>openSource(e));tile.className='collection-tile';tile.setAttribute('aria-label','打开 '+e.title);const art=document.createElement('span');art.className='collection-art';cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);const caption=document.createElement('span');caption.className='collection-caption';const title=document.createElement('strong');title.textContent=e.title;const small=document.createElement('small');small.textContent=e.songs.length+' 首';caption.append(title,small);tile.append(art,caption);$('#collectionList').append(tile)});
+    entries.forEach(e=>{const tile=button('',()=>e.completedWorks ? recordingsSheet({playlist:true}) : openSource(e));tile.className='collection-tile';tile.setAttribute('aria-label','打开 '+e.title);const art=document.createElement('span');art.className='collection-art';cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);const caption=document.createElement('span');caption.className='collection-caption';const title=document.createElement('strong');title.textContent=e.title;const small=document.createElement('small');small.textContent=e.songs.length+' 首';caption.append(title,small);tile.append(art,caption);$('#collectionList').append(tile);
+      if (e.completedWorks && !native) {
+        const previewCount = previewRecordingRows().filter(row => row.completedFile).length;
+        small.textContent = previewCount+' 首';
+        import('./recorded-songs.js').then(store=>store.listTakes()).then(rows=>{
+          if (tile.isConnected) small.textContent = (previewCount+rows.filter(row=>row.completedFile).length)+' 首';
+        }).catch(()=>{});
+      }
+    });
     if(category()==='playlist'&&filter)playlistActions(filter.id);
   }
   getSongMeta = name=>{const s=tracks.find(t=>t.id===name||t.title===name)||player.song||{};return {artist:s.artist||'未知歌手',album:s.album||'未知专辑',genre:s.genre||'未知流派'}};
