@@ -18,6 +18,23 @@ def run(arguments):
     return result.stdout.decode('utf-8', errors='replace')
 
 
+def verify_web_assets(apk, web_root):
+    changed = []
+    for path in sorted(web_root.rglob('*')):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(web_root).as_posix()
+        try:
+            packaged = apk.read('assets/' + relative)
+        except KeyError:
+            changed.append(relative + '（缺失）')
+            continue
+        if packaged != path.read_bytes():
+            changed.append(relative + '（内容不一致）')
+    if changed:
+        raise ValueError('APK 的网页资源与当前源码不一致：' + '、'.join(changed))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', type=Path, required=True)
@@ -43,7 +60,8 @@ def main():
             part.write_bytes(apk_set.read('universal.apk'))
         badging = run([args.build_tools / 'aapt2.exe', 'dump', 'badging', part])
         assert "name='xyz.karaoke.music.debug'" in badging, '包名不匹配'
-        source = (Path(__file__).resolve().parents[1] / 'app/build.gradle.kts').read_text(encoding='utf-8')
+        root = Path(__file__).resolve().parents[1]
+        source = (root / 'app/build.gradle.kts').read_text(encoding='utf-8')
         code = int(re.search(r'versionCode\s*=\s*(\d+)', source)[1])
         version = re.search(r'versionName\s*=\s*"([^"]+)"', source)[1]+'-DEBUG'
         assert f"versionCode='{code}'" in badging and f"versionName='{version}'" in badging, '版本不匹配'
@@ -56,6 +74,7 @@ def main():
         run([args.build_tools / 'zipalign.exe', '-c', '-P', '16', '4', part])
         with zipfile.ZipFile(part) as apk:
             assert apk.testzip() is None, 'APK损坏'
+            verify_web_assets(apk, root / 'web')
             catalog = json.loads(apk.read('assets/app/separation-model.json'))
             if any(model.get('bundled', True) for model in catalog['models']):
                 raise ValueError('Android developer packages must use external model weights')

@@ -1,5 +1,5 @@
 # 人声分离：听歌与独立 K 歌
-当前为源码开发版 0.2.14，听歌核心基于 rRemix/APlayer v2.1.3.1，网页主界面沿用本项目黑绿扁平美术。音乐播放页与K歌页独立，曲库顶部的「K歌模式」开关可原地开启或关闭并保存模式，当前歌曲入口按模式打开对应页面。
+当前为源码开发版 0.2.15，听歌核心基于 rRemix/APlayer v2.1.3.1，网页主界面沿用本项目黑绿扁平美术。音乐播放页与K歌页独立，曲库顶部的「K歌模式」开关可原地开启或关闭并保存模式，当前歌曲入口按模式打开对应页面。
 
 ## 当前分离模型（0.2.11）
 
@@ -41,13 +41,13 @@ K 歌模式下，迷你播放器右侧的列表按钮打开「演唱队列」。
 接口边界测试：python -m unittest discover -s tests -v
 前端语法检查：node --check web/app/native-player.js
 
-开发 APK 只包含模型清单和推理代码。用户要求安装时，使用原签名覆盖安装，随后运行「python tools/sync_android_models.py --adb <adb路径> --serial <设备序列号> --model-root <共享模型仓库>」。脚本按大小及 SHA-256 查找 Demucs 和 RMVPE 的安卓权重，跳过手机上已匹配的文件。传输先校验暂存文件，再替换私有目录中的模型副本。共享仓库缺少对应权重时，脚本会列出缺项。
+开发页刷新后读取当前前端源码。手机会读取已安装 APK 内的前端资源，更新时需要重新构建并覆盖安装。打包脚本逐文件核对 APK 内网页资源与当前源码，发现缺失或不一致时终止打包。开发 APK 只包含模型清单和推理代码。用户要求安装时，使用原签名覆盖安装，随后运行「python tools/sync_android_models.py --adb <adb路径> --serial <设备序列号> --model-root <共享模型仓库>」。脚本按大小及 SHA-256 查找 Demucs 和 RMVPE 的安卓权重，跳过手机上已匹配的文件。传输先校验暂存文件，再替换私有目录中的模型副本。共享仓库缺少对应权重时，脚本会列出缺项。
 
 ## 安卓源码
 app 复用 APlayer 的音乐服务、ExoPlayer、Room、歌词来源、封面、媒体通知、耳机与小组件，ComposeActivity 用受限本地 WebView 加载网页主界面。原Compose业务页面保留为参考，主界面不跳入它们。feature_smb 是上游SMB模块，third-party/taglib 是固定提交的子模块。
 
 开发编译：gradlew.bat :app:compileFossDebugKotlin :app:processFossDebugMainManifest :feature_smb:compileFossDebugKotlin
-需要 JDK、Android SDK 36、NDK 28.2.13676358、ndk-build（随NDK提供）；SDK路径写入不提交的local.properties。默认不配置APK签名。沿用之前“暂不安装”的要求；用户已授权创建项目固定开发签名，保存在项目外签名目录并限制访问权限；后续升级沿用，不使用临时签名。包名 xyz.karaoke.music，开发变体附加 .debug，不覆盖手机现有 APlayer。
+需要 JDK、Android SDK 36、NDK 28.2.13676358、ndk-build（随NDK提供）；SDK路径写入不提交的local.properties。默认不配置APK签名。真机安装按当次授权执行。项目使用已有固定开发签名，保存在项目外签名目录并限制访问权限；后续升级沿用，不使用临时签名。包名 xyz.karaoke.music，开发变体附加 .debug，不覆盖手机现有 APlayer。
 
 顶栏移除重复排序入口；开启K歌模式时显示绿色模式标记，关闭即隐藏。
 歌曲副信息：听歌模式为“歌手 · 专辑 · 时长”，K歌模式在最前方显示伴奏状态；缺失专辑、导入来源占位和未读时长不显示。未生成歌曲在 K 歌模式下点击歌曲行直接入队，只有校验过实际成品才显示“伴奏已就绪”。
@@ -310,3 +310,10 @@ audiowaveform -i clip.wav -o bbc.png -w 980 -h 96 -z 270 --no-axis-labels --wave
 ## 安卓开发版 0.2.14（2026-12-08）
 
 通用 APK 位于上级「编译程序」目录，沿用固定开发签名，versionCode 为 16。完成 AAB 构建、APK 验签、16 KB 对齐、前端资源核对、8 项音频测试、10 项开发服务测试和 6 项节奏波形测试。此次未安装到手机。
+
+
+## 安卓开发版 0.2.15（2026-12-09）
+
+沿用原开发签名，versionCode 为 17。安装包位于上级「编译程序」。包含演唱素材入队动画、排队列表调整、修改歌曲信息和歌词编辑滚动条更新。打包脚本开始逐文件检查 APK 网页资源，旧 0.2.14 包已验证会被拒绝。
+
+通过 AAB 构建、签名和 16 KB 对齐检查，以及 8 项音频测试、10 项开发服务测试和 6 项节奏波形测试。通过保留数据覆盖安装，读回手机版本、应用 UID、28 条媒体记录和手机 APK，安装包与本次产物哈希一致。Demucs 权重已校验并复用。共享仓库缺少与安卓版匹配的 RMVPE ONNX，按需下载仍由 App 处理。自动歌词识别和 Diff-Pitcher 录后修音依赖电脑开发服务。
