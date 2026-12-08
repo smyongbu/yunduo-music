@@ -567,57 +567,6 @@
     }catch(error){toast('《'+song.title+'》'+error.message)}
     finally{lyricJobs.delete(song);renderPreparationQueue()}
   }
-  function appendLyricAssistance(settings,song,onStatus=()=>{}){
-    const section=document.createElement('section');
-    section.className='lyric-assistance';
-    const heading=document.createElement('h3');
-    heading.textContent='生成或对齐歌词';
-    section.append(heading);
-    settings.append(section);
-    const stem=song.accompaniment.vocalsUrl;
-    const language=document.createElement('select');
-    language.setAttribute('aria-label','歌词语言');
-    for(const [code,label] of [['zh','中文'],['en','英语'],['ja','日语'],['ko','韩语']])language.add(new Option(label,code));
-    section.append(language);
-    const mode=song.lyric?.length?'逐字对齐已有歌词':'生成人声歌词';
-    const status=info(section,'结果可试听校对，应用后保存在此浏览器。');
-    status.setAttribute('role','status');
-    const preview=document.createElement('div');
-    const begin=action(section,mode,async()=>{
-      if ([...lyricJobs.values()].some(track=>track.id===song.id)) {
-        status.textContent='这首歌的歌词正在自动准备。';
-        return;
-      }
-      begin.disabled=true;
-      lyricJobs.set(begin, song);
-      renderPreparationQueue();
-      onStatus('处理中');
-      status.textContent='正在本机分析人声，整首可能需要几分钟…';
-      try{
-        const lines=await analyzeLyrics(stem,song.lyric||[],language.value);
-        if(!sheet.open||!begin.isConnected)return;
-        const usable=lines.filter(line=>line.words?.length);
-        onStatus('待校对');
-        status.textContent='已处理 '+usable.length+' 行，请核对后应用。';
-        for(const line of usable.slice(0,8))info(preview,time(line.time)+'  '+line.text);
-        action(preview,'应用歌词',()=>{
-          applyAlignedLyrics(song,lines);
-          begin.disabled=false;
-          begin.textContent='逐字对齐已有歌词';
-          preview.replaceChildren();
-          onStatus('已完成');
-          status.textContent='歌词已应用。';
-          toast('歌词已应用');
-        });
-      }catch(error){onStatus('处理失败，可重试');status.textContent=error.message;begin.disabled=false}
-      finally {
-        lyricJobs.delete(begin);
-        renderPreparationQueue();
-      }
-    });
-    section.append(preview);
-    return begin;
-  }
   function bindMusicSwipe() {
     let gesture = null;
     let suppressClick = false;
@@ -2568,9 +2517,6 @@
         }
       });
     });
-    if(!native && song.accompaniment?.vocalsUrl?.startsWith('/dev-local/')){
-      action(body,'歌词校对',()=>appendLyricAssistance(openTool('歌词校对'),song));
-    }
     if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
     const karaokeAction=action(body,label,async()=>{
