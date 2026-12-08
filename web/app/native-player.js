@@ -252,7 +252,10 @@
     },
     back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-correct-window[open],.take-work-menu[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
   };
-  function applyLibrary(data){tracks=data.songs||[];listRows=data.playlists||[];browserHistories=data.history||browserHistories;renderLibrary();}
+  function songInformation(id){
+    try{return JSON.parse(localStorage.getItem('karaoke-song-info:'+id))||{}}catch{return {}}
+  }
+  function applyLibrary(data){tracks=(data.songs||[]).map(song=>Object.assign(song,songInformation(song.id)));listRows=data.playlists||[];browserHistories=data.history||browserHistories;renderLibrary();}
   let playingWork;
   function track(id){return (playingWork?.id === id ? playingWork : tracks.find(t=>t.id===id)) || player.song;}
   function time(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
@@ -347,6 +350,10 @@
     $('#toggleSearch').focus();
   }
   function applyState(data){
+    if(native&&data.song?.id&&!data.song.recordingId){
+      const {lyric,...fields}=songInformation(data.song.sourceSongId||data.song.id);
+      data={...data,song:{...data.song,...fields},lyric:lyric??data.lyric};
+    }
     if (selectedLyric && (player.song?.id !== data.song?.id || ['starting','recording'].includes(data.karaoke?.status))) clearLyricPreview();
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
     practice?.setReferenceArtist(song?.artist);
@@ -555,6 +562,7 @@
   async function prepareKaraokeLyrics(song){
     const stem=song.accompaniment?.vocalsUrl;
     const lines=song.lyric;
+    if(songInformation(song.id).lyric)return;
     if(!hasPlayableAccompaniment(song)||!stem?.startsWith('/dev-local/')||lines?.some(line=>line.words?.length))return;
     if([...lyricJobs.values()].some(track=>track.id===song.id))return;
     const text=(lines||[]).map(line=>line.text).join('');
@@ -1330,7 +1338,7 @@
     const song = row.example && !row.useRealStems ? null : sourceSong(row);
     return {song, lines:song?.lyric?.length ? song.lyric : row.sourceLyrics || []};
   }
-  function takeMetadataFields(container,row,coverEditor) {
+  function takeMetadataFields(container,row,coverEditor,isSong=false) {
     const body = takeElement('section','take-work-form');
     const identity = takeElement('div','take-work-identity');
     identity.append(coverEditor);
@@ -1339,10 +1347,10 @@
     const source = sourceSong(row);
     const fields = {};
     for (const [key,label] of [['title','歌名'],['artist','歌手'],['album','专辑'],['genre','流派']]) {
-      const initial = key === 'artist' ? '' : row[key] ?? source[key] ?? '';
+      const initial = key === 'artist' && !isSong ? '' : row[key] ?? source[key] ?? '';
       const field = input(key==='title' || key==='artist' ? identity : body,label,row.work?.[key] ?? initial);
       field.maxLength = 200;
-      field.placeholder = key==='title' ? '填写歌名' : key==='artist' ? '填写你的名字' : '选填';
+      field.placeholder = key==='title' ? '填写歌名' : key==='artist' && !isSong ? '填写你的名字' : '选填';
       fields[key] = field;
     }
     return {body,fields};
@@ -1681,13 +1689,21 @@
   }
 
   function editCompletedWork(row, back) {
-    const body = recordingPage('修改基本信息',back,'返回作品列表');
+    editMediaInformation(row,back,async work=>{
+      if (row.example) localStorage.setItem('karaoke-work:'+row.id,JSON.stringify(work));
+      else await (await import('./recorded-songs.js')).saveWork(row.id,work);
+      row.work = work;
+    });
+  }
+
+  function editMediaInformation(row,back,saveInformation,isSong=false) {
+    const body = recordingPage(isSong?'修改歌曲信息':'修改基本信息',back,isSong?'返回曲库':'返回作品列表');
     takeDetailBackdrop(row);
     const infoPage = takeElement('section','take-info-page');
     body.append(infoPage);
     const artwork = takeArtwork(row);
     artwork.classList.add('take-work-artwork');
-    const {body:form,fields} = takeMetadataFields(infoPage,row,artwork);
+    const {body:form,fields} = takeMetadataFields(infoPage,row,artwork,isSong);
     const actions = takeElement('section','take-management');
     infoPage.append(actions);
     const feedback = takeElement('p','take-meta');
@@ -1704,9 +1720,7 @@
       }
       saveButton.disabled = true;
       try {
-        if (row.example) localStorage.setItem('karaoke-work:'+row.id,JSON.stringify(work));
-        else await (await import('./recorded-songs.js')).saveWork(row.id,work);
-        row.work = work;
+        await saveInformation(work);
         if (form.isConnected && sheet.open) back();
       } catch {
         feedback.textContent = '保存失败，请重试。';
@@ -1715,6 +1729,50 @@
     });
     saveButton.classList.add('take-work-export');
     actions.append(feedback);
+  }
+
+  async function editSongInformation(song){
+    const close=()=>sheet.close();
+    const currentId=player.song?.sourceSongId||player.song?.id;
+    let lines=song.lyric ?? (currentId===song.id ? player.lyric : null);
+    if(native&&!lines?.length&&currentId!==song.id){
+      const panel=openTool('修改歌曲信息');
+      info(panel,'正在读取歌曲信息…');
+      const data=await perform('tagRead',{id:song.id});
+      if(!sheet.open||!panel.isConnected||sheet.dataset.title!=='修改歌曲信息')return;
+      const raw=data?.lyrics||'';
+      lines=parseSongLyrics(raw);
+      if(!lines.length&&raw.trim())lines=raw.trim().split(/\r?\n/).map(text=>({text}));
+    }
+    lines=lines||[];
+    const originalText=lines.map(line=>line.text).join('\n');
+    editMediaInformation({...song,sourceCover:song.cover,work:{lyrics:originalText}},close,work=>{
+      const {lyrics,...fields}=work;
+      const edits={...songInformation(song.id),...fields};
+      if(lyrics!==originalText){
+        const sentences=lyrics?lyrics.split('\n'):[];
+        const lastTime=lines.at(-1)?.time??0;
+        const timedLines=lines.at(-1)?.time==null?0:lines.length;
+        const step=Math.max(0,((song.duration||0)-lastTime)/Math.max(1,sentences.length-timedLines));
+        edits.lyric=sentences.map((text,index)=>{
+          const previous=lines[index];
+          if(previous?.text===text&&previous.time!=null)return previous;
+          return {text,time:previous?.time??lastTime+step*(index-Math.max(0,timedLines-1))};
+        });
+      }
+      localStorage.setItem('karaoke-song-info:'+song.id,JSON.stringify(edits));
+      Object.assign(song,edits);
+      const current=tracks.find(track=>track.id===song.id);
+      if(current)Object.assign(current,edits);
+      if(native){
+        if((player.song?.sourceSongId||player.song?.id)===song.id)applyState(player);
+      }else if(activeId===song.id){
+        if(edits.lyric)fileAudio._lyric=edits.lyric;
+        browserState();
+      }
+      renderLibrary();
+      toast('歌曲信息已保存');
+    },true);
   }
 
   async function loadCompletedWork(row) {
@@ -2502,6 +2560,7 @@
       if(await perform('enqueue',{id:song.id})!==null){sheet.close();toast('已加入播放队列')}
     });
     action(body,'加入歌单',()=>selectPlaylist(song.id));
+    action(body,'修改歌曲信息',()=>editSongInformation(song));
     action(body,'分享',()=>shareSong(song));
     action(body,'设为铃声',()=>{
       const panel=openTool('设为铃声');
@@ -3238,7 +3297,38 @@
     renderLibrary();toast('已导入 '+files.length+' 首音频');
   }
   async function importPlaylist(files){if(!files.length)return;const text=await files[0].text();let paths;try{const obj=JSON.parse(text);paths=obj.songs||obj}catch{paths=text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!s.startsWith('#'))}if(!Array.isArray(paths))throw new Error('歌单格式无效');const matched=tracks.filter(t=>paths.some(p=>p===t.id||p===t.path||String(p).split(/[\\/]/).pop()===t.path?.split(/[\\/]/).pop())).map(t=>t.id);if(!matched.length)return toast('歌单歌曲尚未扫描到曲库');const result=await perform('playlistCreate',{name:files[0].name.replace(/\.[^.]+$/,'')});if(result!==null){const list=listRows.find(l=>l.name===files[0].name.replace(/\.[^.]+$/,''));await perform('playlistSave',{...list,songs:matched});toast('已导入 '+matched.length+' 首歌单曲目')}}
-  async function importLyrics(files){if(!files.length)return;const text=await files[0].text();if(native){await perform('lyricsImport',{text});return}player.lyric=text.split(/\r?\n/).flatMap(line=>{const matches=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];const content=line.replace(/\[[^\]]*\]/g,'').trim();return matches.map(m=>({time:Number(m[1])*60+Number(m[2]),text:content}))}).sort((a,b)=>a.time-b.time);fileAudio._lyric=player.lyric;const current=tracks.find(t=>t.id===activeId);if(current){current.lyric=player.lyric;await persistFile(current,browserFiles.get(activeId))}renderLyrics(player.lyric,fileAudio.currentTime);toast('歌词已载入')}
+  function parseSongLyrics(text){
+    return text.split(/\r?\n/).flatMap(line=>{
+      const matches=[...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
+      const content=line.replace(/\[[^\]]*\]/g,'').trim();
+      return matches.map(match=>({time:Number(match[1])*60+Number(match[2]),text:content}));
+    }).sort((a,b)=>a.time-b.time);
+  }
+  async function importLyrics(files){
+    if(!files.length)return;
+    const text=await files[0].text();
+    const id=player.song?.sourceSongId||activeId;
+    const edits=songInformation(id);
+    if(native){
+      if(await perform('lyricsImport',{text})!==null&&edits.lyric){
+        delete edits.lyric;
+        localStorage.setItem('karaoke-song-info:'+id,JSON.stringify(edits));
+        const current=tracks.find(song=>song.id===id);
+        if(current)delete current.lyric;
+      }
+      return;
+    }
+    player.lyric=parseSongLyrics(text);
+    if(edits.lyric)localStorage.setItem('karaoke-song-info:'+id,JSON.stringify({...edits,lyric:player.lyric}));
+    fileAudio._lyric=player.lyric;
+    const current=tracks.find(song=>song.id===id);
+    if(current){
+      current.lyric=player.lyric;
+      await persistFile(current,browserFiles.get(id));
+    }
+    renderLyrics(player.lyric,fileAudio.currentTime);
+    toast('歌词已载入');
+  }
   function download(name,text){if(native){perform('exportText',{name,text});return}const a=document.createElement('a');const url=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type:'text/plain;charset=utf-8'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
 
   async function browserRequest(action,args){
@@ -3310,7 +3400,7 @@
     try{const db=await database();await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');const clean={...meta};delete clean.url;tx.objectStore('audio').put({id:meta.id,meta:clean,file});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch{toast('音频已导入，但浏览器未允许持久保存')}
   }
   async function restoreFiles(){
-    try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,url:URL.createObjectURL(row.file)})})}catch{}
+    try{const db=await database();const rows=await new Promise((resolve,reject)=>{const r=db.transaction('audio').objectStore('audio').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});db.close();rows.forEach(row=>{browserFiles.set(row.id,row.file);tracks.push({...row.meta,...songInformation(row.id),url:URL.createObjectURL(row.file)})})}catch{}
     try{
       const response=await fetch('/dev-local/songs.json');
       if(response.ok){
@@ -3322,7 +3412,7 @@
         const librarySongs = songs.filter(song=>!stemUrls.has(song.url) && !tracks.some(t=>t.id===song.id));
         librarySongs.forEach(song=>{
           try{const saved=JSON.parse(localStorage.getItem('karaoke-lyrics:'+song.id));if(Array.isArray(saved))song.lyric=saved}catch{}
-          tracks.push(song);
+          tracks.push(Object.assign(song,songInformation(song.id)));
         });
         addRecordingExamples(librarySongs);
         refreshDevAccompaniment();

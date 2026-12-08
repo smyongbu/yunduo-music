@@ -565,7 +565,13 @@ class ComposeActivity : BaseMusicActivity() {
                         "eqSave" -> { EQHelper.updateEnable(args.getBoolean("enabled")); if (args.has("band")) EQHelper.setBandLevel(args.getInt("band"), args.getInt("level")); true }
                         "eqSystem" -> { EQHelper.startEqualizer(this@ComposeActivity) { }; true }
                         "desktopLyrics" -> { lyrics.setDesktopLyricEnabled(args.getBoolean("enabled"), this@ComposeActivity); true }
-                        "tagRead" -> { val song = resolve(args.getString("id")); songJson(song) }
+                        "tagRead" -> {
+                            val song = resolve(args.getString("id"))
+                            val embedded = withContext(Dispatchers.IO) {
+                                runCatching { EmbeddedProvider.extractLyric(song) }.getOrNull()
+                            }
+                            songJson(song).put("lyrics", embedded.orEmpty())
+                        }
                         "tagSave" -> {
                             val song = resolve(args.getString("id"))
                             val metadata = withContext(Dispatchers.IO) { AudioTagFile.readMetadata(File(song.data), readPictures = false)?.propertyMap }
