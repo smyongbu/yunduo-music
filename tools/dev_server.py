@@ -126,7 +126,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             request = json.loads(self.rfile.read(length))
             stem, lines, language = request['stem'], request['lines'], request['language']
-            if language not in ('zh', 'en', 'ja', 'ko') or not isinstance(lines, list) or len(lines) > 500:
+            if (not isinstance(lines, list) or len(lines) > 500 or
+                    (language not in ('zh', 'en', 'ja', 'ko') and (language is not None or lines))):
                 raise ValueError()
             for row in lines:
                 if not 0 <= float(row['time']) < 7200 or not isinstance(row['text'], str) or len(row['text']) > 300:

@@ -552,17 +552,17 @@
     song.lyric=lines;
     if(activeId===song.id){fileAudio._lyric=lines;browserState()}
   }
-  async function alignKaraokeLyrics(song){
+  async function prepareKaraokeLyrics(song){
     const stem=song.accompaniment?.vocalsUrl;
     const lines=song.lyric;
-    if(!stem?.startsWith('/dev-local/')||!lines?.length||lines.some(line=>line.words?.length))return;
+    if(!hasPlayableAccompaniment(song)||!stem?.startsWith('/dev-local/')||lines?.some(line=>line.words?.length))return;
     if([...lyricJobs.values()].some(track=>track.id===song.id))return;
-    const text=lines.map(line=>line.text).join('');
-    const language=/[\u3040-\u30ff]/.test(text)?'ja':/[\uac00-\ud7af]/.test(text)?'ko':/\p{Script=Han}/u.test(text)?'zh':'en';
+    const text=(lines||[]).map(line=>line.text).join('');
+    const language=!text?null:/[\u3040-\u30ff]/.test(text)?'ja':/[\uac00-\ud7af]/.test(text)?'ko':/\p{Script=Han}/u.test(text)?'zh':'en';
     lyricJobs.set(song,song);
     renderPreparationQueue();
     try{
-      const aligned=await analyzeLyrics(stem,lines,language);
+      const aligned=await analyzeLyrics(stem,lines||[],language);
       if(song.lyric===lines&&song.accompaniment?.vocalsUrl===stem)applyAlignedLyrics(song,aligned);
     }catch(error){toast('《'+song.title+'》'+error.message)}
     finally{lyricJobs.delete(song);renderPreparationQueue()}
@@ -584,6 +584,10 @@
     status.setAttribute('role','status');
     const preview=document.createElement('div');
     const begin=action(section,mode,async()=>{
+      if ([...lyricJobs.values()].some(track=>track.id===song.id)) {
+        status.textContent='这首歌的歌词正在自动准备。';
+        return;
+      }
       begin.disabled=true;
       lyricJobs.set(begin, song);
       renderPreparationQueue();
@@ -2242,7 +2246,7 @@
   async function startKaraoke(id,order=accompanimentOrder(id)){
     if(await perform('separationPlay',{id,queue:order})===null)return false;
     const song=tracks.find(track=>track.id===id);
-    if(!native&&song)void alignKaraokeLyrics(song);
+    if(!native&&song)void prepareKaraokeLyrics(song);
     if(listenOnly){setKaraokeMode(true);save()}
     navigate('home');
     return true;
@@ -2551,7 +2555,7 @@
       });
     });
     if(!native && song.accompaniment?.vocalsUrl?.startsWith('/dev-local/')){
-      action(body,'生成或对齐歌词',()=>appendLyricAssistance(openTool('歌词校对'),song));
+      action(body,'歌词校对',()=>appendLyricAssistance(openTool('歌词校对'),song));
     }
     if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
@@ -2804,6 +2808,7 @@
     tracks.forEach(song=>{if(song.accompanimentByModel)song.accompaniment=song.accompanimentByModel[selectedModel]});
     renderLibrary();
     syncMiniMode();
+    if (!listenOnly) for (const song of tracks) void prepareKaraokeLyrics(song);
   }
   function requestPreparation(song){
     if(!song?.id)return toast('请先选择歌曲');
