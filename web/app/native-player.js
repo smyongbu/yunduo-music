@@ -458,11 +458,12 @@
   const scoreHeading=document.createElement('h1');
   scoreHeading.className='sing-score-heading';
   scoreHeading.textContent='跟唱评分';
+  scoreHeading.hidden=localStorage.getItem('karaoke-show-score')==='off';
   const scoreValue=document.createElement('span');
   scoreHeading.append(scoreValue);
   lyricControl.replaceWith(scoreHeading,stageSettings);
   function showStageScore(score) {
-    const text=score == null ? '' : score+' / 10000';
+    const text=score == null ? '' : score+' 分';
     if(scoreValue.textContent!==text)scoreValue.textContent=text;
   }
   function setRecordingControl(state) {
@@ -474,6 +475,13 @@
   }
   stageSettings.onclick=()=>{
     const body=openTool('演唱设置');
+    const scoreSwitch=input(body,'显示跟唱评分','','checkbox');
+    scoreSwitch.setAttribute('role','switch');
+    scoreSwitch.checked=!scoreHeading.hidden;
+    scoreSwitch.onchange=()=>{
+      scoreHeading.hidden=!scoreSwitch.checked;
+      localStorage.setItem('karaoke-show-score',scoreSwitch.checked?'on':'off');
+    };
     body.append(lyricControl);
     const displayLabel=document.createElement('label');
     const displaySelect=document.createElement('select');
