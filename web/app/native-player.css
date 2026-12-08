@@ -1270,13 +1270,12 @@
     display:inline-flex;align-items:center;justify-content:center;gap:2px;white-space:nowrap;
     width:fit-content;font-size:.77rem;font-weight:500;line-height:1.4;
   }
-  .take-cue {color:var(--take-muted);background:var(--take-surface);border-radius:12px;padding:7px 8px 7px 10px}
+  .take-cue {color:var(--take-ink);background:var(--take-repair-surface);border-radius:12px;padding:7px 8px 7px 10px}
   .take-row .take-completed-more {width:20px;height:20px;margin-inline:14px;color:var(--take-muted)}
   .take-cue .ui-icon {width:13px;height:13px;transform:rotate(180deg)}
-  .take-row:is([data-state=ready],[data-state=completed]) .take-cue,.take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
-  .take-row[data-state=available] .take-cue {background:var(--take-repair-surface);color:var(--take-ink)}
-  .take-row[data-state=failed] .take-cue,.take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
-  .take-row[data-state=running] .take-cue,.take-badge[data-state=running] {background:var(--take-blue-surface);color:var(--take-blue)}
+  .take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
+  .take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
+  .take-badge[data-state=running] {background:var(--take-blue-surface);color:var(--take-blue)}
   .take-feature {
     position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1fr) auto;
     min-height:158px;gap:10px;padding:18px 36px 19px 19px;border-radius:21px;
@@ -1290,7 +1289,7 @@
   .take-latest {font-size:.78rem;color:#eee7ee;line-height:1.5}
   .take-feature .take-name {font-size:1.5rem;line-height:1.18;letter-spacing:-.035em}
   .take-feature .take-meta {color:#eee7ee;line-height:1.5}
-  .take-row.take-feature .take-cue {margin-top:5px;padding:6px 12px;background:#171923;color:#fff6ee}
+  .take-row.take-feature .take-cue {margin-top:5px;padding:6px 12px}
   .take-empty {display:grid;justify-items:center;text-align:center;gap:10px;padding:45px 8px}
   .take-empty .take-art {--sleeve:74px;margin:6px 15px 13px 0}
   .take-empty strong {font-size:1.1rem;font-weight:500}
