@@ -24,7 +24,7 @@ function referenceNotes(samples, hop) {
   }));
 }
 
-export function setup({audio, page, panel, button, lyrics, offset, notify, songInfo}) {
+export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
@@ -51,7 +51,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
   page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
     settings.hidden=true;tune.setAttribute('aria-expanded','false');
   });
-  retry.onclick=()=>{audio.currentTime=0;attempts.clear();status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
+  retry.onclick=()=>{audio.currentTime=0;attempts.clear();showStageScore(null);status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas'), ctx = canvas.getContext('2d');
   const status = view.querySelector('output');
   const referenceName = view.querySelector('.voice-key.reference bdi');
@@ -106,8 +106,9 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
   let cues = [];
   function showScore(final=false) {
     const result=scoreNotes(ref,attempts,cues);
+    showStageScore(result?.score);
     status.textContent=result
-      ? (final?'得分 ':'跟唱中 · ')+result.score+' / 10000 · 已唱音准 '+Math.round(100*result.hits/result.visited)+'%'
+      ? (final?'已唱音准 ':'跟唱中 · 已唱音准 ')+Math.round(100*result.hits/result.visited)+'%'
       : final?'本次还没有可评分的音符':'跟唱中';
   }
   function stop(savePreview=false) {
@@ -126,13 +127,12 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
     context?.close().catch(() => {});
     monitor=null;
     context = null;
-    button.textContent = '跟唱评分';
-    button.setAttribute('aria-pressed','false');
+    setRecordingControl('idle');
   }
   function source(next) {
     comparison.clear();
     stop();
-    voice=[]; line=-1; attempts.clear();
+    voice=[]; line=-1; attempts.clear(); showStageScore(null);
     if (next === url && (reference || controller)) {
       if (reference) status.textContent = '等待跟唱';
       draw();
@@ -289,7 +289,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
     const id=++take;
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
-    starting=true;button.textContent='取消跟唱';
+    starting=true;showStageScore(null);setRecordingControl('starting');
     try {
       const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
       if(id!==take){mic.getTracks().forEach(t=>t.stop());return;}
@@ -317,7 +317,7 @@ export function setup({audio, page, panel, button, lyrics, offset, notify, songI
       await audio.play();if(id!==take)return;
       comparison.start(mic, {...songInfo(), title:page.querySelector('#singTitle').textContent, referenceUrl:url});
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
-      starting=false;button.textContent='结束跟唱';button.setAttribute('aria-pressed','true');status.textContent='跟唱中';
+      starting=false;setRecordingControl('recording');status.textContent='跟唱中';
       voice=[]; last=-1; line=-1;
       function tick(){
         if(id!==take)return;

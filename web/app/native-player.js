@@ -455,7 +455,23 @@
   const stageSettings=document.createElement('button');
   stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
   setUiIcon(stageSettings,'sing-settings');
-  lyricControl.replaceWith(stageSettings);
+  const scoreHeading=document.createElement('h1');
+  scoreHeading.className='sing-score-heading';
+  scoreHeading.textContent='跟唱评分';
+  const scoreValue=document.createElement('span');
+  scoreHeading.append(scoreValue);
+  lyricControl.replaceWith(scoreHeading,stageSettings);
+  function showStageScore(score) {
+    const text=score == null ? '' : score+' / 10000';
+    if(scoreValue.textContent!==text)scoreValue.textContent=text;
+  }
+  function setRecordingControl(state) {
+    const record=$('#recordButton');
+    const label=state==='starting'?'取消录音':state==='recording'?'结束录音':'录音';
+    if(record.textContent!==label)record.textContent=label;
+    record.setAttribute('aria-label',state==='recording'?'结束录音并保存':state==='starting'?label:'开始录音');
+    record.setAttribute('aria-pressed',String(state==='recording'));
+  }
   stageSettings.onclick=()=>{
     const body=openTool('演唱设置');
     body.append(lyricControl);
@@ -751,8 +767,8 @@
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     if (native) {
-    record.textContent=recording?'结束跟唱':'跟唱评分';record.setAttribute('aria-pressed',String(recording));record.setAttribute('aria-label',recording?'结束跟唱并保存录音':'开始跟唱评分');
-    record.disabled=!recording&&/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||'');
+      setRecordingControl(session.status);
+      record.disabled=!recording&&/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||'');
     }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
@@ -805,6 +821,7 @@
     }
     const scoredSong=String(data.song?.sourceSongId??data.song?.id)===String(session.songId);
     const score=scoredSong?session.noteScore:null;
+    if(native)showStageScore(score?.score);
     $('.pitch-panel').hidden=!recording&&!score&&!session.referenceStatus&&!session.reference?.length&&!session.pitches?.length;
     const points=(session.pitches||[]).filter(p=>p[0]>=position-8&&p[0]<=position+8&&p[1]>0),reference=session.reference||[];
     const y=hz=>Math.max(3,Math.min(73,76-(69+12*Math.log2(hz/440)-40)*1.6));const path=items=>items.map((p,i)=>(i?'L':'M')+((p[0]-position+8)*20).toFixed(1)+' '+y(p[1]).toFixed(1)).join(' ');
@@ -820,7 +837,7 @@
       return 'M'+((start-position+8)*20).toFixed(1)+' '+height.toFixed(1)+'H'+((end-position+8)*20).toFixed(1);
     }).join(' ');
     $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
-    $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
+    $('.pitch-caption small').textContent=score?'已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
   const recordingExamples = [];
   function addRecordingExamples(songs) {
@@ -3226,10 +3243,9 @@
   clearInterval(playTimer);stopPlayback();$('#singTitle').textContent='尚未选择歌曲';$('#musicTitle').textContent='尚未选择歌曲';$('#miniTitle').textContent='尚未选择歌曲';
   if (!native) {
     const button=$('#recordButton');
-    button.textContent='跟唱评分';
-    button.setAttribute('aria-label','跟唱评分');
+    setRecordingControl('idle');
     import(new URL('sing-feedback.js',document.currentScript.src)).then(({setup})=>{
-      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),button,
+      practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),showStageScore,setRecordingControl,
         songInfo:()=>{const s=track(fileAudio._sourceSongId || activeId) || {};
           return {songId:s.id,title:s.title,artist:s.artist,album:s.album,genre:s.genre,sourceCover:s.cover || '',backingUrl:fileAudio._karaokeBackingUrl || s.accompaniment?.url};},
         lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
