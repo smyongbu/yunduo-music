@@ -206,7 +206,7 @@
 #phoneApp #musicTools:is([data-title="扫描手机音乐"],[data-title="导入音乐"],[data-title="手机音乐"]) .tool-action:active {filter:brightness(.85)}
 
 /* 手机共用设置与操作热区 */
-#phoneApp #musicTools .tool-action {
+#phoneApp :is(#musicTools,.take-work-menu) .tool-action {
   min-height:52px;
   padding:14px 12px;
   font-size:16px;
@@ -369,7 +369,7 @@
   padding:14px 8px;
   gap:16px;
 }
-#phoneApp #musicTools .tool-action:active {background-color:#34373b}
+#phoneApp :is(#musicTools,.take-work-menu) .tool-action:active {background-color:#34373b}
 #phoneApp #musicTools .tool-field input:focus-visible,
 #phoneApp #musicTools button:focus-visible {outline:2px solid var(--player-accent,#00e887);outline-offset:2px}
 @media (hover:none) {
@@ -1195,7 +1195,7 @@
 }
 #phoneApp .song-dropdown > .row:first-child{display:none}
 #phoneApp .song-dropdown #toolBody{margin:0}
-#phoneApp .song-dropdown .tool-action{min-height:48px;padding:0 16px;border:0}
+#phoneApp .phone-dialog-layer dialog.song-dropdown .tool-action{min-height:48px;padding:0 16px;border:0}
 
 
 #phoneApp #musicTools.recording-page {
@@ -1305,7 +1305,8 @@
     width:fit-content;font-size:.77rem;font-weight:500;line-height:1.4;
   }
   .take-cue {color:var(--take-ink);background:var(--take-repair-surface);border-radius:12px;padding:7px 8px 7px 10px}
-  .take-row .take-completed-more {width:20px;height:20px;margin-inline:14px;color:var(--take-muted)}
+  .take-completed-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .take-completed-row .take-row {grid-template-columns:auto minmax(0,1fr)}
   .take-cue .ui-icon {width:13px;height:13px;transform:rotate(180deg)}
   .take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
   .take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
@@ -1493,6 +1494,7 @@
   #toolBody .take-description {margin:7px 0 0;color:var(--take-muted);font-size:.86rem;line-height:1.55}
   .take-run {width:100%;margin:12px 0 0;border-radius:10px}
   .take-management {margin-top:18px}
+  .take-management .take-edit-lyrics {margin-bottom:8px}
   .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
   .take-management .take-meta:empty {display:none}
   .take-extra-actions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}

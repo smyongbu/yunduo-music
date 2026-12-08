@@ -154,7 +154,7 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .mini-cover[data-art="4"]{background:linear-gradient(145deg,#c5a19c,#866a70 55%,#383039)}
  .library-info h3{font-size:15px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
  .library-info p{font-size:12px;margin-top:4px;color:#99999c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .library-song .song-more{padding:0;width:36px;min-height:48px;background:transparent;color:#e6e6e6;font-size:27px;border-radius:50%}
+ :is(.library-song,.take-completed-row) .song-more{padding:0;width:36px;min-height:48px;background:transparent;color:#e6e6e6;font-size:27px;border-radius:50%}
  .library-group-title{font-size:15px;color:var(--player-accent, #00e887);padding:22px 0 8px}
  .library-page>.hint{font-size:11px;color:#76767a;margin-top:24px}
  .mini-player{position:absolute;left:0;right:0;bottom:70px;height:74px;z-index:3;background:#181818f5;display:flex;align-items:center;padding:8px 16px;gap:8px;border-bottom:1px solid #ffffff08}

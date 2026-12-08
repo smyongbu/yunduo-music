@@ -1073,10 +1073,20 @@
           list.append(takeElement('h3','take-day',label));
           day = label;
         }
-        const item = button('', event => {
-          const sheetScroll = sheet.scrollTop;
-          const back = () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll:sheetScroll, id:row.id});
-          if (row.completedFile) completedRecording(row, event.currentTarget, back);
+        const returnToList = () => {
+          const scroll = sheet.scrollTop;
+          return () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll, id:row.id});
+        };
+        const item = button('', async () => {
+          const back = returnToList();
+          if (row.completedFile) {
+            try {
+              const file = await loadCompletedWork(row);
+              if (item.isConnected && sheet.open && !sheet.inert) playCompletedWork(row,file,back);
+            } catch (error) {
+              toast(error.message || '作品读取失败');
+            }
+          }
           else if (native) recordingTools(row, back);
           else browserRecording(row, back);
         });
@@ -1090,11 +1100,8 @@
         const stamp = (featured || bySong ? label + ' ' : '') + takeTime(row.created);
         meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration)].filter(Boolean).join(' · ');
         copy.append(meta);
-        const cue = row.completedFile ? uiIcon('more') : takeElement('span','take-cue',takeActions[state]);
-        if (row.completedFile) {
-          cue.classList.add('take-completed-more');
-          item.setAttribute('aria-haspopup','dialog');
-        } else cue.append(uiIcon('back'));
+        const cue = takeElement('span','take-cue',takeActions[state]);
+        cue.append(uiIcon('back'));
         if (featured) {
           item.classList.add('take-feature');
           copy.prepend(takeElement('span','take-latest','最新录音'));
@@ -1104,13 +1111,20 @@
           backdrop.append(takeArtwork(row));
           item.append(backdrop,copy,takeArtwork(row,true));
         } else {
-          item.append(takeArtwork(row),copy,cue);
+          item.append(takeArtwork(row),copy);
+          if (!row.completedFile) item.append(cue);
         }
-        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
+        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],row.completedFile ? '播放' : takeActions[state]].filter(Boolean).join('，'));
         if (['completed','ready','running','failed','unavailable','mixed'].includes(state)) {
           meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
         }
-        parent.append(item);
+        if (row.completedFile) {
+          const entry = takeElement('div','take-completed-row');
+          const more = songMoreButton((row.work?.title || row.title)+'作品操作',
+            event => completedRecording(row,event.currentTarget,returnToList()));
+          entry.append(item,more);
+          parent.append(entry);
+        } else parent.append(item);
       }
       if (!visible.length) {
         const empty = takeElement('div','take-empty');
@@ -1397,32 +1411,6 @@
     const saveLabel = '完成保存';
     const {body,fields} = takeMetadataFields(container,row,editor);
     const draftKey = row.example ? 'karaoke-work:'+(row.draftId || row.id) : null;
-    const lyricList = takeElement('div','take-lyric-list');
-    const lyricLimit = 20000;
-    function appendSentence(text, after) {
-      const row = takeElement('label','take-lyric-row');
-      const number = takeElement('span','');
-      const field = document.createElement('textarea');
-      field.rows = 1;
-      field.enterKeyHint = 'next';
-      field.placeholder = '填写歌词';
-      field.value = text;
-      row.append(number,field);
-      if (after) after.after(row);
-      else lyricList.append(row);
-      return field;
-    }
-    function numberSentences() {
-      [...lyricList.children].forEach((row,i) => {
-        row.firstChild.textContent = String(i+1).padStart(2,'0');
-        row.lastChild.setAttribute('aria-label','第'+(i+1)+'句歌词');
-      });
-    }
-    function limitSentence(field) {
-      const length = [...lyricList.children].reduce((sum,row) => sum+row.lastChild.value.length+1,-1);
-      field.maxLength = Math.max(0,lyricLimit-length+field.value.length);
-    }
-    lyricList.onfocusin = event => limitSentence(event.target);
     let editedLyrics = row.work?.lyrics ?? '';
     let lyricsTrim = row.work?.lyricsTrim;
     if (lyricsTrim === undefined && editedLyrics && getTrim) lyricsTrim = getTrim();
@@ -1440,63 +1428,13 @@
       const cues = lines.filter(line => line.text && Number.isFinite(Number(line.time)))
         .sort((a,b) => a.time-b.time);
       return cues.filter((cue,i) => cue.time < end && (cues[i+1]?.time ?? Infinity) > start)
-        .map(cue => cue.text).join('\n').slice(0,lyricLimit);
+        .map(cue => cue.text).join('\n').slice(0,takeLyricLimit);
     }
-    const lyricsDialog = takeElement('dialog','take-correct-window take-lyrics-window');
-    lyricsDialog.setAttribute('aria-label','修改歌词');
-    lyricsDialog.setAttribute('aria-modal','true');
-    const lyricsShade = takeElement('div','take-correct-shade');
-    lyricsShade.append(lyricsDialog);
-    const done = button('完成', () => lyricsDialog.close());
-    done.className = 'take-run';
-    const heading = takeElement('header','take-lyric-heading');
-    heading.append(takeElement('h3','','修改歌词'),done);
-    lyricsDialog.append(heading,lyricList);
-    const editLyrics = action(more,'修改歌词',() => {
-      lyricList.replaceChildren();
-      for (const line of lyricsForTrim(getTrim?.()).split(/\r?\n/)) appendSentence(line);
-      numberSentences();
-      sheet.parentElement.append(lyricsShade);
-      sheet.inert = true;
-      lyricsDialog.show();
-      lyricList.scrollTop = 0;
-      done.focus({preventScroll:true});
+    addTakeLyricsEditor(more, () => lyricsForTrim(getTrim?.()), value => {
+      editedLyrics = value;
+      if (getTrim) lyricsTrim = getTrim();
+      autoSave();
     });
-    editLyrics.classList.add('take-edit-lyrics');
-    editLyrics.setAttribute('aria-haspopup','dialog');
-    lyricsDialog.onclose = () => {
-      if (lyricsDialog.open) return;
-      lyricsShade.remove();
-      if (!appRoot.querySelector('.take-correct-window[open]')) sheet.inert = false;
-      if (sheet.open && editLyrics.isConnected) editLyrics.focus({preventScroll:true});
-    };
-    lyricsShade.onclick = event => {
-      if (event.target === lyricsShade) lyricsDialog.close();
-    };
-    lyricsDialog.onkeydown = event => {
-      if (event.key === 'Escape' && !event.isComposing) {
-        event.preventDefault();
-        lyricsDialog.close();
-      }
-      if (event.key === 'Enter' && !event.isComposing && event.target.matches('textarea')) {
-        event.preventDefault();
-        const row = event.target.parentElement;
-        if (row.nextElementSibling) row.nextElementSibling.lastChild.focus();
-        else if (event.target.value && event.target.maxLength > event.target.value.length) {
-          const next = appendSentence('',row);
-          numberSentences();
-          next.focus();
-        } else done.focus();
-      }
-      if (event.key === 'Tab') {
-        const last = lyricList.lastElementChild.lastChild;
-        if ((event.shiftKey && event.target === done) || (!event.shiftKey && event.target === last)) {
-          event.preventDefault();
-          (event.shiftKey ? last : done).focus();
-        }
-      }
-      event.stopPropagation();
-    };
     const exportArea=takeElement('section','take-management');
     container.append(exportArea,formatGroup);
     const audioField=takeElement('label','tool-field','导出音轨');
@@ -1543,20 +1481,6 @@
     body.addEventListener('input',event=>{
       if (Object.values(fields).includes(event.target)) autoSave();
     });
-    lyricList.addEventListener('input',event => {
-      const field = event.target;
-      const lines = field.value.split('\n');
-      if (lines.length > 1) {
-        field.value = lines.shift();
-        let last = field;
-        for (const line of lines) last = appendSentence(line,last.parentElement);
-        numberSentences();
-        last.focus();
-      }
-      editedLyrics = [...lyricList.children].map(row => row.lastChild.value).join('\n').trim();
-      if (getTrim) lyricsTrim = getTrim();
-      autoSave();
-    });
     trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,saveLabel,async()=>{
       const format = exportFormat;
@@ -1580,7 +1504,8 @@
           try { picture=await coverJpeg(url,sleeveIndex(row)); }
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
-        const tags=await waveTags({...work,lyrics:lyricsForTrim(work.trim)},picture);
+        const completedWork = {...work,lyrics:lyricsForTrim(work.trim)};
+        const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
           if (version.value==='mix' && !row.mixed) {
@@ -1607,7 +1532,7 @@
             recordingDuration - (includeBacking && backingUrl ? Math.min(Math.max(row.delay || 0,0),recordingDuration) : 0);
           await (await import('./recorded-songs.js')).saveTake({
             id, title:work.title, songId:row.songId, created:Date.now(), duration,
-            completedFile:name, customCover:picture ? 'photo:saved' : '', work
+            completedFile:name, customCover:picture ? 'photo:saved' : '', work:completedWork
           },file,picture);
           if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
           return;
@@ -1697,6 +1622,103 @@
     audio.play().catch(() => { if (audio.isConnected) audio.focus(); });
   }
 
+  const takeLyricLimit = 20000;
+
+  function addTakeLyricsEditor(container, getText, onInput) {
+    const lyricList = takeElement('div','take-lyric-list');
+    function appendSentence(text, after) {
+      const row = takeElement('label','take-lyric-row');
+      const number = takeElement('span','');
+      const field = document.createElement('textarea');
+      field.rows = 1;
+      field.enterKeyHint = 'next';
+      field.placeholder = '填写歌词';
+      field.value = text;
+      row.append(number,field);
+      if (after) after.after(row);
+      else lyricList.append(row);
+      return field;
+    }
+    function numberSentences() {
+      [...lyricList.children].forEach((row,i) => {
+        row.firstChild.textContent = String(i+1).padStart(2,'0');
+        row.lastChild.setAttribute('aria-label','第'+(i+1)+'句歌词');
+      });
+    }
+    function limitSentence(field) {
+      const length = [...lyricList.children].reduce((sum,row) => sum+row.lastChild.value.length+1,-1);
+      field.maxLength = Math.max(0,takeLyricLimit-length+field.value.length);
+    }
+    lyricList.onfocusin = event => limitSentence(event.target);
+    const lyricsDialog = takeElement('dialog','take-correct-window take-lyrics-window');
+    lyricsDialog.setAttribute('aria-label','修改歌词');
+    lyricsDialog.setAttribute('aria-modal','true');
+    const lyricsShade = takeElement('div','take-correct-shade');
+    lyricsShade.append(lyricsDialog);
+    const done = button('完成', () => lyricsDialog.close());
+    done.className = 'take-run';
+    const heading = takeElement('header','take-lyric-heading');
+    heading.append(takeElement('h3','','修改歌词'),done);
+    lyricsDialog.append(heading,lyricList);
+    const editLyrics = action(container,'修改歌词',() => {
+      lyricList.replaceChildren();
+      for (const line of getText().slice(0,takeLyricLimit).split(/\r?\n/)) appendSentence(line);
+      numberSentences();
+      sheet.parentElement.append(lyricsShade);
+      sheet.inert = true;
+      lyricsDialog.show();
+      lyricList.scrollTop = 0;
+      done.focus({preventScroll:true});
+    });
+    editLyrics.classList.add('take-edit-lyrics');
+    editLyrics.setAttribute('aria-haspopup','dialog');
+    lyricsDialog.onclose = () => {
+      if (lyricsDialog.open) return;
+      lyricsShade.remove();
+      if (!appRoot.querySelector('.take-correct-window[open]')) sheet.inert = false;
+      if (sheet.open && editLyrics.isConnected) editLyrics.focus({preventScroll:true});
+    };
+    lyricsShade.onclick = event => {
+      if (event.target === lyricsShade) lyricsDialog.close();
+    };
+    lyricsDialog.onkeydown = event => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.preventDefault();
+        lyricsDialog.close();
+      }
+      if (event.key === 'Enter' && !event.isComposing && event.target.matches('textarea')) {
+        event.preventDefault();
+        const row = event.target.parentElement;
+        if (row.nextElementSibling) row.nextElementSibling.lastChild.focus();
+        else if (event.target.value && event.target.maxLength > event.target.value.length) {
+          const next = appendSentence('',row);
+          numberSentences();
+          next.focus();
+        } else done.focus();
+      }
+      if (event.key === 'Tab') {
+        const last = lyricList.lastElementChild.lastChild;
+        if ((event.shiftKey && event.target === done) || (!event.shiftKey && event.target === last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : done).focus();
+        }
+      }
+      event.stopPropagation();
+    };
+    lyricList.addEventListener('input',event => {
+      const field = event.target;
+      const lines = field.value.split('\n');
+      if (lines.length > 1) {
+        field.value = lines.shift();
+        let last = field;
+        for (const line of lines) last = appendSentence(line,last.parentElement);
+        numberSentences();
+        last.focus();
+      }
+      onInput([...lyricList.children].map(row => row.lastChild.value).join('\n').trim());
+    });
+  }
+
   function editCompletedWork(row, back) {
     const body = recordingPage('修改基本信息',back,'返回作品列表');
     takeDetailBackdrop(row);
@@ -1709,8 +1731,10 @@
     infoPage.append(actions);
     const feedback = takeElement('p','take-meta');
     feedback.setAttribute('role','status');
+    let lyrics = row.work?.lyrics ?? '';
+    addTakeLyricsEditor(actions, () => lyrics, value => { lyrics = value; });
     const saveButton = action(actions,'保存',async () => {
-      const work = {...row.work};
+      const work = {...row.work,lyrics};
       for (const [key,field] of Object.entries(fields)) work[key] = field.value.trim();
       if (!work.title) {
         feedback.textContent = '请填写歌名';
@@ -1732,8 +1756,15 @@
     actions.append(feedback);
   }
 
+  async function loadCompletedWork(row) {
+    const file = row.example ? previewAudioBlob(row.index,row.duration) :
+      await (await import('./recorded-songs.js')).loadVoice(row.id);
+    if (!file?.size) throw Error('找不到已保存的歌曲文件');
+    return file;
+  }
+
   async function completedRecording(row, anchor, back) {
-    const trigger = anchor.querySelector('.take-completed-more').getBoundingClientRect();
+    const trigger = anchor.getBoundingClientRect();
     const shade = takeElement('div','take-work-menu-shade');
     const menu = takeElement('dialog','song-dropdown take-work-menu');
     menu.setAttribute('aria-label',(row.work?.title || row.title)+'作品操作');
@@ -1770,10 +1801,8 @@
       }
     };
     try {
-      const file = row.example ? previewAudioBlob(row.index,row.duration) :
-        await (await import('./recorded-songs.js')).loadVoice(row.id);
+      const file = await loadCompletedWork(row);
       if (!menu.open) return;
-      if (!file?.size) throw Error('找不到已保存的歌曲文件');
       loading.remove();
       action(body,'播放',() => {
         menu.close();
@@ -2171,7 +2200,8 @@
       const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
       const art=document.createElement('span');art.className='mini-cover';cover(art,song);
       const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=displaySongTitle(song);const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
-      row.append(button('',event=>songActions(song,event.currentTarget)));setUiIcon(row.lastChild, 'more');row.lastChild.className='song-more';row.lastChild.setAttribute('aria-label','歌曲操作 '+song.title);$('#libraryList').append(row);
+      row.append(songMoreButton('歌曲操作 '+song.title,event => songActions(song,event.currentTarget)));
+      $('#libraryList').append(row);
     });syncCurrentSong();updateBatchToolbar();
   }
   function renderGroups(){
@@ -2471,6 +2501,15 @@
       cue.remove();
       preparingRows.delete(id);
     }
+  }
+
+  function songMoreButton(label, listener) {
+    const more = button('',listener);
+    setUiIcon(more,'more');
+    more.className = 'song-more';
+    more.setAttribute('aria-label',label);
+    more.setAttribute('aria-haspopup','dialog');
+    return more;
   }
 
   function songActions(song, anchor){
