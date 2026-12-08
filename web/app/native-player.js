@@ -1328,7 +1328,7 @@
     const savedFormat = localStorage.getItem(formatKey);
     let exportFormat = formats.includes(savedFormat) ? savedFormat : 'wav';
     const formatGroup = takeElement('fieldset','take-export-format');
-    formatGroup.append(takeElement('legend','','默认导出格式'));
+    formatGroup.append(takeElement('legend','','生成格式'));
     const choices = takeElement('div','take-export-choices');
     for (const format of formats) {
       const label = takeElement('label','');
@@ -1346,7 +1346,7 @@
       choices.append(label);
     }
     formatGroup.append(choices);
-    const exportLabel = () => '导出歌曲（'+exportFormat.toUpperCase()+'）';
+    const exportLabel = () => '生成歌曲（'+exportFormat.toUpperCase()+'）';
     const body=takeElement('section','take-work-form');
     const identity=takeElement('div','take-work-identity');
     identity.append(editor);
@@ -1569,7 +1569,7 @@
         }
         feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
       } catch(e) {
-        const message=e.message || '导出失败，请重试。';
+        const message=e.message || '生成歌曲失败，请重试。';
         feedback.textContent=message;
       }
       finally {
