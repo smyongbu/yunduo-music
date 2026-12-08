@@ -1043,10 +1043,10 @@
           list.append(takeElement('h3','take-day',label));
           day = label;
         }
-        const item = button('', () => {
+        const item = button('', event => {
           const sheetScroll = sheet.scrollTop;
           const back = () => recordingsSheet({filter:activeFilter, scroll:sheetScroll, id:row.id});
-          if (row.completedFile) completedRecording(row, back);
+          if (row.completedFile) completedRecording(row, back, event.currentTarget);
           else if (native) recordingTools(row, back);
           else browserRecording(row, back);
         });
@@ -1060,8 +1060,11 @@
         const stamp = (featured || bySong ? label + ' ' : '') + takeTime(row.created);
         meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration)].filter(Boolean).join(' · ');
         copy.append(meta);
-        const cue = takeElement('span','take-cue',takeActions[state]);
-        cue.append(uiIcon('back'));
+        const cue = row.completedFile ? uiIcon('more') : takeElement('span','take-cue',takeActions[state]);
+        if (row.completedFile) {
+          cue.classList.add('take-completed-more');
+          item.setAttribute('aria-haspopup','dialog');
+        } else cue.append(uiIcon('back'));
         if (featured) {
           item.classList.add('take-feature');
           copy.prepend(takeElement('span','take-latest','最新录音'));
@@ -1635,20 +1638,21 @@
     Object.assign(row, changes);
     onRecordingChange?.(row.id, changes, corrected);
   }
-  async function completedRecording(row, back) {
-    const body = recordingPage('已完成作品',back,'返回我的录音');
-    const identity = takeElement('header','take-heading');
-    const copy = takeElement('div','take-identity');
-    copy.append(takeElement('h3','',row.title));
-    info(copy,[row.work?.artist,time(row.duration)].filter(Boolean).join(' · '));
-    identity.append(takeArtwork(row),copy);
-    body.append(identity);
+  async function completedRecording(row, back, anchor) {
+    const trigger = anchor.querySelector('.take-completed-more').getBoundingClientRect();
+    const body = openTool(row.title);
+    $('#toolTitle').dataset.userText = 'true';
+    sheet.classList.add('song-dropdown');
+    sheet.addEventListener('close',() => {
+      if (!sheet.open && sheet.classList.contains('song-dropdown') && sheet.dataset.title === row.title) back();
+    },{once:true});
     const loading = takeElement('p','','正在读取作品…');
     body.append(loading);
+    positionSongDropdown(trigger);
     try {
       const file = row.example ? previewAudioBlob(row.index,row.duration) :
         await (await import('./recorded-songs.js')).loadVoice(row.id);
-      if (!loading.isConnected || !sheet.open) return;
+      if (!loading.isConnected || !sheet.open || !sheet.classList.contains('song-dropdown')) return;
       if (!file?.size) throw Error('找不到已保存的歌曲文件');
       loading.remove();
       const music = new File([file],row.completedFile,{type:file.type});
@@ -1662,6 +1666,8 @@
         });
       }
       action(body,'导出',() => download(music.name,music));
+      positionSongDropdown(trigger);
+      body.querySelector('button').focus({preventScroll:true});
     } catch (error) {
       loading.textContent = error.message || '作品读取失败';
     }
@@ -2377,15 +2383,18 @@
     });
     if(!listenOnly)body.prepend(karaokeAction);
     if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
+    positionSongDropdown(anchor.getBoundingClientRect());
+    body.querySelector('button').focus({preventScroll:true});
+  }
+
+  function positionSongDropdown(trigger) {
     const layer = sheet.parentElement.getBoundingClientRect();
-    const trigger = anchor.getBoundingClientRect();
     const scale = layer.height / sheet.parentElement.clientHeight;
     const below = (trigger.bottom - layer.top) / scale;
     const above = (trigger.top - layer.top) / scale - sheet.offsetHeight;
     const position = below + sheet.offsetHeight <= sheet.parentElement.clientHeight - 8 ? below : above;
     sheet.style.setProperty('--song-menu-top', position + 'px');
     sheet.style.setProperty('--song-menu-right', (layer.right - trigger.right) / layer.width * 100 + '%');
-    body.querySelector('button').focus({preventScroll:true});
   }
 
   function createPlaylist(songIds){

@@ -1267,6 +1267,7 @@
     width:fit-content;font-size:.77rem;font-weight:500;line-height:1.4;
   }
   .take-cue {color:var(--take-muted);background:var(--take-surface);border-radius:12px;padding:7px 8px 7px 10px}
+  .take-row .take-completed-more {width:20px;height:20px;margin-inline:14px;color:var(--take-muted)}
   .take-cue .ui-icon {width:13px;height:13px;transform:rotate(180deg)}
   .take-row:is([data-state=ready],[data-state=completed]) .take-cue,.take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
   .take-row[data-state=available] .take-cue {background:var(--take-repair-surface);color:var(--take-ink)}
