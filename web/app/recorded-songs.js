@@ -21,10 +21,12 @@ async function transaction(stores, mode, work) {
   }
 }
 
-export function saveTake(meta, voice) {
+export function saveTake(meta, voice, cover) {
   return transaction(['works', 'voices'], 'readwrite', tx => {
     tx.objectStore('works').add(meta);
-    return tx.objectStore('voices').add(voice, meta.id);
+    const media = tx.objectStore('voices');
+    if (cover) media.add(cover, coverKey(meta.id));
+    return media.add(voice, meta.id);
   });
 }
 

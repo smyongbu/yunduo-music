@@ -840,7 +840,7 @@
     });
   }
   const recordingLabels = {
-    ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
+    completed:'已保存', ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
     running:'修音中', original:'仅原声', mixed:'已有混音'
   };
   const correctionJobs = new Map();
@@ -863,6 +863,7 @@
     return row.example ? row.example !== 'unavailable' : /^\/dev-(?:local|fixtures)\//.test(row.referenceUrl || '');
   }
   function takeState(row) {
+    if (row.completedFile) return 'completed';
     if (native) return row.mixed ? 'mixed' : 'original';
     if (correctionJobs.has(row.id)) return 'running';
     if (row.correctionError) return 'failed';
@@ -939,6 +940,7 @@
     return art;
   }
   const takeActions = {
+    completed:'听作品',
     ready:'去修音', available:'去修音', unavailable:'听原声', failed:'重试修音',
     running:'看状态', original:'听原声', mixed:'去试听'
   };
@@ -1005,7 +1007,7 @@
         ? recordingExamples.filter(row => isInLibrary(sourceSong(row)))
         : [];
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
-      const hasCompletedWork = row => row.hasCorrection || row.example === 'ready';
+      const hasCompletedWork = row => row.completedFile || row.hasCorrection || row.example === 'ready';
       const subsets = {all:rows, pending:rows.filter(row => !hasCompletedWork(row)), ready:rows.filter(hasCompletedWork)};
       const filtered = subsets[activeFilter];
       const latest = !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
@@ -1052,7 +1054,8 @@
         const item = button('', () => {
           const sheetScroll = sheet.scrollTop;
           const back = () => recordingsSheet({filter:activeFilter, scroll:sheetScroll, id:row.id});
-          if (native) recordingTools(row, back);
+          if (row.completedFile) completedRecording(row, back);
+          else if (native) recordingTools(row, back);
           else browserRecording(row, back);
         });
         item.className = 'take-row';
@@ -1079,7 +1082,7 @@
           item.append(takeArtwork(row),copy,cue);
         }
         item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],takeActions[state]].filter(Boolean).join('，'));
-        if (['ready','running','failed','unavailable','mixed'].includes(state)) {
+        if (['completed','ready','running','failed','unavailable','mixed'].includes(state)) {
           meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
         }
         parent.append(item);
@@ -1106,7 +1109,8 @@
       if (view.id) {
         const previous = [...list.querySelectorAll('.take-row')].find(item => item.dataset.take === String(view.id));
         (previous || buttons[0]).focus({preventScroll:true});
-        sheet.scrollTop = view.scroll;
+        if (view.scroll != null) sheet.scrollTop = view.scroll;
+        else previous?.scrollIntoView({block:'nearest'});
       }
     } catch {
       if (list.isConnected && sheet.open) {
@@ -1562,9 +1566,17 @@
             if (!response.ok) throw Error('格式转换失败，请重试或选择 WAV。');
             file = await response.blob();
           }
-          download(name,file);
+          const id = crypto.randomUUID();
+          const duration = work.trim ? work.trim.end-work.trim.start :
+            recordingDuration - (includeBacking && backingUrl ? Math.min(Math.max(row.delay || 0,0),recordingDuration) : 0);
+          await (await import('./recorded-songs.js')).saveTake({
+            id, title:work.title, songId:row.songId, created:Date.now(), duration,
+            completedFile:name, customCover:picture ? 'photo:saved' : '', work
+          },file,picture);
+          if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
+          return;
         }
-        feedback.textContent=native ? '请选择文件保存位置。' : '作品已生成，可在下载中查看。';
+        feedback.textContent='请选择文件保存位置。';
       } catch(e) {
         const message=e.message || '生成歌曲失败，请重试。';
         feedback.textContent=message;
@@ -1630,6 +1642,35 @@
     }
     Object.assign(row, changes);
     onRecordingChange?.(row.id, changes, corrected);
+  }
+  async function completedRecording(row, back) {
+    const body = recordingPage('已完成作品',back,'返回我的录音');
+    const identity = takeElement('header','take-heading');
+    const copy = takeElement('div','take-identity');
+    copy.append(takeElement('h3','',row.title));
+    info(copy,[row.work?.artist,time(row.duration)].filter(Boolean).join(' · '));
+    identity.append(takeArtwork(row),copy);
+    body.append(identity);
+    const loading = takeElement('p','','正在读取作品…');
+    body.append(loading);
+    try {
+      const file = await (await import('./recorded-songs.js')).loadVoice(row.id);
+      if (!loading.isConnected || !sheet.open) return;
+      if (!file) throw Error('找不到已保存的歌曲文件');
+      const audio = document.createElement('audio');
+      const url = URL.createObjectURL(file);
+      audio.controls = true;
+      audio.className = 'take-completed-audio';
+      audio.src = url;
+      releaseRecordingAudio = () => {
+        audio.pause();
+        URL.revokeObjectURL(url);
+      };
+      loading.replaceWith(audio);
+      action(body,'下载歌曲文件',() => download(row.completedFile,file));
+    } catch (error) {
+      loading.textContent = error.message || '作品读取失败';
+    }
   }
   async function browserRecording(row, back = recordingsSheet) {
     if (row.example) {

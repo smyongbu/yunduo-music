@@ -1268,7 +1268,8 @@
   }
   .take-cue {color:var(--take-muted);background:var(--take-surface);border-radius:12px;padding:7px 8px 7px 10px}
   .take-cue .ui-icon {width:13px;height:13px;transform:rotate(180deg)}
-  .take-row[data-state=ready] .take-cue,.take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
+  .take-completed-audio {display:block;width:100%;margin:20px 0 8px}
+  .take-row:is([data-state=ready],[data-state=completed]) .take-cue,.take-badge[data-state=ready] {background:var(--take-mint-surface);color:var(--take-mint)}
   .take-row[data-state=available] .take-cue {background:var(--take-repair-surface);color:var(--take-ink)}
   .take-row[data-state=failed] .take-cue,.take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
   .take-row[data-state=running] .take-cue,.take-badge[data-state=running] {background:var(--take-blue-surface);color:var(--take-blue)}
