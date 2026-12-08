@@ -940,7 +940,7 @@
     return art;
   }
   const takeActions = {
-    completed:'听作品',
+    completed:'分享或导出',
     ready:'去修音', available:'去修音', unavailable:'听原声', failed:'重试修音',
     running:'看状态', original:'听原声', mixed:'去试听'
   };
@@ -1007,8 +1007,7 @@
         ? recordingExamples.filter(row => isInLibrary(sourceSong(row)))
         : [];
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
-      const hasCompletedWork = row => row.completedFile || row.hasCorrection || row.example === 'ready';
-      const subsets = {all:rows, pending:rows.filter(row => !hasCompletedWork(row)), ready:rows.filter(hasCompletedWork)};
+      const subsets = {all:rows, pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
       const latest = !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
       groups.forEach(([key], i) => {
@@ -1656,18 +1655,19 @@
     try {
       const file = await (await import('./recorded-songs.js')).loadVoice(row.id);
       if (!loading.isConnected || !sheet.open) return;
-      if (!file) throw Error('找不到已保存的歌曲文件');
-      const audio = document.createElement('audio');
-      const url = URL.createObjectURL(file);
-      audio.controls = true;
-      audio.className = 'take-completed-audio';
-      audio.src = url;
-      releaseRecordingAudio = () => {
-        audio.pause();
-        URL.revokeObjectURL(url);
-      };
-      loading.replaceWith(audio);
-      action(body,'下载歌曲文件',() => download(row.completedFile,file));
+      if (!file?.size) throw Error('找不到已保存的歌曲文件');
+      loading.remove();
+      const music = new File([file],row.completedFile,{type:file.type});
+      const shareData = {files:[music]};
+      if (navigator.share && navigator.canShare?.(shareData)) {
+        action(body,'分享',async () => {
+          try { await navigator.share(shareData); }
+          catch (error) {
+            if (error.name !== 'AbortError') toast('分享失败，可导出音乐文件。');
+          }
+        });
+      }
+      action(body,'导出',() => download(music.name,music));
     } catch (error) {
       loading.textContent = error.message || '作品读取失败';
     }
