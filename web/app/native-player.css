@@ -1257,8 +1257,8 @@
   .take-row[data-state=failed] .take-cue,.take-badge[data-state=failed] {background:var(--take-warn-surface);color:var(--take-warning)}
   .take-row[data-state=running] .take-cue,.take-badge[data-state=running] {background:var(--take-blue-surface);color:var(--take-blue)}
   .take-feature {
-    position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1fr) auto;
-    min-height:158px;gap:10px;padding:18px 36px 19px 19px;border-radius:21px;
+    position:relative;isolation:isolate;overflow:hidden;grid-template-columns:auto minmax(0,1fr);
+    min-height:158px;gap:34px;padding:18px 19px 19px;border-radius:21px;
     color:#412d32;background:#ffe2b2;
   }
   .take-feature:active {background:#f6d4a3}

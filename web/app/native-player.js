@@ -1062,7 +1062,7 @@
           item.classList.add('take-feature');
           copy.prepend(takeElement('span','take-latest','最新录音'));
           copy.append(cue);
-          item.append(copy,takeArtwork(row,true));
+          item.append(takeArtwork(row,true),copy);
         } else {
           item.append(takeArtwork(row),copy,cue);
         }
