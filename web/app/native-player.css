@@ -131,7 +131,7 @@
 #phoneApp #homePage .playback-bar{margin-bottom:0}
 #phoneApp #homePage>.lyrics:has(p){justify-content:flex-start;position:relative;padding-block:80px}
 #phoneApp .mode button[aria-pressed="true"]{color:var(--player-accent,#00e887);background:#214235}
-#phoneApp #recordButton[aria-pressed="true"]{color:#ffb8b8;background:#552c32}
+#phoneApp #recordButton[aria-pressed="true"]{color:#f1fff6;background:#196244}
 
 
 #phoneApp #musicTools[data-title="简单设置"] .tool-field {
@@ -566,18 +566,18 @@
   background:transparent;
   color:#f4f3f8;
 }
-#phoneApp #homePage.scoring-stage #recordButton::before {color:#ffada6}
+#phoneApp #homePage.scoring-stage #recordButton::before {color:#81e8ac}
 #phoneApp #homePage.scoring-stage #recordButton[aria-pressed=true] {
-  background:#762f39;
-  color:#fff7f5;
-  box-shadow:inset 0 0 0 1px #e48a8c;
+  background:#196244;
+  color:#f1fff6;
+  box-shadow:inset 0 0 0 1px #69c695;
   border-radius:14px;
 }
 #phoneApp #homePage.scoring-stage #recordButton:enabled:active {
-  background:#ffada6;
-  color:#34171b;
+  background:#81e8ac;
+  color:#103723;
   border-radius:14px;
-  box-shadow:inset 0 0 0 2px #ffd7d2;
+  box-shadow:inset 0 0 0 2px #c5ffdc;
 }
 #phoneApp #homePage.scoring-stage #recordButton:enabled:active::before {color:inherit;scale:.88}
 @media (prefers-reduced-motion:no-preference) {

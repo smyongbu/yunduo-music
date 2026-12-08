@@ -467,9 +467,9 @@
   }
   function setRecordingControl(state) {
     const record=$('#recordButton');
-    const label=state==='starting'?'取消录音':state==='recording'?'结束录音':'录音';
+    const label=state==='starting'?'取消录音':state==='recording'?'正在录音':'录音';
     if(record.textContent!==label)record.textContent=label;
-    record.setAttribute('aria-label',state==='recording'?'结束录音并保存':state==='starting'?label:'开始录音');
+    record.setAttribute('aria-label',state==='recording'?'正在录音，点击结束并保存':state==='starting'?label:'开始录音');
     record.setAttribute('aria-pressed',String(state==='recording'));
   }
   stageSettings.onclick=()=>{
