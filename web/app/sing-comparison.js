@@ -113,7 +113,7 @@ export function setupComparison(settings, audio, notify, effects) {
         const voice = new Blob(session.chunks, {type:recorder.mimeType || session.chunks[0].type});
         const meta = {...song, id:crypto.randomUUID(), created, offset:session.position,
           duration:session.duration, delay:session.delay, rate:session.rate};
-        saveTake(meta, voice).then(() => notify('已保存到「我的录音」'))
+        saveTake(meta, voice).then(() => notify('已保存到「我的录音」','recording-saved'))
           .catch(() => notify('录音保存失败，请检查浏览器存储空间'));
         prepare(session);
       };

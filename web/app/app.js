@@ -30,7 +30,15 @@ const deletedSongs=new Set(),checkedSongs=new Set();
 let visibleSongNames=[];
 const trackVolumes={'伴奏':80,'原唱':80,'原曲':80};
 const readySongs=new Set(['晚风经过']);
-function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3500)}
+function toast(text, kind){
+ const notice=$('#toast');
+ const saved=kind==='recording-saved';
+ notice.classList.toggle('recording-saved',saved);
+ notice.textContent=text;
+ notice.hidden=false;
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>notice.hidden=true,saved?2400:3500);
+}
 // 仅在导航目标改变时播放；同一容器被复用时撤销上一次入场。
 const navigationMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function enterScreen(element, x, y = 0) {

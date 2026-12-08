@@ -292,3 +292,22 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .music-volume{flex-shrink:0;margin-top:20px}
  @container phone (max-height:700px){.music-cover{min-height:160px;margin-bottom:20px}.music-info h1{font-size:21px}.music-progress{margin-top:24px}.music-transport{margin-top:16px}}
 }
+
+#phoneApp .song-seek-card {anchor-name:--sing-progress}
+#phoneApp #toast.recording-saved:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  left:50%;right:auto;bottom:26%;transform:translateX(-50%);
+  width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;
+  padding:7px 13px;border:1px solid #a7d9c038;border-radius:18px;
+  background:#182822f2;color:#eef8f1;font-size:13px;line-height:1.4;
+  box-shadow:0 2px 8px #0002;pointer-events:none;
+}
+#phoneApp #toast.recording-saved::before {
+  content:"";flex:none;width:9px;height:5px;margin-top:-3px;
+  border:solid #85e5ac;border-width:0 0 2px 2px;transform:rotate(-45deg);
+}
+@supports (bottom:anchor(top)) {
+  #phoneApp:has(#homePage:not([hidden])) #toast.recording-saved:not([hidden]) {
+    position-anchor:--sing-progress;bottom:calc(anchor(top) + 8px);
+  }
+}
