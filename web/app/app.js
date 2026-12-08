@@ -78,11 +78,12 @@ appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
 });
 appRoot.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>navigate(b.dataset.page));
 function chooseSing(song){if(!playbackHistory.includes(song))playbackHistory.unshift(song);else{playbackHistory.splice(playbackHistory.indexOf(song),1);playbackHistory.unshift(song)}stopPlayback();$('#singTitle').textContent=song;$('#seek').value=0;updateSeek();$('#singStatus').textContent=listenOnly?'准备播放':'准备好了，就开始唱吧';navigate('home')}
-appRoot.addEventListener('preview-state', ({detail: page}) => {
+function setPreviewState(page) {
  if (page !== 'home' && page !== 'library') return;
  appRoot.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
  navigate(page);
-});
+}
+appRoot.addEventListener('preview-state', ({detail}) => setPreviewState(detail));
 
 function renderLibrary(){
  const collectionMode=['album','artist','genre','playlist'].includes(libraryCategory)&&!editMode;

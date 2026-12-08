@@ -3191,7 +3191,6 @@
     if((native?player.karaoke?.track:fileAudio._karaokeTrack)!==kind)await perform('karaokeTrack',{track:kind});
     await perform('volume',{value:value>0?value/100:1});
   };
-  $('#start').onclick=()=>{const song=tracks.find(t=>t.id===activeId);if(song)requestPreparation(song);else toast('请先选择歌曲')};
   if(native)Promise.all([perform('webSettings'),perform('playbackSettings'),perform('playbackOptions')]).then(([values,flags,options])=>{if(values){webSettings={...webSettings,...values};Object.assign(playbackPrefs,flags||{},options||{});applyWebSettings();renderLibrary()}});else applyWebSettings();
   listRows=saved.playlists||[];
   if (!listRows.some(list=>list.id==='1')) listRows.unshift({id:'1',name:'我的最爱',songs:[]});
