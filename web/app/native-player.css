@@ -317,9 +317,11 @@
 #phoneApp #musicTools {
   .take-art {--sleeve:48px;display:block;position:relative;width:var(--sleeve);height:var(--sleeve);flex:none;isolation:isolate}
   .take-sleeve {
-    position:absolute;inset:0;z-index:1;border-radius:11px;background:#edbb84 url('take-sleeves.jpg') 0 0/200% 200% no-repeat;
+    position:absolute;inset:0;z-index:1;border-radius:11px;
     box-shadow:inset 0 0 0 1px #ffffff30;
   }
+  .take-sleeve:not(.mini-cover) {background:#edbb84 url('take-sleeves.jpg') 0 0/200% 200% no-repeat}
+  .take-sleeve.mini-cover {width:100%;height:100%}
   .take-art[data-cover="1"] .take-sleeve {background-position:100% 0}
   .take-art[data-cover="2"] .take-sleeve {background-position:0 100%}
   .take-art[data-cover="3"] .take-sleeve {background-position:100% 100%}
@@ -1432,13 +1434,14 @@
   .take-management {margin-top:18px;padding-top:14px;border-top:1px solid var(--take-line)}
   .take-management .take-work-export {width:100%;text-align:center;font-weight:600}
   .take-management .take-meta:empty {display:none}
-  .take-extra-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
-  .take-extra-actions .tool-action {width:100%;min-height:48px;margin:0;padding:4px 2px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.85rem;text-align:center}
+  .take-extra-actions {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:12px}
+  .take-extra-actions .tool-action {grid-column:span 2;width:100%;min-height:48px;margin:0;padding:4px 2px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.85rem;text-align:center}
   .take-extra-actions .take-export-backing[aria-pressed=true] {border-color:currentColor;background:var(--take-raised)}
   .take-export-backing::before {content:"";display:inline-block;box-sizing:border-box;width:12px;height:12px;margin-inline-end:5px;vertical-align:-1px;border:1px solid var(--take-muted);border-radius:50%}
   .take-export-backing[aria-pressed=true]::before {border-color:currentColor;background:radial-gradient(circle,currentColor 2.5px,transparent 3px)}
+  .take-extra-actions :is(.take-edit-lyrics,.take-delete) {grid-column:span 3;margin-top:4px}
   .take-extra-actions .take-delete {color:var(--take-warning)}
-  .take-export-format {min-width:0;margin:12px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
+  .take-export-format {min-width:0;margin:20px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
   .take-export-choices {display:flex;gap:8px;margin-top:6px}
   .take-export-choices label {display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid var(--take-line);border-radius:10px;color:var(--take-ink)}
   .take-export-choices label:has(:checked) {background:var(--take-raised)}

@@ -819,23 +819,25 @@
     $('.pitch-notes path').setAttribute('d',notePath);$('#pitchTrace').setAttribute('d',path(points));$('#pitchDot').style.display='none';
     $('.pitch-caption small').textContent=score?'得分 '+score.score+' / 10000 · 已唱音准 '+Math.round(100*score.hits/(score.visited??score.total))+'%':session.referenceStatus||(recording?(session.pitchHz?Math.round(session.pitchHz)+' Hz':'录音中'):reference.length?'RMVPE 参考音高':'待录音');
   }
-  const recordingExamples = native ? [] : [
-    ['晚风经过', 192, 'ready'],
-    ['写给明天的歌', 238, 'available'],
-    ['雨后的街道', 3, 'unavailable'],
-    ['City Lights (Acoustic Session)', 164, 'ready'],
-    ['晚风经过', 188, 'available'],
-    ['把答案留给春天', 214, 'failed'],
-    ['夜间试麦', 1, 'unavailable'],
-    ['今晚月色很好', 273, 'available'],
-    ['纸飞机', 126, 'ready'],
-    ['夏日回声', 54, 'available'],
-    ['无伴奏练习', 77, 'unavailable'],
-    ['Sunday Morning', 311, 'available']
-  ].map(([title,duration,state],index) => ({
-    id:'preview-take-' + index, title, duration, example:state, index,
-    created:Date.now() - (index * 5 * 3600 + 90) * 1000
-  }));
+  const recordingExamples = [];
+  function addRecordingExamples(songs) {
+    if (!songs.length) return;
+    const samples = [...songs.filter(song => song.cover), ...songs.filter(song => !song.cover)];
+    const now = Date.now();
+    const takes = [
+      [0,192,'ready'], [1,238,'available'], [2,3,'unavailable'], [3,164,'ready'],
+      [0,188,'available'], [4,214,'failed'], [5,1,'unavailable'], [6,273,'available'],
+      [7,126,'ready'], [8,54,'available'], [2,77,'unavailable'], [1,311,'available']
+    ];
+    takes.forEach(([slot,duration,state],index) => {
+      const song = samples[slot % samples.length];
+      recordingExamples.push({
+        id:'preview-take-' + song.id + '-' + index, songId:song.id, title:song.title,
+        duration:Math.min(duration, Math.floor(song.duration) || duration), example:state, index,
+        created:now - (index * 5 * 3600 + 90) * 1000
+      });
+    });
+  }
   const recordingLabels = {
     ready:'已修音', available:'未修音', unavailable:'缺少参考', failed:'修音失败',
     running:'修音中', original:'仅原声', mixed:'已有混音'
@@ -873,8 +875,8 @@
     return el;
   }
   function sourceSong(row) {
-    if (row.example) return {};
     if (row.songId != null) return tracks.find(s=>String(s.id)===String(row.songId)) || {};
+    if (row.example) return {};
     if (row.referenceUrl) {
       const song = tracks.find(s=>s.accompaniment?.vocalsUrl===row.referenceUrl);
       if (song) return song;
@@ -921,6 +923,10 @@
     const sleeve = takeElement('i','take-sleeve');
     art.append(sleeve);
     if (row.customCover?.startsWith('photo:')) loadTakePhoto(row,sleeve);
+    else if (!row.customCover && row.example && !row.useRealStems) {
+      sleeve.classList.add('mini-cover');
+      cover(sleeve,sourceSong(row));
+    }
     else if (!row.customCover && row.id) {
       const url = originalArt(row);
       if (url) {
@@ -994,7 +1000,10 @@
     }
     function renderRows() {
       list.replaceChildren();
-      const rows = [...storedRows, ...(showRecordingExamples ? recordingExamples : [])].sort((a,b) => b.created - a.created);
+      const examples = showRecordingExamples
+        ? recordingExamples.filter(row => isInLibrary(sourceSong(row)))
+        : [];
+      const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
       const ready = rows.filter(row => row.hasCorrection || row.example === 'ready');
       const pending = rows.filter(row => ['available','failed','running'].includes(takeState(row)));
       const latest = rows.find(row => !row.example) || rows[0];
@@ -1085,6 +1094,7 @@
       renderRows();
     };
     try {
+      if (!native) await browserLibraryReady;
       const rows = native ? await perform('recordings') : await (await import('./recorded-songs.js')).listTakes();
       if (!list.isConnected || !sheet.open) return;
       if (!rows) throw Error();
@@ -1214,7 +1224,7 @@
     return details;
   }
   function recordingSourceLyrics(row) {
-    const song = row.useRealStems ? tracks.find(track => track.id === row.songId) : sourceSong(row);
+    const song = row.example && !row.useRealStems ? null : sourceSong(row);
     return {song, lines:song?.lyric?.length ? song.lyric : row.sourceLyrics || []};
   }
   function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
@@ -1320,6 +1330,7 @@
       lyricList.scrollTop = 0;
       done.focus({preventScroll:true});
     });
+    editLyrics.classList.add('take-edit-lyrics');
     editLyrics.setAttribute('aria-haspopup','dialog');
     lyricsDialog.onclose = () => {
       if (lyricsDialog.open) return;
@@ -1571,7 +1582,7 @@
       }
       if (!playerBox.isConnected || !sheet.open) return;
       if (!voice) { playerBox.textContent = '未找到这次录制的人声文件'; return; }
-      const stems = sourceSong(row).accompaniment || {};
+      const stems = row.example && !row.useRealStems ? {} : sourceSong(row).accompaniment || {};
       const backingUrl = row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
       const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
       const duration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
@@ -1792,6 +1803,7 @@
     action(more,'导出人声',() => perform('recordExport',{id:row.id,kind:'voice'}));
     action(more,'导出伴奏',() => perform('recordExport',{id:row.id,kind:'backing'}));
     if (row.mixed) action(more,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
+    more.append(more.querySelector('.take-edit-lyrics'));
     action(more,'删除录音',() => {
       const b = settingsPage('删除录音',() => recordingTools(row,back),'返回作品');
       info(b, '删除这次录制的《'+row.title+'》？');
@@ -1842,8 +1854,12 @@
     if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(!['ready','complete'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
     return parts.join(' · ');
   }
+  function isInLibrary(song){
+    return song.id != null && !deletedSongs.has(song.id) && !webSettings.hiddenIds.includes(song.id)
+      && !webSettings.blacklist.some(path => song.folder === path || song.path === path || song.path?.startsWith(path.replace(/\/$/,'') + '/'));
+  }
   function visibleTracks(){
-    let songs=tracks.filter(t=>!deletedSongs.has(t.id)&&!webSettings.hiddenIds.includes(t.id)&&!webSettings.blacklist.some(path=>t.folder===path||t.path===path||t.path?.startsWith(path.replace(/\/$/,'')+'/')));const query=$('#songSearch').value.trim().toLocaleLowerCase();
+    let songs=tracks.filter(isInLibrary);const query=$('#songSearch').value.trim().toLocaleLowerCase();
     songs=songs.filter(t=>[t.title,t.artist,t.album,t.path].join(' ').toLocaleLowerCase().includes(query));
     if(libraryScope==='history')songs=songs.filter(t=>browserHistories.some(h=>h.id===t.id)).sort((a,b)=>(browserHistories.find(h=>h.id===b.id)?.at||0)-(browserHistories.find(h=>h.id===a.id)?.at||0));
     else if(libraryScope==='recent')songs.sort((a,b)=>(b.modified||0)-(a.modified||0));
@@ -2970,10 +2986,14 @@
           [song.accompaniment,...Object.values(song.accompanimentByModel || {})]
             .flatMap(stem=>[stem?.url,stem?.vocalsUrl]).filter(Boolean)
         ));
-        songs.filter(song=>!stemUrls.has(song.url)).forEach(song=>{
+        const librarySongs = songs.filter(song=>!stemUrls.has(song.url) && !tracks.some(t=>t.id===song.id));
+        librarySongs.forEach(song=>{
           try{const saved=JSON.parse(localStorage.getItem('karaoke-lyrics:'+song.id));if(Array.isArray(saved))song.lyric=saved}catch{}
-          if(!tracks.some(t=>t.id===song.id))tracks.push(song);
-        });refreshDevAccompaniment()}
+          tracks.push(song);
+        });
+        addRecordingExamples(librarySongs);
+        refreshDevAccompaniment();
+      }
     }catch{}
     browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio._lyric=current.lyric||[];lyricOffset=current.lyricOffset||0;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()
   }
@@ -3066,5 +3086,6 @@
     enabledTabs.push(songsTab);
   }
   if(!enabledTabs.some(tab=>tab.dataset.category===libraryCategory)){libraryCategory=enabledTabs[0].dataset.category;renderLibrary()}
-  if(native)setTimeout(()=>perform('library'),500);else restoreFiles();
+  const browserLibraryReady = native ? null : restoreFiles();
+  if(native)setTimeout(()=>perform('library'),500);
 })();
