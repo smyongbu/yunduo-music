@@ -539,7 +539,7 @@
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
 #phoneApp #homePage > .stage-notice-anchor {position:relative;flex:0 0 0;z-index:2;pointer-events:none}
 #phoneApp .stage-notices {
-  position:absolute;inset:auto 0 8px;margin-inline:auto;width:min(100%,310px);
+  position:absolute;inset:8px 0 auto;margin-inline:auto;width:min(100%,310px);
   box-sizing:border-box;text-align:center;
 }
 #phoneApp .stage-notices > small:not([hidden]):not(:empty) {
@@ -548,8 +548,8 @@
 #phoneApp #homePage:has(.latency-popover:not([hidden])) .monitor-hint:not([hidden]) + small:not(:empty) {margin-top:6px}
 #phoneApp .stage-notices:has(> [role=status]:not(:empty)),
 #phoneApp #homePage:has(.latency-popover:not([hidden])) .stage-notices:has(> .monitor-hint:not([hidden])) {
-  padding:11px 16px;border:1px solid #ffffff2b;border-radius:14px;
-  background:linear-gradient(#ffffff0c,transparent),#22242ded;
+  padding:11px 16px;border:1px solid #81e8ac52;border-radius:14px;
+  background:linear-gradient(#81e8ac16,transparent),#194633f2;
   box-shadow:0 5px 16px #0004;
   -webkit-backdrop-filter:blur(14px) saturate(125%);
   backdrop-filter:blur(14px) saturate(125%);
