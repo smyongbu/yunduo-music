@@ -156,6 +156,7 @@
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   let selectedLyric = null;
   let confirmedLyric = null;
+  const lyricAlignmentAnimations = new Set();
   const lyricPlayhead = button('', async () => {
     if (!selectedLyric || confirmedLyric === selectedLyric || lyricPageLocked()) return;
     const row = selectedLyric;
@@ -195,6 +196,8 @@
   }
   function selectLyric(row) {
     if (!row || lyricPageLocked()) return;
+    for (const animation of lyricAlignmentAnimations) animation.cancel();
+    lyricAlignmentAnimations.clear();
     if (selectedLyric !== row) confirmedLyric = null;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = row;
@@ -217,12 +220,39 @@
     panel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricSelectionBaseline(panel), behavior:'instant'});
   }
   function clearLyricPreview(animate = false) {
+    const row = selectedLyric;
     const panel = selectedLyric?.parentElement;
+    const start = animate && row && !matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? lyricRowCenter(row) : null;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = null;
     confirmedLyric = null;
     lyricPlayhead.hidden = true;
-    if (panel) centerPlayingLyric(panel, animate);
+    if (!panel) return;
+    centerPlayingLyric(panel);
+    if (start === null) return;
+    // 收起播放头会改变歌词区的留白，按选中句的屏幕位置补偿这次布局变化。
+    const bounds = panel.getBoundingClientRect();
+    const scale = bounds.height / panel.offsetHeight || 1;
+    const shift = start - lyricRowCenter(row);
+    if (Math.abs(shift) < 1) return;
+    for (const line of panel.children) {
+      const {top, bottom} = line.getBoundingClientRect();
+      if (Math.max(bottom, bottom + shift) < bounds.top || Math.min(top, top + shift) > bounds.bottom) continue;
+      const animation = line.animate(
+        [{translate:`0 ${shift / scale}px`}, {translate:'0 0'}],
+        {duration:250, easing:'cubic-bezier(0.23, 1, 0.32, 1)'}
+      );
+      lyricAlignmentAnimations.add(animation);
+      animation.finished.then(
+        () => lyricAlignmentAnimations.delete(animation),
+        () => lyricAlignmentAnimations.delete(animation)
+      );
+    }
+  }
+  function lyricRowCenter(row) {
+    const {top, height} = row.getBoundingClientRect();
+    return top + height / 2;
   }
   const addToPlaylist = button('', () => {
     if (player.song?.id) selectPlaylist(player.song.id);
@@ -723,9 +753,9 @@
   bindLyricGestures($('#homePage'), singLyrics);
 
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
-  function centerPlayingLyric(panel, animate) {
-    if (panel === lyricPanel) centerMusicLyric(animate ? 'smooth' : 'instant');
-    else centerKaraokeLyric(panel.querySelector('.current'), animate);
+  function centerPlayingLyric(panel) {
+    if (panel === lyricPanel) centerMusicLyric('instant');
+    else centerKaraokeLyric(panel.querySelector('.current'), false);
   }
   function centerKaraokeLyric(row, animate) {
     if (!row || selectedLyric?.parentElement === singLyrics) return;
