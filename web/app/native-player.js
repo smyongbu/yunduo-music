@@ -599,12 +599,16 @@
       if (!selectedLyric) {
         const current = panel.querySelector('.current') || panel.firstElementChild;
         selectLyric(current);
-        alignLyric(current);
-        gesture.scrollTop = panel.scrollTop;
+        if (music) {
+          alignLyric(current);
+          gesture.scrollTop = panel.scrollTop;
+        }
       }
       const scale = panel.getBoundingClientRect().height / panel.offsetHeight || 1;
-      panel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
-      const focus = panel.scrollTop + lyricSelectionBaseline(panel);
+      const top = gesture.scrollTop + (gesture.y-y)/scale;
+      panel.scrollTo({top, behavior:'instant'});
+      // K 歌保留原有留白。手势可越过滚动边界选到首尾句。
+      const focus = (music ? panel.scrollTop : top) + lyricSelectionBaseline(panel);
       const rows = panel.children;
       let low = 0, high = rows.length-1;
       // 以相邻两行中心的中点划分选区，换行和翻译都会改变行高。
@@ -661,7 +665,7 @@
       if (gesture.scrubbing && selectedLyric) {
         if (canScrub() && gesture.songId === player.song?.id) {
           previewLyric(event.clientY);
-          alignLyric(selectedLyric);
+          if (music) alignLyric(selectedLyric);
         } else clearLyricPreview();
         gesture = null;
         return;

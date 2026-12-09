@@ -948,11 +948,6 @@
   anchor-name:--karaoke-lyrics; touch-action:pinch-zoom; user-select:none; overflow-anchor:none;
 }
 #phoneApp #homePage #lyricPlayhead:not([hidden]) { top:anchor(--karaoke-lyrics center, 50.8%); }
-#phoneApp #homePage > .lyrics:has(.scrub-selected) { padding:0 18cqw 0 2px; }
-#phoneApp #homePage > .lyrics:has(.scrub-selected)::before,
-#phoneApp #homePage > .lyrics:has(.scrub-selected)::after { content:""; flex:0 0 50%; }
-#phoneApp #homePage > .lyrics:has(.scrub-selected) p { opacity:.46; transform:none; }
-#phoneApp #homePage > .lyrics[data-style]:has(.scrub-selected) > p.scrub-selected { opacity:1; color:#fff; }
 #phoneApp #lyricPlayhead:not([hidden]) {
   position:absolute; top:50.8%; right:6.4%; transform:translateY(-50%); z-index:2;
   display:flex; align-items:center; justify-content:center; gap:2px;
