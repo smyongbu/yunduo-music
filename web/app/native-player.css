@@ -572,21 +572,32 @@
 #phoneApp .scoring-stage .retry{order:4}
 #phoneApp .scoring-stage #recordButton{order:5}
 #phoneApp #homePage.scoring-stage #recordButton {
+  position:relative;
+  isolation:isolate;
   -webkit-tap-highlight-color:transparent;
   background:transparent;
   color:#f4f3f8;
 }
 #phoneApp #homePage.scoring-stage #recordButton::before {color:#81e8ac}
-#phoneApp #homePage.scoring-stage #recordButton[aria-pressed=true] {
-  background:#196244;
-  color:#f1fff6;
-  box-shadow:inset 0 0 0 1px #69c695;
+#phoneApp #homePage.scoring-stage #recordButton::after {
+  content:"";
+  position:absolute;
+  inset-block:0;
+  inset-inline:0;
+  width:min(48px, 100%);
+  margin-inline:auto;
   border-radius:14px;
+  pointer-events:none;
+  z-index:-1;
 }
-#phoneApp #homePage.scoring-stage #recordButton:enabled:active {
-  background:#81e8ac;transition:none;
-  color:#103723;
-  border-radius:14px;
+#phoneApp #homePage.scoring-stage #recordButton[aria-pressed=true] {color:#f1fff6}
+#phoneApp #homePage.scoring-stage #recordButton[aria-pressed=true]::after {
+  background:#196244;
+  box-shadow:inset 0 0 0 1px #69c695;
+}
+#phoneApp #homePage.scoring-stage #recordButton:enabled:active {color:#103723}
+#phoneApp #homePage.scoring-stage #recordButton:enabled:active::after {
+  background:#81e8ac;
   box-shadow:inset 0 0 0 2px #c5ffdc;
 }
 #phoneApp #homePage.scoring-stage #recordButton:enabled:active::before {color:inherit;scale:.88}
