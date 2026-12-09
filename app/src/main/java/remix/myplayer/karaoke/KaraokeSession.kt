@@ -189,7 +189,9 @@ class KaraokeSession private constructor(private val context:Context){
    val meta=JSONObject(File(dir,"record.json").readText())
    if(meta.optString("status")!="complete") return@runCatching null
    val work=meta.has("completedFile")
-   if(!File(dir,if(work) "work.wav" else "voice.wav").isFile) return@runCatching null
+   if(!File(dir,if(work) workFileName(meta) else "voice.wav").isFile) return@runCatching null
+   val tuned=File(dir,"tuned.wav")
+   if (tuned.isFile && tuned.length()>44) meta.put("correctionVersion",tuned.lastModified())
    val backing=recordedBacking(meta)
    meta.remove("accompaniment")
    meta.put("backingAvailable",backing?.isFile==true)
@@ -267,19 +269,43 @@ class KaraokeSession private constructor(private val context:Context){
   return KaraokeTakePreview.Source(id,file(id,"voice"),backingFile(id),meta.getDouble("offset"),
    meta.optDouble("rate",1.0).coerceIn(.25,3.0),meta.optInt("delayMs").coerceIn(0,800))
  }
- fun file(id:String,kind:String):File {require(kind in setOf("voice","mix","work"));val file=File(directory(id),"$kind.wav");check(file.isFile&&file.length()>44){"音轨尚未保存"};return file}
+ private fun workFileName(meta:JSONObject):String {
+  val ext=meta.getString("completedFile").substringAfterLast('.')
+  require(ext in NativeWorkAudio.extensions) { "作品格式无效" }
+  return "work.$ext"
+ }
+ fun file(id:String,kind:String):File {
+  require(kind in setOf("voice","tuned","mix","work"))
+  val name=if(kind=="work") workFileName(recordedMeta(id)) else "$kind.wav"
+  val file=File(directory(id),name)
+  check(file.isFile && file.length()>44) { "音轨尚未保存" }
+  return file
+ }
+ @Synchronized fun correct(id:String):Long {
+  val meta=recordedMeta(id)
+  val timing=RecordingWorkAudio.Timing(meta.optDouble("offset",0.0),
+    meta.optDouble("rate",1.0).coerceIn(.25,3.0),meta.optInt("delayMs").coerceIn(0,800)/1000.0)
+  val destination=File(directory(id),"tuned.wav")
+  val part=File(directory(id),"tuned.wav.part")
+  try {
+   NativeWorkAudio.correct(file(id,"voice"),audioFile(id,"reference"),timing,part)
+   check(part.renameTo(destination)) { "修音结果保存失败" }
+   return destination.lastModified()
+  } finally { part.delete() }
+ }
  fun playbackInfo(id:String):JSONObject = recordedMeta(id)
  fun workName(id:String):String = recordedMeta(id).getString("completedFile")
 
  @Synchronized fun publish(
   id:String, kind:String, name:String, work:JSONObject, includeBacking:Boolean, tags:ByteArray
  ):String {
-  require(kind in setOf("voice","mix") && name.endsWith(".wav") && name.length<=110 &&
+  val extension=name.substringAfterLast('.')
+  require(kind in setOf("voice","tuned","mix") && extension in NativeWorkAudio.extensions && name.length<=110 &&
    name.none { it=='/' || it=='\\' || it.isISOControl() }) { "作品文件名无效" }
   val source=recordedMeta(id)
   val fields=workFields(work,source.getDouble("duration"))
   val voice=file(id,kind)
-  val backing=if(includeBacking && kind=="voice") backingFile(id) else null
+  val backing=if(includeBacking && kind!="mix") backingFile(id) else null
   val result=UUID.randomUUID().toString()
   val dir=directory(result)
   check(dir.mkdir()) { "无法创建作品目录" }
@@ -287,7 +313,12 @@ class KaraokeSession private constructor(private val context:Context){
    val timing=RecordingWorkAudio.Timing(source.optDouble("offset",0.0),
     source.optDouble("rate",1.0).coerceIn(.25,3.0),source.optInt("delayMs").coerceIn(0,800)/1000.0)
    val trim=fields.optJSONObject("trim")?.let { RecordingWorkAudio.Trim(it.getDouble("start"),it.getDouble("end")) }
-   val frames=RecordingWorkAudio.write(voice,backing,timing,trim,tags,File(dir,"work.wav"))
+   val wave=File(dir,"work.wav")
+   val frames=RecordingWorkAudio.write(voice,backing,timing,trim,if(extension=="wav") tags else byteArrayOf(),wave)
+   if(extension!="wav") {
+    NativeWorkAudio.encode(wave,File(dir,"work.$extension"),extension,frames,tags)
+    check(wave.delete()) { "无法清理编码临时文件" }
+   }
    fields.remove("trim")
    fields.remove("lyricsTrim")
    val cover=source.optString("customCover")

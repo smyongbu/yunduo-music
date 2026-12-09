@@ -46,6 +46,7 @@ import remix.myplayer.karaoke.KaraokeTakePreview
 import remix.myplayer.lyric.PerWordLyricLine
 import remix.myplayer.lyric.provider.ILyricsProvider
 import remix.myplayer.data.model.misc.LyricOrder
+import remix.myplayer.service.playback.Navidrome
 import remix.myplayer.data.model.smb.SmbClientDelegateProvider
 import remix.myplayer.data.db.room.entity.Smb
 import remix.myplayer.repo.SmbRepository
@@ -105,15 +106,18 @@ class ComposeActivity : BaseMusicActivity() {
     }
     private data class AudioExport(val file:File,val tags:ByteArray?)
     private var exportingAudio:AudioExport?=null
-    private fun saveWave(file:File,name:String,tags:ByteArray?=null) {
+    private fun saveAudioFile(file:File,name:String,tags:ByteArray?=null) {
         check(exportingAudio==null) { "请先完成上一次保存" }
         exportingAudio=AudioExport(file,tags)
-        try { saveAudio.launch(name) } catch(e:Exception) {
+        val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(remix.myplayer.karaoke.NativeWorkAudio.mime(name)).putExtra(Intent.EXTRA_TITLE,name)
+        try { saveAudio.launch(intent) } catch(e:Exception) {
             exportingAudio=null
             throw e
         }
     }
-    private val saveAudio=registerForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
+    private val saveAudio=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+        val uri=if(result.resultCode==RESULT_OK) result.data?.data else null
         val pending=exportingAudio
         exportingAudio=null
         if(uri!=null && pending!=null) lifecycleScope.launch {
@@ -296,6 +300,11 @@ class ComposeActivity : BaseMusicActivity() {
                         if (segments.size!=3 || request.method!="GET") return emptyResponse()
                         return recordingAudio(karaoke.audioFile(segments[1],segments[2]),request.requestHeaders.entries
                             .firstOrNull { it.key.equals("Range",ignoreCase=true) }?.value)
+                    } else if (path.startsWith("navidrome-cover/")) {
+                        val segments=uri.pathSegments
+                        if (segments.size!=3 || request.method!="GET") return emptyResponse()
+                        val cover=Navidrome.current(this@ComposeActivity)?.cover(segments[1],segments[2]) ?: return emptyResponse()
+                        return WebResourceResponse(cover.first,null,ByteArrayInputStream(cover.second))
                     } else if (path.startsWith("recording-cover/")) {
                         val segments = uri.pathSegments
                         if (segments.size != 3) return emptyResponse()
@@ -402,9 +411,15 @@ class ComposeActivity : BaseMusicActivity() {
     }
     private fun emit(event: String, data: Any) {
         lifecycleScope.launch(Dispatchers.Main.immediate) {
-            if ((ready || event == "reply") && !isDestroyed) web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
+            if ((ready || event == "reply") && !isDestroyed) {
+                val payload = if (data is String) JSONObject.quote(data) else JSONObject.wrap(data)
+                web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},$payload)", null)
+            }
         }
     }
+    private fun navidrome():Navidrome.Session =
+        Navidrome.current(this) ?: error("请先连接 Navidrome")
+
     private fun command(code: Int, extra: (Intent) -> Unit = {}) {
         check(MusicServiceRemote.service != null) { "播放服务尚未就绪，请稍后重试" }
         val intent = Intent(MusicService.ACTION_CMD).putExtra(MusicService.EXTRA_COMMAND, code)
@@ -416,7 +431,13 @@ class ComposeActivity : BaseMusicActivity() {
         val safePath = if (song.isRemote()) Uri.parse(song.data).buildUpon().encodedAuthority(Uri.parse(song.data).host.orEmpty()).build().toString() else song.data
         put("folder", if (song.isLocal()) File(song.data).parent.orEmpty() else "远程音乐"); put("path", safePath)
         put("accompaniment", separation.result(song));(generatedSources[song.id]?:separation.originalId(song))?.let{put("sourceSongId",it.toString())};karaokeTracks[song.id]?.let{put("karaokeTrack",it)};recordingSources[song.id]?.let{put("recordingId",it)}
-        put("modified", song.dateModified); put("cover", if (song.isLocal()) "$origin/cover/${song.id}" else "")
+        val cover=when {
+            song.isLocal() -> "$origin/cover/${song.id}"
+            song.contentUri.scheme==Navidrome.scheme && Navidrome.isConnectedTo(song.contentUri) -> song.contentUri.getQueryParameter("cover")
+                ?.takeIf { it.isNotBlank() }?.let { "$origin/navidrome-cover/${song.contentUri.host}/${Uri.encode(it)}" }.orEmpty()
+            else -> ""
+        }
+        put("modified", song.dateModified); put("cover",cover)
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }
     private fun state(): JSONObject {
@@ -619,6 +640,9 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordWork" -> withContext(Dispatchers.IO) {
                             karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
                         }
+                        "recordCorrect" -> withContext(Dispatchers.IO) {
+                            karaoke.correct(args.getString("id"))
+                        }
                         "recordPublish" -> withContext(Dispatchers.IO) {
                             val tags=android.util.Base64.decode(args.getString("tags"),android.util.Base64.NO_WRAP)
                             require(tags.size in 12..1_000_000 && String(tags,0,4,Charsets.US_ASCII)=="LIST") { "作品标签无效" }
@@ -657,7 +681,7 @@ class ComposeActivity : BaseMusicActivity() {
                                 } finally { part.delete() }
                             }
                             val uri=androidx.core.content.FileProvider.getUriForFile(this@ComposeActivity,"$packageName.fileprovider",copy)
-                            val share=Intent(Intent.ACTION_SEND).setType("audio/wav").putExtra(Intent.EXTRA_STREAM,uri)
+                            val share=Intent(Intent.ACTION_SEND).setType(remix.myplayer.karaoke.NativeWorkAudio.mime(copy.name)).putExtra(Intent.EXTRA_STREAM,uri)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             startActivity(Intent.createChooser(share,null))
                             true
@@ -674,10 +698,10 @@ class ComposeActivity : BaseMusicActivity() {
                                 }
                                 karaoke.audioFile(id,kind) to name
                             }
-                            saveWave(file,name)
+                            saveAudioFile(file,name)
                             true
                         }
-                        "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveWave(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
+                        "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudioFile(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
                         "library" -> refresh()
                         "importAudio" -> { audioImportMode = args.optString("mode", "copy"); require(audioImportMode in setOf("copy", "move", "link")); pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
@@ -727,7 +751,6 @@ class ComposeActivity : BaseMusicActivity() {
                             val song = resolve(args.getString("id"))
                             require(song.id > 0) { "仅支持将本地歌曲设为铃声" }
                             MusicUtil.setRing(this@ComposeActivity, song.id)
-                            true
                         }
                         "queueRemove" -> { MusicServiceRemote.removeFromQueue(listOf(args.getString("id").toLong())); true }
                         "playlistCreate" -> { val name = args.getString("name").trim(); require(name.isNotEmpty() && name.length <= 100); check(!lists.checkPlayListExist(name)) { "已存在同名歌单" }; val songs = args.optJSONArray("songs"); val audioIds = if (songs == null) emptyList() else List(songs.length()) { songs.getString(it).toLong() }; lists.insertPlayList(name, audioIds); refresh() }
@@ -764,6 +787,42 @@ class ComposeActivity : BaseMusicActivity() {
                                 AudioTagFile.firstValue(metadata, AudioTagFile.ALBUM_ARTIST), AudioTagFile.firstValue(metadata, AudioTagFile.COMPOSER),
                                 args.optString("genre", song.genre), song.year, song.track ?: "", AudioTagFile.firstValue(metadata, AudioTagFile.DISC_NUMBER), args.optString("lyrics", oldLyrics))
                             JSONObject().put("pending", true).put("message", "请在系统授权框确认，保存结果以媒体库刷新为准")
+                        }
+                        "navidromeState" -> withContext(Dispatchers.IO) {
+                            Navidrome.current(this@ComposeActivity)?.info() ?: JSONObject()
+                        }
+                        "navidromeConnect" -> withContext(Dispatchers.IO) {
+                            Navidrome.connect(this@ComposeActivity,args.getString("address"),args.getString("user"),
+                                args.getString("password"),args.optBoolean("remember"))
+                        }
+                        "navidromeDisconnect" -> {
+                            if (MusicStateSource.currentPlaybackUiState.song.contentUri.scheme==Navidrome.scheme) {
+                                MusicServiceRemote.service?.playback?.pause()
+                            }
+                            withContext(Dispatchers.IO) { Navidrome.disconnect(this@ComposeActivity) }; true
+                        }
+                        "navidromeAlbums" -> withContext(Dispatchers.IO) {
+                            navidrome().albums(args.optInt("offset"))
+                        }
+                        "navidromeAlbum" -> withContext(Dispatchers.IO) { navidrome().album(args.getString("id")) }
+                        "navidromeSearch" -> withContext(Dispatchers.IO) {
+                            val query=args.getString("query").trim()
+                            require(query.length in 1..200) { "请输入有效的搜索关键词" }
+                            navidrome().search(query)
+                        }
+                        "navidromePlay" -> {
+                            val items=args.getJSONArray("ids")
+                            require(items.length() in 1..500)
+                            val songs=withContext(Dispatchers.IO) {
+                                navidrome().queue(List(items.length()) { items.getString(it) })
+                            }
+                            val position=songs.indexOfFirst { it.contentUri.lastPathSegment==args.getString("id") }
+                            check(position>=0) { "歌曲已不在当前列表，请重新打开专辑" }
+                            songs.forEach { remoteSongs[it.id.toString()]=it }
+                            val service=MusicServiceRemote.service ?: error("播放服务尚未就绪")
+                            service.setPlayQueue(songs,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT)
+                                .putExtra(MusicService.EXTRA_POSITION,position))
+                            true
                         }
                         "remoteList" -> withContext(Dispatchers.IO) {
                             val server = args.getString("url"); require(Uri.parse(server).scheme == "https") { "远程地址请使用HTTPS" }
@@ -971,7 +1030,12 @@ class ComposeActivity : BaseMusicActivity() {
                 } catch (e: Exception) {
                     // 不记录请求正文或凭据；错误日志只包含操作结果。
                     android.util.Log.e("听歌错误", e.javaClass.simpleName)
-                    emit("reply", JSONObject().put("id", id).put("ok", false).put("error", if (e is IllegalArgumentException || e is IllegalStateException) e.message ?: "操作失败" else "操作失败，请检查权限、网络或文件"))
+                    val message = when (e) {
+                        is IllegalArgumentException, is IllegalStateException, is Navidrome.RequestException ->
+                            e.message ?: "操作失败"
+                        else -> "操作失败，请检查权限、网络或文件"
+                    }
+                    emit("reply", JSONObject().put("id", id).put("ok", false).put("error", message))
                 }
             }
         }

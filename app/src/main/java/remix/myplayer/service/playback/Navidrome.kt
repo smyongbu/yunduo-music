@@ -1,0 +1,216 @@
+package remix.myplayer.service.playback
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import remix.myplayer.data.model.audio.Song
+import java.io.IOException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Navidrome 使用 Subsonic 1.16.1。播放队列只保存无凭据的歌曲标识。 */
+internal object Navidrome {
+    class RequestException(message: String) : IOException(message)
+
+    const val scheme = "navidrome"
+    private const val storage = "navidrome_connection"
+    private const val keyAlias = "navidrome-login"
+    private val random = SecureRandom()
+    private val http = OkHttpClient.Builder().followRedirects(false).callTimeout(15, TimeUnit.SECONDS).build()
+    @Volatile private var session: Session? = null
+
+    private fun digest(name: String, text: String): String =
+        MessageDigest.getInstance(name).digest(text.toByteArray(Charsets.UTF_8)).joinToString("") {
+            "%02x".format(it.toInt() and 255)
+        }
+
+    private fun base(text: String): HttpUrl {
+        val url = text.trim().toHttpUrlOrNull() ?: throw RequestException("请输入 Navidrome 的完整地址")
+        require(url.username.isEmpty() && url.password.isEmpty() && url.query == null && url.fragment == null) {
+            "地址中请勿包含账号、密码或查询参数"
+        }
+        if (!url.isHttps) {
+            val octets = url.host.split('.').map { it.toIntOrNull() ?: -1 }
+            val local = url.host == "localhost" || url.host == "::1" ||
+                (octets.size == 4 && octets.all { it in 0..255 } && (
+                    octets[0] in setOf(10, 127) ||
+                    (octets[0] == 192 && octets[1] == 168) ||
+                    (octets[0] == 172 && octets[1] in 16..31)))
+            require(local) { "非局域网地址需使用 HTTPS" }
+        }
+        return url
+    }
+
+    internal class Session(val url: HttpUrl, val user: String, val password: String, val remember: Boolean) {
+        private val key = digest("SHA-256", url.toString() + "\n" + user).take(24)
+        private val tracks = object : LinkedHashMap<String, JSONObject>(128, .75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONObject>?) = size > 1200
+        }
+        fun info() = JSONObject().put("address",url.toString()).put("user",user).put("remember",remember)
+        fun owns(uri: Uri): Boolean = uri.host == key
+
+        private fun request(method: String, vararg args: Pair<String, String>): HttpUrl {
+            val root = url.toString().trimEnd('/').toHttpUrlOrNull() ?: error("Navidrome 地址无效")
+            val salt = ByteArray(16).also { random.nextBytes(it) }.joinToString("") { "%02x".format(it.toInt() and 255) }
+            val builder = root.newBuilder().addPathSegment("rest").addPathSegment("$method.view")
+                .addQueryParameter("u",user).addQueryParameter("t",digest("MD5",password + salt))
+                .addQueryParameter("s",salt).addQueryParameter("v","1.16.1")
+                .addQueryParameter("c","ren-sheng-fen-li").addQueryParameter("f","json")
+            args.forEach { (name,value) -> builder.addQueryParameter(name,value) }
+            return builder.build()
+        }
+
+        fun api(method: String, vararg args: Pair<String, String>): JSONObject {
+            try {
+                http.newCall(Request.Builder().url(request(method,*args)).build()).execute().use { response ->
+                    if (!response.isSuccessful) throw RequestException("Navidrome 返回 HTTP ${response.code}")
+                    val body = response.body ?: throw RequestException("Navidrome 返回空响应")
+                    if (body.contentLength() > 2_000_000 || body.source().request(2_000_001)) {
+                        throw RequestException("Navidrome 响应过大，请缩小查询范围")
+                    }
+                    val result = JSONObject(body.string()).getJSONObject("subsonic-response")
+                    if (result.optString("status") != "ok") {
+                        val msg = when(result.optJSONObject("error")?.optInt("code")) {
+                            40, 41 -> "Navidrome 账号或密码不正确"
+                            50 -> "这个 Navidrome 账号没有所需权限"
+                            70 -> "Navidrome 中找不到这项内容"
+                            else -> "Navidrome 未能完成请求"
+                        }
+                        throw RequestException(msg)
+                    }
+                    return result
+                }
+            } catch (error: RequestException) {
+                throw error
+            } catch (_: Exception) {
+                throw RequestException("无法读取 Navidrome，请检查地址、网络和证书")
+            }
+        }
+
+        private fun values(array: JSONArray?): List<JSONObject> =
+            if (array == null) emptyList() else List(array.length()) { array.getJSONObject(it) }
+
+        fun albums(offset: Int): JSONArray {
+            require(offset in 0..1_000_000)
+            return JSONArray(values(api("getAlbumList2","type" to "newest","size" to "40","offset" to "$offset")
+                .getJSONObject("albumList2").optJSONArray("album")).map { album ->
+                JSONObject().put("id",album.getString("id")).put("name",album.optString("name"))
+                    .put("artist",album.optString("artist"))
+            })
+        }
+
+        fun album(id: String): JSONObject {
+            val row = api("getAlbum","id" to id).getJSONObject("album")
+            return JSONObject().put("name",row.optString("name")).put("songs",register(row.optJSONArray("song")))
+        }
+
+        fun search(query: String): JSONArray = register(api("search3","query" to query,"artistCount" to "0",
+            "albumCount" to "0","songCount" to "50").getJSONObject("searchResult3").optJSONArray("song"))
+
+        @Synchronized private fun register(rows: JSONArray?): JSONArray = JSONArray(values(rows).map { row ->
+            val id = row.getString("id")
+            tracks[id] = row
+            JSONObject().put("id",id).put("title",row.optString("title")).put("artist",row.optString("artist"))
+        })
+
+        @Synchronized fun queue(ids: List<String>): List<Song> = ids.mapNotNull { id ->
+            val row = tracks[id] ?: return@mapNotNull null
+            val uri = Uri.Builder().scheme(scheme).authority(key).appendPath(id)
+                .appendQueryParameter("cover",row.optString("coverArt")).build()
+            Song.Remote(row.optString("title","未命名歌曲"),row.optString("album"),row.optString("artist"),
+                row.optLong("duration").coerceIn(0,86_400_000L)*1000,uri.toString(),row.optLong("size"),
+                row.optString("year"),row.optString("genre"),row.optString("track"),0,"","")
+        }
+
+        fun stream(uri: Uri): Uri {
+            if (!owns(uri) || uri.pathSegments.size != 1) throw IOException("请重新连接 Navidrome")
+            return Uri.parse(request("stream","id" to uri.pathSegments.single(),"format" to "raw").toString())
+        }
+
+        fun cover(connection: String, id: String): Pair<String, ByteArray>? {
+            if (connection != key || id.isBlank()) return null
+            return runCatching {
+                http.newCall(Request.Builder().url(request("getCoverArt","id" to id,"size" to "384")).build())
+                    .execute().use { response ->
+                        if (!response.isSuccessful) return null
+                        val body = response.body ?: return null
+                        val mime = body.contentType()?.toString()?.substringBefore(';') ?: return null
+                        if (mime !in setOf("image/jpeg","image/png","image/webp") || body.source().request(2_000_001)) return null
+                        mime to body.bytes()
+                    }
+            }.getOrNull()
+        }
+    }
+
+    @Synchronized fun connect(context: Context, address: String, user: String, password: String, remember: Boolean): JSONObject {
+        require(user.isNotBlank() && user.length <= 200 && password.isNotEmpty() && password.length <= 1000) {
+            "请填写 Navidrome 账号和密码"
+        }
+        val next = Session(base(address),user.trim(),password,remember)
+        next.api("ping")
+        val prefs = context.getSharedPreferences(storage,Context.MODE_PRIVATE)
+        if (remember) {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+            val data = next.info().put("password",password).toString().toByteArray(Charsets.UTF_8)
+            val payload = Base64.encodeToString(cipher.iv + cipher.doFinal(data),Base64.NO_WRAP)
+            check(prefs.edit().putString("login",payload).commit()) { "无法保存 Navidrome 连接" }
+        } else prefs.edit().remove("login").apply()
+        session = next
+        return next.info()
+    }
+
+    @Synchronized fun current(context: Context): Session? {
+        session?.let { return it }
+        val p = context.getSharedPreferences(storage,Context.MODE_PRIVATE).getString("login",null) ?: return null
+        return runCatching {
+            val data = Base64.decode(p,Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,secretKey(),GCMParameterSpec(128,data.copyOfRange(0,12)))
+            val row = JSONObject(cipher.doFinal(data.copyOfRange(12,data.size)).toString(Charsets.UTF_8))
+            Session(base(row.getString("address")),row.getString("user"),row.getString("password"),true).also { session=it }
+        }.getOrNull()
+    }
+
+    @Synchronized fun disconnect(context: Context) {
+        context.getSharedPreferences(storage,Context.MODE_PRIVATE).edit().remove("login").apply()
+        session = null
+    }
+
+    fun isConnectedTo(uri: Uri): Boolean = session?.owns(uri) == true
+
+    private fun secretKey(): SecretKey {
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "此系统版本无法加密保存连接，请取消记住连接" }
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keys.getKey(keyAlias,null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder(keyAlias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+            generateKey()
+        }
+    }
+
+    fun resolver(ctx: Context, safeUri: Uri) = object : ResolvingDataSource.Resolver {
+        override fun resolveDataSpec(dataSpec: DataSpec): DataSpec =
+            dataSpec.withUri((current(ctx) ?: throw IOException("请先连接 Navidrome")).stream(safeUri))
+        override fun resolveReportedUri(uri: Uri): Uri = safeUri
+    }
+}

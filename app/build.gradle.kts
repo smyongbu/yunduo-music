@@ -47,8 +47,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 27
-        versionName = "0.2.25"
+        versionCode = 29
+        versionName = "0.2.27"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -310,7 +310,7 @@ if (properties.getProperty("BUGLY_UPLOAD") == "1") {
 }
 
 // 用户明确要求：两套分离模型随安装包提供，规范权重保持在仓库外。
-// ndk-build直接产生打包目录，避免Windows中文路径在AGP原生输出解析中损坏。
+// NDK 的 Windows 文件复制工具无法处理中文绝对路径。以模块为工作目录，使用相对路径构建。
 val buildNativeAudio by tasks.registering(Exec::class) {
     inputs.dir("src/main/cpp")
     inputs.dir(rootProject.file("third-party/taglib/src/main/cpp"))
@@ -320,11 +320,14 @@ val buildNativeAudio by tasks.registering(Exec::class) {
     val ndkRoot = File(sdkRoot,"ndk/28.2.13676358")
     val executable = File(ndkRoot, if(System.getProperty("os.name").startsWith("Windows")) "ndk-build.cmd" else "ndk-build")
     environment("PYTHONUTF8","1")
+    workingDir(projectDir)
+    val nativeObjects = layout.buildDirectory.dir("native-obj").get().asFile.relativeToOrSelf(projectDir)
+    val nativeLibraries = layout.buildDirectory.dir("generated/native-libs").get().asFile.relativeToOrSelf(projectDir)
     commandLine(executable.absolutePath, "NDK_PROJECT_PATH=null",
-        "APP_BUILD_SCRIPT=${file("src/main/cpp/Android.mk").absolutePath}",
-        "NDK_APPLICATION_MK=${file("src/main/cpp/Application.mk").absolutePath}",
-        "NDK_OUT=${layout.buildDirectory.dir("native-obj").get().asFile.absolutePath}",
-        "NDK_LIBS_OUT=${layout.buildDirectory.dir("generated/native-libs").get().asFile.absolutePath}",
+        "APP_BUILD_SCRIPT=src/main/cpp/Android.mk",
+        "NDK_APPLICATION_MK=src/main/cpp/Application.mk",
+        "NDK_OUT=${nativeObjects.invariantSeparatorsPath}",
+        "NDK_LIBS_OUT=${nativeLibraries.invariantSeparatorsPath}",
         "APP_ABI=armeabi-v7a arm64-v8a x86_64", "APP_PLATFORM=android-21", "NDK_DEBUG=1", "-j4")
 }
 val collectNativeAudio by tasks.registering(Sync::class) {

@@ -17,3 +17,10 @@
 - UVR-MDX-NET-Voc_FT：来自sherpa-onnx官方source-separation-models发行资源（已补充运行时元数据），SHA-256 e411182ce2c53541fefdcc99a8f46f2fe03978eb22038b9497c1d9d95a00fad4。模型来自Ultimate Vocal Remover，署名UVR及开发者Anjok07、TRvlvr及其团队；上游明确要求第三方使用模型遵循MIT并保留署名，见 https://github.com/Anjok07/ultimatevocalremovergui/blob/master/README.md 。运行接口参见 https://k2-fsa.github.io/sherpa/onnx/source-separation/models.html 。
 
 - HTDemucs：Meta AI Research 与 Alexandre Défossez 等，MIT，https://github.com/facebookresearch/demucs 。安卓按需使用 StemSplit 发布的固定版本 ONNX 导出，https://huggingface.co/StemSplitio/htdemucs-onnx 。分离桥接使用 Microsoft ONNX Runtime 1.20.0 Android SDK 的 MIT 接口头文件。
+
+## 手机录音修音和格式导出
+
+- [WORLD](https://github.com/mmorise/World/tree/c794856b537758a3d300757db2e5e31685a822c2) 用于人声的基频分析与重合成。取该提交的处理源码，原许可证保留于 `app/src/main/cpp/work-audio/vendor/world/LICENSE.txt`。
+- [LAME](https://github.com/lameproject/lame/tree/1f5cc9487284d5950343aa5d4f70de433468070a) 用于 MP3 编码和标签。随附编码源码及 GNU Library GPL v2 许可证，见 `app/src/main/cpp/work-audio/vendor/lame/COPYING` 和 `LICENSE`。Android 构建入口位于 `app/src/main/cpp/Android.mk`。
+- FLAC 编码使用 Android `MediaCodec`。
+- [Navidrome](https://navidrome.org/docs/developers/subsonic-api/) 通过公开的 Subsonic 1.16.1 HTTP API 连接。

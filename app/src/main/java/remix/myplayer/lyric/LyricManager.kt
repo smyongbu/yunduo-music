@@ -172,6 +172,7 @@ class LyricManager @Inject constructor(
           .request { _, allGranted ->
             if (allGranted) {
               isDesktopLyricLocked = true
+              isDesktopLyricEnabled = true
             }
           }
       }

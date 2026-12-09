@@ -75,6 +75,18 @@ def main():
         with zipfile.ZipFile(part) as apk:
             assert apk.testzip() is None, 'APK损坏'
             verify_web_assets(apk, root / 'web')
+            required_native = {
+                'libblur.so', 'libc++_shared.so', 'libkaraoke_separation.so', 'libkaraoke_work.so',
+                'libonnxruntime.so', 'libsherpa-onnx-c-api.so', 'libtaglib.so',
+            }
+            missing_native = sorted(
+                f'lib/{abi}/{name}'
+                for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64')
+                for name in required_native
+                if f'lib/{abi}/{name}' not in apk.namelist()
+            )
+            if missing_native:
+                raise ValueError('APK 缺少原生库：' + '、'.join(missing_native))
             catalog = json.loads(apk.read('assets/app/separation-model.json'))
             if any(model.get('bundled', True) for model in catalog['models']):
                 raise ValueError('Android developer packages must use external model weights')

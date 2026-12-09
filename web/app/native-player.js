@@ -238,7 +238,7 @@
       const timer = action === 'recordPickCover' ? null : setTimeout(() => {
         pending.delete(id);
         reject(new Error('操作超时，请检查手机服务'));
-      }, ['recordMix','recordPublish'].includes(action) ? 300000 : 30000);
+      }, action === 'recordCorrect' ? 900000 : ['recordMix','recordPublish'].includes(action) ? 300000 : 30000);
       pending.set(id,{resolve,reject,timer});
       host.request(JSON.stringify({id,action,args}));
     });
@@ -859,13 +859,14 @@
     return el;
   }
   function canCorrect(row) {
+    if (native) return row.referenceAvailable && !row.completedFile;
     return row.example ? row.example !== 'unavailable' : /^\/dev-(?:local|fixtures)\//.test(row.referenceUrl || '');
   }
   function takeState(row) {
     if (row.completedFile) return 'completed';
-    if (native) return row.referenceAvailable ? 'available' : 'unavailable';
     if (correctionJobs.has(row.id)) return 'running';
     if (row.correctionError) return 'failed';
+    if (native) return row.correctionVersion ? 'ready' : canCorrect(row) ? 'available' : 'unavailable';
     if (row.example) return row.example;
     if (row.hasCorrection) return 'ready';
     return canCorrect(row) ? 'available' : 'unavailable';
@@ -974,7 +975,8 @@
     return native ? request('recordings') : import('./recorded-songs.js').then(store => store.listTakes());
   }
   function recordingAudio(row, kind) {
-    return '/recording-audio/' + encodeURIComponent(row.id) + '/' + kind;
+    const path = '/recording-audio/' + encodeURIComponent(row.id) + '/' + kind;
+    return kind === 'tuned' ? path + '?v=' + encodeURIComponent(row.correctionVersion) : path;
   }
   function saveRecordingWork(row, work) {
     return native ? request('recordWork',{id:row.id,work}) :
@@ -1376,7 +1378,7 @@
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
-    let exportFormat = !native && formats.includes(savedFormat) ? savedFormat : 'wav';
+    let exportFormat = formats.includes(savedFormat) ? savedFormat : 'wav';
     const formatGroup = takeElement('fieldset','take-export-format');
     formatGroup.append(takeElement('legend','','生成格式'));
     const choices = takeElement('div','take-export-choices');
@@ -1386,14 +1388,12 @@
       radio.type = 'radio';
       radio.name = 'work-export-format';
       radio.value = format;
-      radio.disabled = native && format !== 'wav';
       radio.checked = format === exportFormat;
       radio.onchange = () => {
         exportFormat = format;
         localStorage.setItem(formatKey,format);
       };
       label.append(radio,document.createTextNode(format.toUpperCase()));
-      if (radio.disabled) label.setAttribute('aria-label',format.toUpperCase()+' 仅电脑开发页支持');
       choices.append(label);
     }
     formatGroup.append(choices);
@@ -1552,7 +1552,11 @@
     onRecordingChange?.(row.id, {});
     let changes, corrected;
     try {
-      if (row.example) {
+      if (native) {
+        const correctionVersion = await request('recordCorrect',{id:row.id});
+        changes = {correctionVersion, hasCorrection:true, correctionError:''};
+        corrected = recordingAudio({...row,correctionVersion},'tuned');
+      } else if (row.example) {
         await new Promise(resolve => setTimeout(resolve, 2000));
         corrected = row.useRealStems && row.referenceUrl ? voice : previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
         row.example = 'ready';
@@ -1573,12 +1577,12 @@
         corrected = await response.blob();
         await store.saveCorrection(row.id, corrected);
       }
-      changes = {hasCorrection:true, correctionError:''};
+      changes ??= {hasCorrection:true, correctionError:''};
     } catch (error) {
       corrected = null;
       changes = {correctionError:error instanceof TypeError ? '无法连接本机修音服务，请检查连接后重试。' :
         error instanceof DOMException ? '修音结果保存失败，请检查浏览器存储空间。' : error.message || '修音失败，请重试。'};
-      if (!row.example) {
+      if (!native && !row.example) {
         try { await store.saveCorrection(row.id, null, changes.correctionError); }
         catch { toast('修音状态未能保存到浏览器'); }
       }
@@ -1922,6 +1926,7 @@
       let voice, savedCorrection;
       if (native) {
         voice = recordingAudio(row,'voice');
+        if (row.correctionVersion) savedCorrection = recordingAudio(row,'tuned');
         const source = sourceSong(row);
         const current = player.song?.sourceSongId || player.song?.id;
         if (!source.lyric?.length && !row.sourceLyrics?.length && source.id) {
@@ -1952,7 +1957,7 @@
       const duration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
       const demoStems = row.example && row.example !== 'unavailable' && !row.useRealStems;
       const correctionDialog = takeElement('dialog','take-correct-window');
-      correctionDialog.setAttribute('aria-label','AI 人声修音');
+      correctionDialog.setAttribute('aria-label',native ? '自动修音' : 'AI 人声修音');
       const shade = takeElement('div','take-correct-shade');
       shade.append(correctionDialog);
       shade.onclick = event => { if (event.target === shade) correctionDialog.close(); };
@@ -2040,7 +2045,7 @@
 
       const panel = takeElement('section','take-correction');
       const statusHead = takeElement('div','take-status-head');
-      statusHead.append(takeElement('h3','','AI 人声修音'),takeBadge(row));
+      statusHead.append(takeElement('h3','',native ? '自动修音' : 'AI 人声修音'),takeBadge(row));
       const message = takeElement('p','take-description');
       panel.setAttribute('aria-live','polite');
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
@@ -2103,7 +2108,9 @@
         });
       });
       remove.classList.add('take-delete');
-      const exportTuned = action(more,'导出修音版 WAV', () => download(row.title + ' - 修音.wav',corrected));
+      const exportTuned = action(more,'导出修音版 WAV', () => native
+        ? perform('recordExport',{id:row.id,kind:'tuned'})
+        : download(row.title + ' - 修音.wav',corrected));
       const repeat = action(more,'重新修音', () => runTakeCorrection(row,voice,store));
       function refresh() {
         const state = takeState(row);
@@ -2111,9 +2118,10 @@
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           ready:'修音已完成，可以切换原声和修音版试听。',
-          available:native ? '自动修音需在电脑开发页运行。可在这里试听、剪辑和保存作品。' :
+          available:native ? '在手机上按原唱音高修正录音，处理后可对比原声和修音版。' :
             row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
-          running:row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
+          running:native ? '正在手机上修音，可返回列表。请保持应用运行。' :
+            row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
           unavailable:'录制时缺少参考人声。'
         };
@@ -2961,8 +2969,10 @@
   }
   const settingsCategories=[
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
-    ['remote','播放远程音乐','连接 WebDAV 或 SMB 共享','server'],['library','曲库','曲库展示与排序方式','library'],
+    ['remote','播放远程音乐','连接 Navidrome、WebDAV 或 SMB','server'],['library','曲库','曲库展示与排序方式','library'],
     ['playing','播放界面','播放界面布局、封面显示与下载','screen'],
+    ['lyric','歌词','桌面歌词、状态栏歌词与歌词来源','lyric'],
+    ['notification','通知栏','媒体通知样式与背景','notification'],
     ['other','其他','均衡器、更新与应用信息','info']
   ];
   function settingsPage(title,back=()=>sheet.close(),backLabel=title==='设置'?'返回曲库':'返回设置'){
@@ -3313,6 +3323,11 @@
     });
     start.classList.add('primary');
   }
+  async function playRemoteTrack(command,args) {
+    if (await perform(command,args) === null) return;
+    sheet.close();
+    navigate('music');
+  }
   function showRemote(){
     const body=settingsPage('播放远程音乐',appSettings);
     const url=input(body,'WebDAV HTTPS 地址','','url'),user=input(body,'账号'),password=input(body,'密码','','password');
@@ -3320,25 +3335,121 @@
       const args={url:target,user:user.value,password:password.value};
       const rows=await perform(accountId?'remoteBrowseSaved':'remoteList',accountId?{id:accountId,url:target}:args);if(!rows)return;
       const b=settingsPage('远程目录',showRemote,'返回远程音乐');
-      rows.forEach(row=>action(b,(row.directory?'文件夹：':'音频：')+row.name,()=>{
-        const path=new URL(row.path,target).href;
-        if(row.directory)browse(path,accountId);
-        else {sheet.close();perform(accountId?'remotePlaySaved':'remotePlay',accountId?{id:accountId,url:path,title:row.name}:{...args,url:path,title:row.name});navigate(listenOnly?'music':'home')}
-      }));
+      const origin = new URL(target).origin;
+      const items=rows.flatMap(row=>{
+        try {
+          const path=new URL(row.path,target);
+          if(path.origin!==origin || (!row.directory && !/\.(?:mp3|flac|wav|m4a|aac|ogg|oga|opus|wma|aiff?|ape|alac|amr|wv|dsf|dff|mka)$/i.test(row.name))) return [];
+          return [{row,path:path.href}];
+        } catch { return []; }
+      });
+      if (!items.length) info(b,'这个文件夹没有可播放的音频。');
+      items.forEach(({row,path})=>action(b,(row.directory?'文件夹：':'音频：')+row.name,()=>
+        row.directory ? browse(path,accountId) :
+          playRemoteTrack(accountId?'remotePlaySaved':'remotePlay',accountId?{id:accountId,url:path,title:row.name}:{...args,url:path,title:row.name})
+      ));
     }
-    action(body,'连接并列出文件',()=>browse(url.value));action(body,'连接 SMB 共享',smbSheet);
+    action(body,'连接并列出文件',()=>browse(url.value));action(body,'连接 SMB 共享',smbSheet);action(body,'连接 Navidrome',navidromeEntry);
     action(body,'保存连接',async()=>{const b=settingsPage('保存连接',showRemote,'返回远程音乐');const name=input(b,'连接名称','我的网盘');action(b,'保存',async()=>{if(name.value.trim()&&await perform('remoteSave',{name:name.value.trim(),url:url.value,user:user.value,password:password.value})!==null){sheet.close();toast('已保存连接')}})});
     if(native)perform('remoteAccounts').then(accounts=>{if(accounts&&body.contains(url))accounts.forEach(a=>action(body,a.name,()=>browse(a.url,a.id)))});
   }
 
 
+  async function navidromeEntry(){
+    const body=settingsPage('连接 Navidrome',showRemote,'返回远程音乐');
+    if(!native){
+      info(body,'连接和播放由 Android 应用处理。');
+      return;
+    }
+    const status=info(body,'正在读取连接…');
+    const current=await perform('navidromeState');
+    if(!status.isConnected || !sheet.open) return;
+    if(current?.address){
+      status.textContent=current.address;
+      action(body,'打开 Navidrome 曲库',()=>navidromeLibrary());
+      action(body,'断开连接',async()=>{
+        if(await perform('navidromeDisconnect')!==null)navidromeEntry();
+      });
+      return;
+    }
+    status.textContent='输入 Navidrome 服务器地址和账号。局域网可用 HTTP，异地请用 HTTPS。';
+    const address=input(body,'服务器地址','','url');
+    address.placeholder='http://路由器地址:4533';
+    const user=input(body,'账号');
+    user.autocomplete='username';
+    const password=input(body,'密码','','password');
+    password.autocomplete='current-password';
+    const remember=input(body,'在手机上记住连接','','checkbox');
+    const connect=action(body,'连接 Navidrome',async()=>{
+      if(!address.value.trim() || !user.value.trim() || !password.value){
+        toast('请填写服务器地址、账号和密码');
+        return;
+      }
+      connect.disabled=true;
+      try {
+        const result=await perform('navidromeConnect',{
+          address:address.value.trim(),user:user.value,password:password.value,remember:remember.checked
+        });
+        if(result && connect.isConnected && sheet.open){
+          password.value='';
+          await navidromeLibrary();
+        }
+      } finally { connect.disabled=false; }
+    });
+    connect.classList.add('primary');
+  }
+
+  async function navidromeLibrary(offset=0){
+    const body=settingsPage('Navidrome 曲库',navidromeEntry,'返回 Navidrome 连接');
+    const search=input(body,'搜索歌曲','','search');
+    async function searchSongs(){
+      const query=search.value.trim();
+      if(!query)return;
+      const results=await perform('navidromeSearch',{query});
+      if(results && search.isConnected && sheet.open){
+        navidromeSongs('搜索结果',results,()=>navidromeLibrary(offset));
+      }
+    }
+    search.addEventListener('keydown',event=>{
+      if(event.key==='Enter'){event.preventDefault();searchSongs()}
+    });
+    action(body,'搜索歌曲',searchSongs);
+    const status=info(body,'正在读取专辑…');
+    const albums=await perform('navidromeAlbums',{offset});
+    if(!status.isConnected || !sheet.open)return;
+    status.textContent=albums===null ? '专辑读取失败，可以重新加载。' :
+      albums.length ? '最近新增专辑' : '没有更多专辑。';
+    if(albums===null){action(body,'重试',()=>navidromeLibrary(offset));return}
+    for(const album of albums){
+      action(body,[album.name,album.artist].filter(Boolean).join(' · '),async event=>{
+        const button=event.currentTarget;
+        const detail=await perform('navidromeAlbum',{id:album.id});
+        if(detail && sheet.open && button.isConnected){
+          navidromeSongs(detail.name,detail.songs,()=>navidromeLibrary(offset));
+        }
+      });
+    }
+    if(offset>0)action(body,'上一页',()=>navidromeLibrary(Math.max(0,offset-40)));
+    if(albums.length===40)action(body,'下一页',()=>navidromeLibrary(offset+40));
+  }
+
+  function navidromeSongs(title,songs,back){
+    const body=settingsPage(title,back,'返回 Navidrome 曲库');
+    if(!songs.length){info(body,'没有找到歌曲。');return}
+    const ids=songs.slice(0,500).map(song=>song.id);
+    for(const song of songs.slice(0,500)){
+      action(body,[song.title,song.artist].filter(Boolean).join(' · '),
+        ()=>playRemoteTrack('navidromePlay',{id:song.id,ids}));
+    }
+  }
+
   function smbSheet(){
     const b=settingsPage('SMB 网络共享',showRemote,'返回远程音乐'),server=input(b,'服务器','smb://'),share=input(b,'共享名'),domain=input(b,'域（可留空）'),user=input(b,'账号'),password=input(b,'密码','','password');
-    async function browse(path){const args={server:server.value,share:share.value,domain:domain.value,user:user.value,password:password.value};if(path)args.path=path;const rows=await perform('smbList',args);if(!rows)return;const pane=settingsPage('共享目录',smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browse(row.path):(perform('smbPlay',{...args,path:row.path,title:row.name}),sheet.close(),navigate(listenOnly?'music':'home'))))}
+    async function browse(path){const args={server:server.value,share:share.value,domain:domain.value,user:user.value,password:password.value};if(path)args.path=path;const rows=await perform('smbList',args);if(!rows)return;const pane=settingsPage('共享目录',smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browse(row.path):playRemoteTrack('smbPlay',{...args,path:row.path,title:row.name})))}
     action(b,'连接',()=>browse());
     action(b,'保存连接',()=>{const form=settingsPage('保存共享连接',smbSheet,'返回 SMB 连接页');const name=input(form,'连接名称','我的共享');action(form,'保存',()=>perform('smbSave',{name:name.value,server:server.value,share:share.value,domain:domain.value,user:user.value,password:password.value}))});
     if(native)perform('smbAccounts').then(accounts=>{if(accounts&&b.contains(server))accounts.forEach(account=>action(b,account.name,()=>browseSaved(account,account.root)))});
-    async function browseSaved(account,path){const rows=await perform('smbSavedList',{id:account.id,path});if(!rows)return;const pane=settingsPage(account.name,smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browseSaved(account,row.path):(perform('smbSavedPlay',{id:account.id,path:row.path,title:row.name}),sheet.close(),navigate(listenOnly?'music':'home'))))}
+    async function browseSaved(account,path){const rows=await perform('smbSavedList',{id:account.id,path});if(!rows)return;const pane=settingsPage(account.name,smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browseSaved(account,row.path):playRemoteTrack('smbSavedPlay',{id:account.id,path:row.path,title:row.name})))}
 
   }
   function pickFiles(accept,callback,multiple=false){if(native){perform('importText').then(text=>{if(text!==null)Promise.resolve(callback([{name:accept.includes('lrc')?'歌词.lrc':'导入歌单.m3u',text:async()=>text}])).catch(e=>toast(e.message))});return}const picker=document.createElement('input');picker.type='file';picker.accept=accept;picker.multiple=multiple;picker.hidden=true;appRoot.append(picker);picker.onchange=()=>{Promise.resolve(callback(Array.from(picker.files||[]))).catch(e=>toast(e.message)).finally(()=>picker.remove())};picker.addEventListener('cancel',()=>picker.remove(),{once:true});picker.click();}
