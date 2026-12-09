@@ -1,9 +1,12 @@
 package remix.myplayer.karaoke
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.SystemClock
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +30,36 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var job:Job?=null
  @Volatile private var reserved=false
  @Volatile private var capture:AudioRecord?=null
+ @Volatile private var microphoneId=0
+
+ private fun inputDevices(): List<AudioDeviceInfo> =
+  if(Build.VERSION.SDK_INT>=23)
+   (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+    .getDevices(AudioManager.GET_DEVICES_INPUTS).filter { microphoneLabel(it)!=null }
+    .distinctBy { if(it.type==AudioDeviceInfo.TYPE_BUILTIN_MIC) 0 else it.id }
+  else emptyList()
+
+ private fun microphoneLabel(device:AudioDeviceInfo):String? {
+  val kind=when(device.type) {
+   AudioDeviceInfo.TYPE_BUILTIN_MIC -> return "手机麦克风"
+   AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+   AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> "耳机麦克风"
+   AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_ACCESSORY,
+   AudioDeviceInfo.TYPE_LINE_ANALOG, AudioDeviceInfo.TYPE_LINE_DIGITAL -> "外接麦克风"
+   else -> return null
+  }
+  return listOf(kind,device.productName.toString().trim()).filter{it.isNotEmpty()}.joinToString(" · ")
+ }
+
+ fun microphones():JSONObject = JSONObject().put("selected",microphoneId)
+  .put("devices",JSONArray(inputDevices().map { JSONObject().put("id",it.id).put("label",microphoneLabel(it)) }))
+
+ @Synchronized fun selectMicrophone(id:Int):JSONObject {
+  check(!isRecording()){"请先结束当前录音"}
+  require(id==0 || inputDevices().any{it.id==id}){"麦克风已断开，请重新选择"}
+  microphoneId=id
+  return microphones()
+ }
  @Volatile var microphoneDelayMs=0
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
  internal fun monitorSettings() = monitorSettings
@@ -131,6 +164,9 @@ class KaraokeSession private constructor(private val context:Context){
  }
  @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>,source:JSONObject,speed:Double):String {
   check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
+  val selectedMicrophone=microphoneId
+  check(selectedMicrophone==0 || inputDevices().any{it.id==selectedMicrophone}){"麦克风已断开，请在调音中重新选择"}
+  source.put("microphoneId",selectedMicrophone)
   val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
   File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("rate",speed).put("delayMs",microphoneDelayMs).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
@@ -151,7 +187,28 @@ class KaraokeSession private constructor(private val context:Context){
    try {
     val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);check(minimum>0){"设备不支持录音采样率"}
     val recorder=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,max(minimum*2,8192));capture=recorder
-    check(recorder.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"};recorder.startRecording();check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"};onCaptureStarted?.invoke()
+    check(recorder.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"}
+    val selectedMicrophone=meta.optInt("microphoneId")
+    val input=if(Build.VERSION.SDK_INT>=23 && selectedMicrophone!=0)
+     inputDevices().firstOrNull{it.id==selectedMicrophone} ?: error("麦克风已断开，请在调音中重新选择")
+    else null
+    if(Build.VERSION.SDK_INT>=23 && input!=null){
+     check(recorder.setPreferredDevice(input)){"系统无法启用所选麦克风，请重新选择"}
+    }
+    recorder.startRecording()
+    check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"}
+    var actual:AudioDeviceInfo?=null
+    if(Build.VERSION.SDK_INT>=23 && input!=null){
+     val warmup=ShortArray(2205)
+     for(attempt in 1..12){
+      if(stopping.get()){state=JSONObject().put("status","idle");return@launch}
+      check(recorder.read(warmup,0,warmup.size)>0){"无法读取所选麦克风"}
+      actual=recorder.routedDevice
+      if(matchesMicrophone(actual,input))break
+     }
+     check(matchesMicrophone(actual,input)){"系统未使用所选麦克风，请重新选择"}
+    }
+    onCaptureStarted?.invoke()
     val maxFrames=44100L*3600
     val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
      while(!stopping.get()&&frames<maxFrames){
@@ -163,9 +220,13 @@ class KaraokeSession private constructor(private val context:Context){
       val pitch=AudioMath.pitch(input,n)
       val sampleTime=position+((frames-n)/44100.0-delay)*speed
       scoring.capture(sampleTime,pitch.hz)
-      if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
+      if(frames>=nextScore || frames==n.toLong()){
+       if(Build.VERSION.SDK_INT>=23)actual=recorder.routedDevice
+       if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
+      }
       if(pitch.hz>0&&sampleTime>=0)synchronized(pitches){pitches.addLast(sampleTime to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
       state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
+       .put("activeMicrophone",actual?.let{microphoneLabel(it)?:it.productName.toString()})
      }
      check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
     }
@@ -177,6 +238,10 @@ class KaraokeSession private constructor(private val context:Context){
    finally{monitor.close();runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
   }
  }
+ private fun matchesMicrophone(actual:AudioDeviceInfo?,preferred:AudioDeviceInfo):Boolean =
+  actual?.id==preferred.id ||
+   (preferred.type==AudioDeviceInfo.TYPE_BUILTIN_MIC && actual?.type==AudioDeviceInfo.TYPE_BUILTIN_MIC)
+
  fun stop(){stopping.set(true)}
  fun clearTakeFeedback() {
   check(!isRecording()){"请先停止并保存录音"}

@@ -1,6 +1,6 @@
 import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-chart.js';
 import { vocalEnvelope } from './sing-rhythm.js';
-import { mountStageControls } from './sing-controls.js';
+import { mountStageControls, showMicrophones } from './sing-controls.js';
 import { mountVocalComparison, vocalPresets } from './sing-comparison.js';
 
 export function setupNativeFeedback({page, panel, request, perform, notify}) {
@@ -10,6 +10,30 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
   const status = view.querySelector('output');
   const {tune,retry,settings}=mountStageControls(page);
   const listen=settings.querySelector('[type=checkbox]');
+  const microphone=settings.querySelector('select');
+  const micStatus=settings.querySelector('.microphone-status');
+  let microphonePending=false;
+  let microphoneSelection='';
+  let recording = false;
+  function showMicrophoneState(data) {
+    if(!data)return;
+    microphoneSelection=data.selected ? String(data.selected) : '';
+    showMicrophones(microphone,data.devices,microphoneSelection);
+  }
+  async function refreshMicrophones(action,args) {
+    if(microphonePending)return;
+    microphonePending=true;
+    microphone.disabled=true;
+    try {
+      const selection=await perform(action,args);
+      if(selection)showMicrophoneState(selection);
+      else microphone.value=microphoneSelection;
+    } finally {
+      microphonePending=false;
+      microphone.disabled=recording;
+    }
+  }
+  microphone.onchange=()=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(microphone.value)});
   const room=settings.querySelector('[type=range]');
   const presets=[...settings.querySelectorAll('[data-preset]')];
   const {raw,enhanced,stopButton}=mountVocalComparison(settings);
@@ -36,6 +60,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
     if(!settings.hidden){
       volumePopover.hidden=true;
       settings.querySelector('[aria-pressed=true]').focus();
+      void refreshMicrophones('karaokeMicrophones');
     }
   };
   page.querySelector('[data-mode="原唱"]').addEventListener('click',closeTune);
@@ -97,7 +122,6 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
   let revision;
   let pitchStyle = localStorage.getItem('karaoke-pitch-style') || 'bars';
   let reference = null, notes = [], rhythm = [], voice = [];
-  let recording = false;
   sendMonitorSettings();
   function draw(at = performance.now()) {
     if (page.hidden || view.hidden) return;
@@ -150,6 +174,10 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
     renderComparison(data.karaokePreview);
     if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     recording = ['starting','recording'].includes(session.status);
+    microphone.disabled=recording||microphonePending;
+    const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
+    micStatus.hidden=!route;
+    if(micStatus.textContent!==route)micStatus.textContent=route;
     retry.disabled = recording;
     position = playPosition;
     playing = Boolean(data.playing);

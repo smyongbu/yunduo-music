@@ -619,6 +619,8 @@ class ComposeActivity : BaseMusicActivity() {
                             karaoke.microphoneDelayMs=delay
                             true
                         }
+                        "karaokeMicrophones" -> karaoke.microphones()
+                        "karaokeSelectMicrophone" -> karaoke.selectMicrophone(args.getInt("id"))
                         "karaokeMonitor" -> {
                             karaoke.setMonitor(args.getString("preset"),args.getDouble("reverb"),args.getBoolean("enabled"))
                             takePreview.configure(karaoke.monitorSettings())

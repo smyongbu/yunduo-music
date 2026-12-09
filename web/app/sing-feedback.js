@@ -1,4 +1,4 @@
-import { mountStageControls } from './sing-controls.js';
+import { mountStageControls, showMicrophones } from './sing-controls.js';
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreNotes, step } from './sing-analysis.js';
 import { vocalEnvelope } from './sing-rhythm.js';
@@ -8,10 +8,24 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
   const {tune,retry,settings}=mountStageControls(page);
+  const microphone=settings.querySelector('select');
+  const micStatus=settings.querySelector('.microphone-status');
+  let microphoneId='';
+  async function refreshMicrophones() {
+    try {
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      const inputs=devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['default','communications'].includes(d.deviceId));
+      showMicrophones(microphone,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
+    } catch {
+      showMicrophones(microphone,[],microphoneId);
+    }
+  }
+  microphone.onchange=()=>{microphoneId=microphone.value;};
+  navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
     tune.setAttribute('aria-expanded',String(!settings.hidden));
-    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();}
+    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();void refreshMicrophones();}
   };
   page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
     settings.hidden=true;tune.setAttribute('aria-expanded','false');
@@ -85,6 +99,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     cancelAnimationFrame(frame);
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
+    microphone.disabled=false;
+    micStatus.hidden=true;
     context?.close().catch(() => {});
     monitor=null;
     context = null;
@@ -156,11 +172,17 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     const id=++take;
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
-    starting=true;showStageScore(null);setRecordingControl('starting');
+    starting=true;microphone.disabled=true;showStageScore(null);setRecordingControl('starting');
     try {
-      const mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
+      const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:false};
+      if(microphoneId)audioOptions.deviceId={exact:microphoneId};
+      const mic=await navigator.mediaDevices.getUserMedia({audio:audioOptions});
       if(id!==take){mic.getTracks().forEach(t=>t.stop());return;}
       stream=mic; context=new AudioContext();
+      const label=mic.getAudioTracks()[0].label;
+      micStatus.textContent=label?'正在使用：'+label:'';
+      micStatus.hidden=!label;
+      void refreshMicrophones();
       const analyser=context.createAnalyser(); analyser.fftSize=2048;
       const source=context.createMediaStreamSource(mic);
       source.connect(analyser);
@@ -208,7 +230,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       }
       mic.getAudioTracks()[0].onended=()=>{if(id===take){stop();status.textContent='麦克风已断开';}};
       tick();
-    }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':'无法开始跟唱，请检查麦克风和播放设备');}}
+    }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
   audio.addEventListener('ended',()=>{if(stream)stop(true);});

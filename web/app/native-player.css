@@ -644,6 +644,10 @@
 #phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;width:min(260px,92%);gap:6px;padding:14px}
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
+#phoneApp .latency-popover .microphone-field{min-height:48px}
+#phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:min(360px,54dvh);overflow-y:auto;overscroll-behavior:contain}
+#phoneApp .microphone-field select{min-width:0;max-width:70%;min-height:44px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-overflow:ellipsis;color-scheme:dark}
+#phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}
 #phoneApp .monitor-switch input[role=switch]{
   appearance:none;display:grid;align-items:center;width:44px;height:26px;min-height:0;
   margin:0;padding:3px;border:1px solid #fff4;border-radius:999px;background:#ffffff18;cursor:pointer

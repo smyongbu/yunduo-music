@@ -12,7 +12,21 @@ export function mountStageControls(page) {
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
-    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>`;
+    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>
+    <label class="microphone-field">麦克风<select aria-label="麦克风"><option value="">自动</option></select></label>
+    <small class="microphone-status" aria-live="polite" hidden></small>`;
   bar.append(tune,retry,settings);
   return {tune,retry,settings};
+}
+
+export function showMicrophones(select, devices, selected) {
+  const options = [new Option('自动', '')];
+  for (const device of devices) options.push(new Option(device.label, String(device.id)));
+  if (selected && !options.some(option => option.value === selected)) {
+    const missing = new Option('所选麦克风已断开', selected);
+    missing.disabled = true;
+    options.push(missing);
+  }
+  select.replaceChildren(...options);
+  select.value = selected;
 }
