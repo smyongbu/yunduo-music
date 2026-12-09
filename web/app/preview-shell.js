@@ -41,26 +41,32 @@ document.addEventListener('DOMContentLoaded',()=>{
   const openSettings = document.createElement('button');
   openSettings.type = 'button';
   openSettings.textContent = '预览设置';
-  openSettings.setAttribute('aria-haspopup', 'dialog');
+  openSettings.className = 'preview-settings-toggle';
+  openSettings.setAttribute('aria-expanded', 'false');
+  openSettings.setAttribute('aria-controls', 'previewSettings');
   settingsEntry.append(openSettings);
   navigation.before(settingsEntry);
 
-  const settings = document.createElement('dialog');
-  settings.className = 'preview-settings-dialog';
-  settings.setAttribute('aria-labelledby', 'previewSettingsTitle');
-  const title = document.createElement('h2');
-  title.id = 'previewSettingsTitle';
-  title.textContent = '预览设置';
-  const footer = document.createElement('form');
-  footer.method = 'dialog';
-  footer.className = 'size-switch preview-settings-footer';
-  const done = document.createElement('button');
-  done.textContent = '完成';
-  done.autofocus = true;
-  footer.append(done);
-  settings.append(title, themeControls, ratioLabel, ratios, mode, navigation, footer);
-  guide.append(settings);
-  openSettings.onclick = () => settings.showModal();
+  const settings = document.createElement('div');
+  settings.id = 'previewSettings';
+  settings.className = 'preview-settings-dropdown';
+  settings.hidden = true;
+  settings.append(themeControls, ratioLabel, ratios, mode, navigation);
+  settingsEntry.after(settings);
+
+  const setExpanded = expanded => {
+    settings.hidden = !expanded;
+    openSettings.setAttribute('aria-expanded', String(expanded));
+  };
+  openSettings.onclick = () => setExpanded(settings.hidden);
+  guide.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || settings.hidden) return;
+    if (event.target !== openSettings && !settings.contains(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setExpanded(false);
+    openSettings.focus();
+  });
 
   const section=document.createElement('section');
   section.className='dev-test-panel';
