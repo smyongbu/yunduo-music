@@ -291,7 +291,12 @@ class ComposeActivity : BaseMusicActivity() {
                 return try {
                     val path = uri.path.orEmpty().removePrefix("/")
                     if (path.contains("..")) return emptyResponse()
-                    if (path.startsWith("recording-cover/")) {
+                    if (path.startsWith("recording-audio/")) {
+                        val segments = uri.pathSegments
+                        if (segments.size!=3 || request.method!="GET") return emptyResponse()
+                        recordingAudio(karaoke.audioFile(segments[1],segments[2]),request.requestHeaders.entries
+                            .firstOrNull { it.key.equals("Range",ignoreCase=true) }?.value)
+                    } else if (path.startsWith("recording-cover/")) {
                         val segments = uri.pathSegments
                         if (segments.size != 3) return emptyResponse()
                         return WebResourceResponse("image/jpeg", null, karaoke.coverFile(segments[1],segments[2]).inputStream())
@@ -318,7 +323,7 @@ class ComposeActivity : BaseMusicActivity() {
                     } else {
                         val mime = when (path.substringAfterLast('.')) {
                             "html" -> "text/html"; "js" -> "application/javascript"; "css" -> "text/css"
-                            "svg" -> "image/svg+xml"; "jpg" -> "image/jpeg"; "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
+                            "svg" -> "image/svg+xml"; "jpg" -> "image/jpeg"; "png" -> "image/png"; "json" -> "application/json"; "otf" -> "font/otf"; "woff2" -> "font/woff2"; else -> "application/octet-stream"
                         }
                         WebResourceResponse(mime, "UTF-8", assets.open(path)).apply {
                             responseHeaders = mapOf("Content-Security-Policy" to "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'", "Cache-Control" to "no-cache")
@@ -363,6 +368,38 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onStop() { takePreview.stop(); super.onStop() }
     override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
     private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
+
+    private fun recordingAudio(file: File, range: String?): WebResourceResponse {
+        val total=file.length()
+        val match=range?.let { Regex("bytes=(\\d+)-(\\d*)").matchEntire(it) }
+        val start=match?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val end=match?.groupValues?.get(2)?.toLongOrNull()?.coerceAtMost(total-1) ?: (total-1)
+        val headers=mutableMapOf("Accept-Ranges" to "bytes","Cache-Control" to "no-store")
+        if ((range!=null && match==null) || start !in 0..end) {
+            headers["Content-Range"]="bytes */$total"
+            return WebResourceResponse("audio/wav",null,416,"Range Not Satisfiable",headers,ByteArrayInputStream(byteArrayOf()))
+        }
+        val length=end-start+1
+        headers["Content-Length"]=length.toString()
+        if (range!=null) headers["Content-Range"]="bytes $start-$end/$total"
+        val input=object : java.io.InputStream() {
+            private val wav=java.io.RandomAccessFile(file,"r").apply { seek(start) }
+            private var remaining=length
+            override fun read():Int {
+                if (remaining==0L) return -1
+                return wav.read().also { if (it>=0) remaining-- }
+            }
+            override fun read(buffer:ByteArray, offset:Int, size:Int):Int {
+                if (size==0) return 0
+                if (remaining==0L) return -1
+                return wav.read(buffer,offset,minOf(size.toLong(),remaining).toInt()).also { if(it>0) remaining-=it }
+            }
+            override fun available():Int = minOf(remaining,Int.MAX_VALUE.toLong()).toInt()
+            override fun close() = wav.close()
+        }
+        return WebResourceResponse("audio/wav",null,if (range==null) 200 else 206,
+            if (range==null) "OK" else "Partial Content",headers,input)
+    }
     private fun emit(event: String, data: Any) {
         lifecycleScope.launch(Dispatchers.Main.immediate) {
             if ((ready || event == "reply") && !isDestroyed) web.evaluateJavascript("window.NativeMusic?.receive(${JSONObject.quote(event)},${JSONObject.wrap(data)})", null)
@@ -484,6 +521,9 @@ class ComposeActivity : BaseMusicActivity() {
         MusicServiceRemote.service?.playback?.pause()
         val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
         val source=JSONObject().put("artist",original.artist).put("album",original.album).put("genre",original.genre)
+            .put("sourceLyrics",JSONArray(lyrics.lyrics.orEmpty().zip(lyricTimes).map { (line,time) ->
+                JSONObject().put("time",time).put("text",line.content).put("translation",line.translation)
+            }))
         if(original.isLocal()) source.put("sourceCover","$origin/cover/${original.id}")
         val speed=MusicStateSource.currentPlaybackUiState.speed.toDouble()
         val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0,lyricTimes,source,speed)
@@ -579,27 +619,61 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordWork" -> withContext(Dispatchers.IO) {
                             karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
                         }
-                        "recordExportWork" -> {
-                            check(exportingAudio==null) { "请先完成上一次保存" }
-                            val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))}
-                            check(exportingAudio==null) { "请先完成上一次保存" }
+                        "recordPublish" -> withContext(Dispatchers.IO) {
                             val tags=android.util.Base64.decode(args.getString("tags"),android.util.Base64.NO_WRAP)
                             require(tags.size in 12..1_000_000 && String(tags,0,4,Charsets.US_ASCII)=="LIST") { "作品标签无效" }
-                            saveWave(file,args.getString("name"),tags)
-                            true
+                            karaoke.publish(args.getString("id"),args.getString("kind"),args.getString("name"),
+                                args.getJSONObject("work"),args.getBoolean("includeBacking"),tags)
                         }
                         "recordSetCover" -> withContext(Dispatchers.IO){karaoke.setCover(args.getString("id"),args.getString("cover"))}
                         "recordDelete" -> {withContext(Dispatchers.IO){karaoke.remove(args.getString("id"))};true}
                         "recordMix" -> {karaoke.mix(args.getString("id"),args.optDouble("voiceGain",.7),args.optDouble("musicGain",.7),args.optLong("offsetMs",0));true}
-                        "recordPlay" -> {val file=withContext(Dispatchers.IO){karaoke.file(args.getString("id"),args.getString("kind"))};val song=Song.Remote("K歌录音", "录音作品", "我的录音",0,Uri.fromFile(file).toString(),file.length(),"","",null,0,"","");recordingSources[song.id]=args.getString("id");remoteSongs[song.id.toString()]=song;MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪");true}
+                        "recordPlay" -> {
+                            val id=args.getString("id")
+                            val kind=args.getString("kind")
+                            val (file,meta)=withContext(Dispatchers.IO){karaoke.file(id,kind) to karaoke.playbackInfo(id)}
+                            val work=meta.optJSONObject("work")
+                            val song=Song.Remote(
+                                work?.optString("title")?.ifBlank { null } ?: meta.optString("title","K歌录音"),
+                                work?.optString("album").orEmpty(),work?.optString("artist").orEmpty(),
+                                (meta.optDouble("duration",0.0)*1000).toLong(),Uri.fromFile(file).toString(),file.length(),
+                                "",work?.optString("genre").orEmpty(),null,0,"","")
+                            recordingSources[song.id]=id
+                            remoteSongs[song.id.toString()]=song
+                            MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪")
+                            true
+                        }
+                        "recordShare" -> {
+                            val id=args.getString("id")
+                            val copy=withContext(Dispatchers.IO) {
+                                val file=karaoke.file(id,"work")
+                                val dir=File(cacheDir,"shared-recordings/$id").apply { mkdirs() }
+                                val target=File(dir,karaoke.workName(id))
+                                val part=File.createTempFile("work-",".part",dir)
+                                try {
+                                    file.copyTo(part,overwrite=true)
+                                    check(part.renameTo(target)) { "作品复制失败" }
+                                    target
+                                } finally { part.delete() }
+                            }
+                            val uri=androidx.core.content.FileProvider.getUriForFile(this@ComposeActivity,"$packageName.fileprovider",copy)
+                            val share=Intent(Intent.ACTION_SEND).setType("audio/wav").putExtra(Intent.EXTRA_STREAM,uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            startActivity(Intent.createChooser(share,null))
+                            true
+                        }
                         "recordExport" -> {
                             check(exportingAudio==null){"请先完成上一次保存"}
                             val id=args.getString("id")
                             val kind=args.getString("kind")
-                            val file=withContext(Dispatchers.IO){
-                                if(kind=="backing") karaoke.backingFile(id) else karaoke.file(id,kind)
+                            val (file,name)=withContext(Dispatchers.IO){
+                                val name=when(kind) {
+                                    "work" -> karaoke.workName(id)
+                                    "backing" -> "K歌录音-${id.take(8)}-伴奏.wav"
+                                    else -> "K歌录音-${id.take(8)}-$kind.wav"
+                                }
+                                karaoke.audioFile(id,kind) to name
                             }
-                            val name=if(kind=="backing") "K歌录音-${id.take(8)}-伴奏.wav" else "K歌录音-${id.take(8)}-${kind}.wav"
                             saveWave(file,name)
                             true
                         }

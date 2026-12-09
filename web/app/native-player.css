@@ -9,7 +9,7 @@
   #musicLyricPanel{min-height:250px;flex:1;max-height:45cqh;overflow:auto;padding:20px 0;scrollbar-width:none}
   #musicLyricPanel button{display:block;width:100%;min-height:48px;padding:10px 0;background:transparent;color:#8f8f95;text-align:center;line-height:1.6;font-size:16px}
   #musicLyricPanel .current{color:var(--player-accent, #00e887);font-size:18px}
-  #musicTools{max-height:85vh}
+  #musicTools{max-height:85cqh}
   #toolBody{margin-top:14px}
   #toolBody p{margin:12px 0;color:#a8a8af;overflow-wrap:anywhere}
   .tool-action{display:block;width:100%;background:transparent;text-align:left;padding:12px 0;color:#eeeef0;border-bottom:1px solid #333338;font-size:14px}
@@ -522,7 +522,6 @@
 }
 #phoneApp #homePage .sing-heading{margin-inline:calc(var(--nav-gutter) - var(--stage-inset,24px))}
 #phoneApp #homePage.scoring-stage .song-progress-fill{background:#a29bff}
-#phoneApp #homePage.scoring-stage .song-seek-card{margin-bottom:clamp(8px,2vh,24px)}
 #phoneApp #homePage>.sing-feedback{flex:none;margin:0 calc(-1 * var(--stage-inset)) 4px}
 #phoneApp .sing-feedback header{display:flex;align-items:center;gap:10px;margin:0;padding:6px var(--stage-inset);color:#dedced;font-size:12px;min-height:28px}
 #phoneApp .voice-key{display:inline-flex;align-items:center;gap:4px}
@@ -533,7 +532,7 @@
 #phoneApp .voice-key.reference i{flex-shrink:0}
 #phoneApp .sing-feedback output{margin-left:auto;font-size:11px;color:#cccadf}
 #phoneApp .score-lanes{position:relative;background:radial-gradient(ellipse at 50% 70%,#b0a1ff20,transparent 72%),linear-gradient(180deg,transparent,#17132638 56%,transparent)}
-#phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16vh,152px)}
+#phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16cqh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{text-align:center;transform-origin:center}
@@ -1316,7 +1315,7 @@
   }
   .take-feature:active {background:#22232d}
   .take-feature:active .take-stage-backdrop {opacity:.78}
-  .take-feature .take-art {--sleeve:clamp(76px,24vw,110px)}
+  .take-feature .take-art {--sleeve:clamp(76px,24cqw,110px)}
   .take-feature .take-copy {gap:4px;justify-items:start}
   .take-latest {font-size:.78rem;color:#eee7ee;line-height:1.5}
   .take-feature .take-name {font-size:1.5rem;line-height:1.18;letter-spacing:-.035em}
@@ -1506,6 +1505,7 @@
   .take-export-choices {display:flex;gap:8px;margin-top:6px}
   .take-export-choices label {display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid var(--take-line);border-radius:10px;color:var(--take-ink)}
   .take-export-choices label:has(:checked) {background:var(--take-raised)}
+  .take-export-choices label:has(:disabled) {opacity:.5}
 }
 
 #phoneApp[data-ui-theme="light"] .phone-dialog-layer > .take-detail-backdrop {

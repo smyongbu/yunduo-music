@@ -238,7 +238,7 @@
       const timer = action === 'recordPickCover' ? null : setTimeout(() => {
         pending.delete(id);
         reject(new Error('操作超时，请检查手机服务'));
-      }, action === 'recordMix' ? 300000 : 30000);
+      }, ['recordMix','recordPublish'].includes(action) ? 300000 : 30000);
       pending.set(id,{resolve,reject,timer});
       host.request(JSON.stringify({id,action,args}));
     });
@@ -311,7 +311,7 @@
     const stems = song?.accompanimentByModel?.[selectedModel] || song?.accompaniment ||
       Object.values(song?.accompanimentByModel || {})[0];
     if (!stems?.vocalsUrl || !stems.url || !(song?.duration > 0)) return toast('未找到《晴天》的完整分轨');
-    await browserRecording({
+    await openRecording({
       id:'preview-correction-' + Date.now(), draftId:'preview-correction-qingtian',
       title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
       referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:0,
@@ -863,7 +863,7 @@
   }
   function takeState(row) {
     if (row.completedFile) return 'completed';
-    if (native) return row.mixed ? 'mixed' : 'original';
+    if (native) return row.referenceAvailable ? 'available' : 'unavailable';
     if (correctionJobs.has(row.id)) return 'running';
     if (row.correctionError) return 'failed';
     if (row.example) return row.example;
@@ -970,6 +970,16 @@
       } catch { return row; }
     });
   }
+  function storedRecordings() {
+    return native ? request('recordings') : import('./recorded-songs.js').then(store => store.listTakes());
+  }
+  function recordingAudio(row, kind) {
+    return '/recording-audio/' + encodeURIComponent(row.id) + '/' + kind;
+  }
+  function saveRecordingWork(row, work) {
+    return native ? request('recordWork',{id:row.id,work}) :
+      import('./recorded-songs.js').then(store => store.saveWork(row.id,work));
+  }
   async function recordingsSheet(view = {}) {
     const body = recordingPage(view.playlist ? '已完成作品' : '我的录音', () => sheet.close(), '返回曲库');
     const filters = takeElement('div','take-filters');
@@ -993,8 +1003,8 @@
     body.append(layouts,filters,list);
     filters.hidden = Boolean(view.playlist);
     let storedRows = [];
-    let activeFilter = view.playlist || view.filter === 'ready' ? 'ready' : native ? 'all' : 'pending';
-    const groups = native ? [['all','全部录音']] : [['pending','未修音'],['ready','已完成作品']];
+    let activeFilter = view.playlist || view.filter === 'ready' ? 'ready' : 'pending';
+    const groups = [['pending','未修音'],['ready','已完成作品']];
     const buttons = groups.map(([key,label]) => {
       const control = button(label, () => { activeFilter = key; renderRows(); });
       control.append(takeElement('span','take-count'));
@@ -1005,7 +1015,7 @@
       list.replaceChildren();
       const examples = previewRecordingRows();
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
-      const subsets = {all:rows, pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
+      const subsets = {pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
       const latest = !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
       groups.forEach(([key], i) => {
@@ -1056,14 +1066,16 @@
           const back = returnToList();
           if (row.completedFile) {
             try {
-              const file = await loadCompletedWork(row);
-              if (item.isConnected && sheet.open && !sheet.inert) playCompletedWork(row,file);
+              if (native) await playCompletedWork(row);
+              else {
+                const file = await loadCompletedWork(row);
+                if (item.isConnected && sheet.open && !sheet.inert) await playCompletedWork(row,file);
+              }
             } catch (error) {
               toast(error.message || '作品读取失败');
             }
           }
-          else if (native) recordingTools(row, back);
-          else browserRecording(row, back);
+          else openRecording(row, back);
         });
         item.className = 'take-row';
         item.dataset.take = row.id;
@@ -1115,7 +1127,7 @@
     };
     try {
       if (!native) await browserLibraryReady;
-      const rows = native ? await perform('recordings') : await (await import('./recorded-songs.js')).listTakes();
+      const rows = await storedRecordings();
       if (!list.isConnected || !sheet.open) return;
       if (!rows) throw Error();
       storedRows = rows;
@@ -1361,10 +1373,10 @@
     return {body,fields};
   }
   function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
-    const formats = native ? ['wav'] : ['wav','mp3','flac'];
+    const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
-    let exportFormat = formats.includes(savedFormat) ? savedFormat : 'wav';
+    let exportFormat = !native && formats.includes(savedFormat) ? savedFormat : 'wav';
     const formatGroup = takeElement('fieldset','take-export-format');
     formatGroup.append(takeElement('legend','','生成格式'));
     const choices = takeElement('div','take-export-choices');
@@ -1374,12 +1386,14 @@
       radio.type = 'radio';
       radio.name = 'work-export-format';
       radio.value = format;
+      radio.disabled = native && format !== 'wav';
       radio.checked = format === exportFormat;
       radio.onchange = () => {
         exportFormat = format;
         localStorage.setItem(formatKey,format);
       };
       label.append(radio,document.createTextNode(format.toUpperCase()));
+      if (radio.disabled) label.setAttribute('aria-label',format.toUpperCase()+' 仅电脑开发页支持');
       choices.append(label);
     }
     formatGroup.append(choices);
@@ -1442,8 +1456,7 @@
         return Promise.resolve(work);
       }
       pendingSave=pendingSave.catch(()=>{}).then(async()=>{
-        if (native) await request('recordWork',{id:row.id,work});
-        else await (await import('./recorded-songs.js')).saveWork(row.id,work);
+        await saveRecordingWork(row,work);
         return work;
       });
       return pendingSave;
@@ -1483,14 +1496,12 @@
         const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
-          if (version.value==='mix' && !row.mixed) {
-            feedback.textContent='正在合成人声与伴奏…';
-            await request('recordMix',{id:row.id,voiceGain:1,musicGain:.7,offsetMs:0});
-            row.mixed=true;
-          }
           const parts=[];
           for(let i=0;i<tags.length;i+=8192) parts.push(String.fromCharCode(...tags.subarray(i,i+8192)));
-          await request('recordExportWork',{id:row.id,kind:version.value,name,tags:btoa(parts.join(''))});
+          const id=await request('recordPublish',{id:row.id,kind:version.value,name,work:completedWork,
+            includeBacking:includeBacking && Boolean(backingUrl),tags:btoa(parts.join(''))});
+          if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
+          return;
         } else {
           const track=versions.find(v=>v.key===version.value);
           const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim);
@@ -1512,7 +1523,6 @@
           if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
           return;
         }
-        feedback.textContent='请选择文件保存位置。';
       } catch(e) {
         const message=e.message || '生成歌曲失败，请重试。';
         feedback.textContent=message;
@@ -1580,6 +1590,10 @@
     onRecordingChange?.(row.id, changes, corrected);
   }
   async function playCompletedWork(row, file) {
+    if (native) {
+      if (await perform('recordPlay',{id:row.id,kind:'work'}) !== null) { sheet.close(); navigate('music'); }
+      return;
+    }
     const previous = playingWork;
     const work = row.work;
     playingWork = {
@@ -1696,7 +1710,7 @@
   function editCompletedWork(row, back) {
     editMediaInformation(row,back,async work=>{
       if (row.example) localStorage.setItem('karaoke-work:'+row.id,JSON.stringify(work));
-      else await (await import('./recorded-songs.js')).saveWork(row.id,work);
+      else await saveRecordingWork(row,work);
       row.work = work;
     });
   }
@@ -1734,6 +1748,23 @@
     });
     saveButton.classList.add('take-work-export');
     actions.append(feedback);
+    if (isSong && hasPlayableAccompaniment(row)) {
+      for (const [kind,label,url] of [
+        ['accompaniment','导出伴奏',row.accompaniment?.url],
+        ['vocals','导出人声',row.accompaniment?.vocalsUrl]
+      ]) {
+        if (!native && !url) continue;
+        action(actions,label,async()=>{
+          if (native) return perform('separationExport',{id:row.id,kind});
+          try {
+            const response=await fetch(url);
+            if (!response.ok) throw Error();
+            const audio=await response.blob();
+            download(songTitle(row)+'-'+label.slice(2)+(audio.type==='audio/mpeg'?'.mp3':'.wav'),audio);
+          } catch { toast('音轨读取失败，请重试'); }
+        });
+      }
+    }
   }
 
   async function editSongInformation(song){
@@ -1825,7 +1856,7 @@
       }
     };
     try {
-      const file = await loadCompletedWork(row);
+      const file = native ? null : await loadCompletedWork(row);
       if (!menu.open) return;
       loading.remove();
       action(body,'播放',() => {
@@ -1836,6 +1867,13 @@
         menu.close();
         editCompletedWork(row,back);
       });
+      if (native) {
+        action(body,'分享',()=>perform('recordShare',{id:row.id}));
+        action(body,'导出',()=>perform('recordExport',{id:row.id,kind:'work'}));
+        positionSongDropdown(trigger,menu);
+        body.querySelector('button').focus({preventScroll:true});
+        return;
+      }
       const music = new File([file],row.completedFile,{type:file.type});
       const shareData = {files:[music]};
       if (navigator.share && navigator.canShare?.(shareData)) {
@@ -1853,7 +1891,7 @@
       loading.textContent = error.message || '作品读取失败';
     }
   }
-  async function browserRecording(row, back = recordingsSheet) {
+  async function openRecording(row, back = recordingsSheet) {
     if (row.example) {
       const key=row.draftId || row.id;
       try {
@@ -1882,7 +1920,17 @@
     try {
       const [store, {recordingPlayer}] = await Promise.all([import('./recorded-songs.js'), import('./recording-player.js')]);
       let voice, savedCorrection;
-      if (row.useRealStems) {
+      if (native) {
+        voice = recordingAudio(row,'voice');
+        const source = sourceSong(row);
+        const current = player.song?.sourceSongId || player.song?.id;
+        if (!source.lyric?.length && !row.sourceLyrics?.length && source.id) {
+          if (current===source.id && player.lyric?.length) row.sourceLyrics=player.lyric;
+          else void request('tagRead',{id:source.id}).then(data=>{
+            row.sourceLyrics=parseSongLyrics(data.lyrics || '');
+          }).catch(()=>{});
+        }
+      } else if (row.useRealStems) {
         const response = await fetch(row.referenceUrl);
         if (!response.ok) throw Error('《晴天》完整人声读取失败');
         voice = await response.blob();
@@ -1897,8 +1945,10 @@
       if (!playerBox.isConnected || !sheet.open) return;
       if (!voice) { playerBox.textContent = '未找到这次录制的人声文件'; return; }
       const stems = row.example && !row.useRealStems ? {} : sourceSong(row).accompaniment || {};
-      const backingUrl = row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
-      const reference = row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
+      const backingUrl = native ? (row.backingAvailable ? recordingAudio(row,'backing') : '') :
+        row.backingUrl?.startsWith('blob:') ? stems.url : row.backingUrl || stems.url;
+      const reference = native ? (row.referenceAvailable ? recordingAudio(row,'reference') : '') :
+        row.referenceUrl?.startsWith('blob:') ? stems.vocalsUrl : row.referenceUrl || stems.vocalsUrl;
       const duration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
       const demoStems = row.example && row.example !== 'unavailable' && !row.useRealStems;
       const correctionDialog = takeElement('dialog','take-correct-window');
@@ -1924,7 +1974,7 @@
       }
       correctionDialog.onclose = closeCorrection;
       let closeClipEditor;
-      const player = recordingPlayer(playerBox, voice, duration, {
+      const editorPlayer = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim,
         populateLyricRow, paintLyricProgress,
         getLyrics:() => {
@@ -1974,7 +2024,7 @@
           correctionDialog.show();
           (run.hidden ? closeButton : run).focus();
         },
-        clock:time, icon:uiIcon, beforePlay:() => fileAudio.pause(), notify:toast,
+        clock:time, icon:uiIcon, beforePlay:() => native ? perform('pause') : fileAudio.pause(), notify:toast,
         reference:demoStems ? previewAudioBlob(row.index+1,duration) : row.useRealStems ? voice : reference,
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
         offset:row.offset, rate:row.rate, delay:row.delay
@@ -1982,11 +2032,11 @@
       releaseRecordingAudio = () => {
         if (correctionDialog.open) { correctionDialog.close(); closeCorrection(); }
         closeClipEditor?.();
-        player.dispose();
+        editorPlayer.dispose();
       };
       let corrected = newCorrection || savedCorrection;
       row.hasCorrection = !!corrected;
-      player.setCorrection(corrected);
+      editorPlayer.setCorrection(corrected);
 
       const panel = takeElement('section','take-correction');
       const statusHead = takeElement('div','take-status-head');
@@ -2003,19 +2053,22 @@
 
       const sound = takeElement('section','take-sound-page');
       sound.append(playerBox);
-      const details = recordingEditors(body,sound,player.pause);
+      const details = recordingEditors(body,sound,editorPlayer.pause);
       const more = takeElement('div','take-extra-actions');
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
+        ...(row.mixed ? [{key:'mix',label:'已生成的混音'}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,player.getTrim,playerBox);
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       const exportVoice = action(more,'导出原声',() => {
+        if (native) return perform('recordExport',{id:row.id,kind:'voice'});
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
         download(row.title + ext, voice);
       });
       const exportBacking = action(more,'导出伴奏',async () => {
+        if (native) return perform('recordExport',{id:row.id,kind:'backing'});
         exportBacking.disabled = true;
         try {
           let audio;
@@ -2035,7 +2088,7 @@
       exportBacking.disabled = !backingUrl && !demoStems;
       more.prepend(...more.querySelectorAll('.take-export-backing'),exportVoice,exportBacking);
       const remove = action(more,'删除录音', () => {
-        const confirm = settingsPage('删除录音', () => browserRecording(row,back),'返回作品');
+        const confirm = settingsPage('删除录音', () => openRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
         action(confirm,'确认删除',async () => {
           try {
@@ -2043,6 +2096,7 @@
               const index = recordingExamples.indexOf(row);
               if (index >= 0) recordingExamples.splice(index,1);
             }
+            else if (native) await request('recordDelete',{id:row.id});
             else await store.deleteTake(row.id);
             back();
           } catch { toast('删除录音失败'); }
@@ -2057,10 +2111,11 @@
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           ready:'修音已完成，可以切换原声和修音版试听。',
-          available:row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
+          available:native ? '自动修音需在电脑开发页运行。可在这里试听、剪辑和保存作品。' :
+            row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
           running:row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
-          unavailable:'录制时缺少参考人声。用已分离原唱的歌曲跟唱，即可修音。'
+          unavailable:'录制时缺少参考人声。'
         };
         message.textContent = descriptions[state];
         run.hidden = !canCorrect(row) || !['available','failed'].includes(state);
@@ -2070,37 +2125,28 @@
         remove.disabled = state === 'running';
       }
       refresh();
+      if (native) addNativeMixTools(more,row,versions,updateVersions);
       onRecordingChange = (id, changes, result) => {
         if (id !== row.id) return;
         Object.assign(row,changes);
-        if (result) { corrected = result; player.setCorrection(result); updateVersions(versions()); }
+        if (result) { corrected = result; editorPlayer.setCorrection(result); updateVersions(versions()); }
         refresh();
       };
     } catch { if (playerBox.isConnected && sheet.open) playerBox.textContent = '录音读取失败，请返回后重试。'; }
   }
-  function recordingTools(row, back = recordingsSheet){
-    const body = recordingPage('录音详情',back,'返回我的录音');
-    const editor = takeHeading(body,row);
-    const panel = takeElement('section','take-correction');
-    const head = takeElement('div','take-status-head');
-    head.append(takeElement('h3','','录音试听'),takeBadge(row));
-    panel.append(head);
-    const sound = takeElement('section','take-sound-page');
-    sound.append(panel);
-    const details = recordingEditors(body,sound);
-    const play = async kind => {
-      if (await perform('recordPlay',{id:row.id,kind}) !== null) { sheet.close(); navigate('music'); }
-    };
-    action(panel,'播放原声',() => play('voice')).className = 'take-run';
-    if (row.mixed) action(panel,'播放混音',() => play('mix'));
-    if (row.noteScore) info(panel,'跟唱得分 ' + row.noteScore.score + ' / 10000');
-    const more = takeElement('div','take-extra-actions');
-    renderWorkFields(details,row,[{key:'mix',label:'人声与伴奏混音'},{key:'voice',label:'仅原声'}],editor,more);
-    details.insertBefore(more,details.querySelector('.take-export-format'));
-    {
-      const b = takeElement('section','take-work-form');
-      b.append(takeElement('h3','','混音'));
-      sound.append(b);
+  function addNativeMixTools(more, row, versions, updateVersions) {
+    if (row.noteScore) info(more,'跟唱得分 ' + row.noteScore.score + ' / 10000');
+    if (!row.backingAvailable && !row.mixed) return;
+    const b = document.createElement('details');
+    b.className = 'take-work-form';
+    b.append(takeElement('summary','','混音设置'));
+    more.append(b);
+    const play = action(b,'播放混音',async () => {
+      if (await perform('recordPlay',{id:row.id,kind:'mix'}) !== null) { sheet.close(); navigate('music'); }
+    });
+    const exportMix = action(b,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
+    play.hidden = exportMix.hidden = !row.mixed;
+    if (row.backingAvailable) {
       const voice = input(b,'人声音量（0–200%）','100','number');
       const music = input(b,'伴奏音量（0–200%）','70','number');
       const offset = input(b,'人声延迟校正（毫秒）','0','number');
@@ -2111,18 +2157,13 @@
         b.setAttribute('aria-busy','true');
         const result = await perform('recordMix',{id:row.id,voiceGain:values[0]/100,musicGain:values[1]/100,offsetMs:values[2]});
         b.removeAttribute('aria-busy');
-        if (result !== null) { row.mixed = true; recordingTools(row,back); }
+        if (result !== null) {
+          row.mixed = true;
+          play.hidden = exportMix.hidden = false;
+          updateVersions(versions());
+        }
       });
     }
-    action(more,'导出人声',() => perform('recordExport',{id:row.id,kind:'voice'}));
-    action(more,'导出伴奏',() => perform('recordExport',{id:row.id,kind:'backing'}));
-    if (row.mixed) action(more,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
-    more.append(more.querySelector('.take-edit-lyrics'));
-    action(more,'删除录音',() => {
-      const b = settingsPage('删除录音',() => recordingTools(row,back),'返回作品');
-      info(b, '删除这次录制的《'+row.title+'》？');
-      action(b,'确认删除',async () => { if (await perform('recordDelete',{id:row.id}) !== null) back(); });
-    }).classList.add('take-delete');
   }
   function openTool(title){
     clearRecordingAudio();
@@ -2235,10 +2276,10 @@
     if (category()==='playlist') entries.unshift({title:'已完成作品',songs:[],completedWorks:true});
     entries=entries.filter(e=>e.title.toLowerCase().includes(query));$('#collectionHeading').textContent=entries.length+' 项';$('#collectionList').className='collection-list '+collectionView;
     entries.forEach(e=>{const tile=button('',()=>e.completedWorks ? recordingsSheet({playlist:true}) : openSource(e));tile.className='collection-tile';tile.setAttribute('aria-label','打开 '+e.title);const art=document.createElement('span');art.className='collection-art';cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);const caption=document.createElement('span');caption.className='collection-caption';const title=document.createElement('strong');title.textContent=e.title;const small=document.createElement('small');small.textContent=e.songs.length+' 首';caption.append(title,small);tile.append(art,caption);$('#collectionList').append(tile);
-      if (e.completedWorks && !native) {
+      if (e.completedWorks) {
         const previewCount = previewRecordingRows().filter(row => row.completedFile).length;
         small.textContent = previewCount+' 首';
-        import('./recorded-songs.js').then(store=>store.listTakes()).then(rows=>{
+        storedRecordings().then(rows=>{
           if (tile.isConnected) small.textContent = (previewCount+rows.filter(row=>row.completedFile).length)+' 首';
         }).catch(()=>{});
       }
@@ -2570,8 +2611,7 @@
     action(body,'分享',()=>shareSong(song));
     action(body,'设为铃声',()=>{
       const panel=openTool('设为铃声');
-      if(!native){info(panel,'请在安卓版设置手机铃声。');return}
-      action(panel,'确认设为手机铃声',()=>perform('ringtone',{id:song.id}));
+      action(panel,'确认设为手机铃声',()=>native ? perform('ringtone',{id:song.id}) : toast('请在安卓版设置手机铃声'));
     });
     action(body,'移除',()=>{
       const panel=openTool('从曲库移除');
@@ -2581,8 +2621,15 @@
           sheet.close();renderLibrary();toast('已从曲库移除');
         }
       });
+      if(native) action(panel,'删除原文件',()=>{
+        const confirm=openTool('删除原文件');
+        info(confirm,'删除手机上的这首原始音频，系统还会要求确认。');
+        action(confirm,'继续到系统确认',async()=>{
+          const result=await perform('deleteAudio',{id:song.id});
+          if(result?.message)toast(result.message);
+        });
+      });
     });
-    if(native)action(body,'删除原文件',()=>{const b=openTool('删除原文件');info(b,'删除手机上的这首原始音频，系统还会要求确认。');action(b,'继续到系统确认',async()=>{const result=await perform('deleteAudio',{id:song.id});if(result?.message)toast(result.message)})});
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
     const karaokeAction=action(body,label,async()=>{
       const current=track(song.id)||song;
@@ -2594,7 +2641,6 @@
       if(await startKaraoke(current.id))sheet.close();
     });
     if(!listenOnly)body.prepend(karaokeAction);
-    if(native&&song.accompaniment?.status==='ready'){action(body,'导出伴奏',()=>perform('separationExport',{id:song.id,kind:'accompaniment'}));action(body,'导出人声',()=>perform('separationExport',{id:song.id,kind:'vocals'}))}
     positionSongDropdown(anchor.getBoundingClientRect());
     body.querySelector('button').focus({preventScroll:true});
   }
@@ -3514,7 +3560,6 @@
   listRows=saved.playlists||[];
   if (!listRows.some(list=>list.id==='1')) listRows.unshift({id:'1',name:'我的最爱',songs:[]});
   renderLibrary();
-  if(!native) $('[data-category="ready"]')?.remove();
   if(saved.tabOrder)saved.tabOrder.forEach(id=>{const tab=[...appRoot.querySelectorAll('[data-category]')].find(t=>t.dataset.category===id);if(tab)tab.parentElement.append(tab)});
   if(Array.isArray(saved.tabs)&&saved.tabs.length)appRoot.querySelectorAll('[data-category]').forEach(tab=>tab.hidden=!saved.tabs.includes(tab.dataset.category));
   const enabledTabs=[...appRoot.querySelectorAll('[data-category]')].filter(tab=>!tab.hidden);

@@ -3,6 +3,7 @@ import http.client
 import json
 import hashlib
 import importlib.util
+import re
 from pathlib import Path
 import threading
 import unittest
@@ -59,6 +60,15 @@ class DevEntryTests(unittest.TestCase):
         status, body = self.request('/app/native-player.js')
         self.assertEqual(status, 200)
         self.assertIn('播放队列', body.decode('utf-8'))
+
+    def test_shell_loads_the_same_app_styles_and_scripts_in_order(self):
+        _, page = self.request('/app/index.html')
+        _, shell = self.request('/')
+        resources = r'(?:<link rel="stylesheet" href|<script src)="([^"]+)"'
+        app_urls = re.findall(resources, page.decode('utf-8'))
+        shell_urls = re.findall(resources, shell.decode('utf-8'))
+        self.assertEqual([f'app/{url}' for url in app_urls],
+                         [url for url in shell_urls if url.removeprefix('app/') in app_urls])
 
     def test_karaoke_stage_layout_is_defined_in_the_shared_page(self):
         marker = 'id="homePage" class="page home-page scoring-stage"'

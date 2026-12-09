@@ -95,11 +95,17 @@ def completed_sample():
 
 def shell():
     text = (PREVIEW / "打开预览.html").read_text(encoding="utf-8")
+    app = (WEB / "app/index.html").read_text(encoding="utf-8")
+    styles = re.findall(r'<link rel="stylesheet" href="([^"]+)">', app)
+    scripts = re.findall(r'<script src="([^"]+)"></script>', app)
+    text = re.sub(r'\s*<link rel="stylesheet" href="app/style[.]css[^"]*">', '', text)
+    text = re.sub(r'\s*<script src="app/app[.]js[^"]*"></script>', '', text)
     if PITCH_COMPARISON.is_file():
         text = text.replace('</head>', '<meta name="waveform-comparison" content="/dev-local/waveform-comparison.html"></head>', 1)
         text = text.replace('</head>', '<meta name="pitch-comparison" content="/dev-local/pitch-comparison.html"></head>', 1)
-    text = text.replace('</head>', '<link rel="stylesheet" href="app/native-player.css"><link rel="stylesheet" href="app/preview-shell.css"><script src="app/preview-shell.js"></script></head>')
-    text = text.replace('</body>', '<script src="app/translations.js"></script><script src="app/native-player.js"></script></body>')
+    text = text.replace('</head>', ''.join(f'<link rel="stylesheet" href="app/{name}">' for name in styles)
+        + '<link rel="stylesheet" href="app/preview-shell.css"><script src="app/preview-shell.js"></script></head>')
+    text = text.replace('</body>', ''.join(f'<script src="app/{name}"></script>' for name in scripts) + '</body>')
     text = text.replace('<p>安卓 K 歌界面预览，可体验选歌与人声分离流程，所有音频操作均为演示。</p>', '')
     text = text.replace('</h1>', '</h1><div class="preview-theme-controls"><label><input id="previewDarkMode" type="checkbox" role="switch">暗黑模式</label></div>', 1)
     text = re.sub(r'<button data-state="(?:settings|selected|processing|complete|error)">.*?</button>', '', text)
