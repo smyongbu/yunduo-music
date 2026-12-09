@@ -90,7 +90,24 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       ? (final?'已唱音准 ':'跟唱中 · 已唱音准 ')+Math.round(100*result.hits/result.visited)+'%'
       : final?'本次还没有可评分的音符':'跟唱中';
   }
+  let simulation=null;
+  function endSimulation(){
+    if(simulation===null)return;
+    clearInterval(simulation);simulation=null;
+    microphone.disabled=false;
+    setRecordingControl('idle');
+    status.textContent='等待跟唱';
+  }
+  document.addEventListener('change',event=>{
+    if(event.target.id==='previewRecordTest'){
+      endSimulation();
+      notify(event.target.getAttribute('aria-pressed')==='true'?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
+    }
+  });
   function stop(savePreview=false) {
+    endSimulation();
+    const test=document.getElementById('previewRecordTest');
+    if(test)test.disabled=false;
     comparison.finish(savePreview);
     if(savePreview) audio.pause();
     if (stream) showScore(true);
@@ -168,10 +185,29 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   }
   async function toggle() {
     if(starting || stream){stop(Boolean(stream&&!starting)); return;}
+    const test=document.getElementById('previewRecordTest');
+    if(simulation!==null){endSimulation();notify('模拟录音结束，未保存音频');return;}
+    if(test?.getAttribute('aria-pressed')==='true'){
+      settings.hidden=true;tune.setAttribute('aria-expanded','false');
+      microphone.disabled=true;
+      setRecordingControl('recording');
+      const button=page.querySelector('#recordButton'),start=performance.now();
+      button.setAttribute('aria-label','结束模拟录音');
+      const tick=()=>{
+        const seconds=Math.floor((performance.now()-start)/1000);
+        const time=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+        button.textContent=time;
+        status.textContent='模拟录音 '+time;
+      };
+      tick();simulation=setInterval(tick,500);
+      notify('模拟录音中，不采集声音');
+      return;
+    }
     if(!ref.length){if(url && !controller)loadReference();notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
     const id=++take;
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
+    if(test)test.disabled=true;
     starting=true;microphone.disabled=true;showStageScore(null);setRecordingControl('starting');
     try {
       const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:false};

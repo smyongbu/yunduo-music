@@ -85,5 +85,19 @@ document.addEventListener('DOMContentLoaded',()=>{
     button.onclick=()=>window.open(comparison.content,'_blank','noopener');
     actions.append(button);
   }
+  const test=document.createElement('button');
+  test.type='button';test.id='previewRecordTest';
+  function setTest(on){
+    test.setAttribute('aria-pressed',String(on));
+    test.textContent='模拟录音：'+(on?'开':'关');
+  }
+  setTest(sessionStorage.getItem('preview-record-test')!=='off');
+  test.onclick=()=>{
+    const on=test.getAttribute('aria-pressed')!=='true';
+    setTest(on);
+    sessionStorage.setItem('preview-record-test',on?'on':'off');
+    test.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  actions.append(test);
   section.append(heading,actions);guide.append(section);
 });
