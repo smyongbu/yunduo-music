@@ -15,6 +15,9 @@ export function mountStageControls(page) {
     <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>
     <label class="microphone-field">麦克风<select aria-label="麦克风"><option value="">自动</option></select></label>
     <small class="microphone-status" aria-live="polite" hidden></small>`;
+  tune.addEventListener('click',()=>{
+    bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
+  });
   bar.append(tune,retry,settings);
   return {tune,retry,settings};
 }
