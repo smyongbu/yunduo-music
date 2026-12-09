@@ -26,7 +26,10 @@ export function mountStageControls(page) {
   const recordingNotice=document.createElement('small');
   recordingNotice.setAttribute('role','status');
   notices.append(monitorHint,recordingNotice);
-  page.querySelector('.lyrics').before(notices);
+  const noticeAnchor=document.createElement('div');
+  noticeAnchor.className='stage-notice-anchor';
+  noticeAnchor.append(notices);
+  page.querySelector('.lyrics').before(noticeAnchor);
   let noticeTimer;
   function showRecordingNotice(message) {
     clearTimeout(noticeTimer);

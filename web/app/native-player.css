@@ -537,9 +537,18 @@
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16cqh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
-#phoneApp #homePage > .stage-notices {flex:none;text-align:center}
+#phoneApp #homePage > .stage-notice-anchor {position:relative;flex:0 0 0;z-index:2;pointer-events:none}
+#phoneApp .stage-notices {
+  position:absolute;inset:6px 0 auto;margin-inline:auto;width:max-content;max-width:100%;
+  box-sizing:border-box;text-align:center;
+}
 #phoneApp .stage-notices > small:not([hidden]):not(:empty) {
-  display:block;padding:4px 0;color:#cecdd9;font-size:12px;line-height:1.45;
+  display:block;color:#f1eff7;font-size:12px;line-height:1.45;
+}
+#phoneApp .stage-notices:has(> [role=status]:not(:empty)),
+#phoneApp #homePage:has(.latency-popover:not([hidden])) .stage-notices:has(> .monitor-hint:not([hidden])) {
+  padding:7px 12px;border:1px solid #ffffff26;border-radius:12px;
+  background:#262631eb;box-shadow:0 4px 14px #0004;
 }
 #phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) .stage-notices > .monitor-hint {display:none}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{text-align:center;transform-origin:center}
