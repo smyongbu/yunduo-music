@@ -584,7 +584,7 @@
   border-radius:14px;
 }
 #phoneApp #homePage.scoring-stage #recordButton:enabled:active {
-  background:#81e8ac;
+  background:#81e8ac;transition:none;
   color:#103723;
   border-radius:14px;
   box-shadow:inset 0 0 0 2px #c5ffdc;
