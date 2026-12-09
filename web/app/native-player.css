@@ -537,11 +537,11 @@
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16cqh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
-#phoneApp #homePage > .monitor-hint {
-  flex:none;margin:0;padding:4px 0;color:#cecdd9;
-  font-size:12px;line-height:1.45;text-align:center;
+#phoneApp #homePage > .stage-notices {flex:none;text-align:center}
+#phoneApp .stage-notices > small:not([hidden]):not(:empty) {
+  display:block;padding:4px 0;color:#cecdd9;font-size:12px;line-height:1.45;
 }
-#phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) > .monitor-hint {display:none}
+#phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) .stage-notices > .monitor-hint {display:none}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{text-align:center;transform-origin:center}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p.current,#phoneApp #musicLyricPanel[data-style=standard] button.current{color:#fff;font-weight:550;transform:scale(1.18)}

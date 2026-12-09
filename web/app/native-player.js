@@ -254,7 +254,7 @@
       host.request(JSON.stringify({id,action,args}));
     });
   }
-  async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){toast(e.message);return null}}
+  async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){if ((action==='recordStart'||action==='recordStop') && nativeFeedback) nativeFeedback.showRecordingNotice(e.message);else toast(e.message);return null}}
   window.NativeMusic = {
     receive(event,data){
       if(event==='notice'){toast(String(data));return}
@@ -737,8 +737,8 @@
       setRecordingControl(session.status);
       record.disabled=!recording&&(!activeId||/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||''));
     }
-    if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
-    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符','recording-saved')}
+    if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;(nativeFeedback?.showRecordingNotice||toast)(session.error||'录音失败')}
+    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;(nativeFeedback?.showRecordingNotice||toast)(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=activeId?[kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';

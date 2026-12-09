@@ -7,7 +7,7 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings}=mountStageControls(page);
+  const {tune,retry,settings,showRecordingNotice}=mountStageControls(page);
   const microphone=settings.querySelector('select');
   const micStatus=settings.querySelector('.microphone-status');
   let microphoneId='';
@@ -44,7 +44,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const savedTone=localStorage.getItem('sing-tone');
   let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
   room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
-  const comparison=setupComparison(settings,audio,notify,()=>({tone,reverb:Number(room.value)/100}));
+  const comparison=setupComparison(settings,audio,showRecordingNotice,()=>({tone,reverb:Number(room.value)/100}));
   let monitor, warmth, clarity, compressor, wet, delayMs=0;
   function updateEffects(){
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
@@ -101,7 +101,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   document.addEventListener('change',event=>{
     if(event.target.id==='previewRecordTest'){
       endSimulation();
-      notify(event.target.getAttribute('aria-pressed')==='true'?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
+      showRecordingNotice(event.target.getAttribute('aria-pressed')==='true'?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
     }
   });
   function stop(savePreview=false) {
@@ -186,7 +186,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   async function toggle() {
     if(starting || stream){stop(Boolean(stream&&!starting)); return;}
     const test=document.getElementById('previewRecordTest');
-    if(simulation!==null){endSimulation();notify('模拟录音结束，未保存音频');return;}
+    if(simulation!==null){endSimulation();showRecordingNotice('模拟录音结束，未保存音频');return;}
     if(test?.getAttribute('aria-pressed')==='true'){
       settings.hidden=true;tune.setAttribute('aria-expanded','false');
       microphone.disabled=true;
@@ -200,10 +200,10 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
         status.textContent='模拟录音 '+time;
       };
       tick();simulation=setInterval(tick,500);
-      notify('模拟录音中，不采集声音');
+      showRecordingNotice('模拟录音中，不采集声音');
       return;
     }
-    if(!ref.length){if(url && !controller)loadReference();notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
+    if(!ref.length){if(url && !controller)loadReference();showRecordingNotice(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
     const id=++take;
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
@@ -266,7 +266,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       }
       mic.getAudioTracks()[0].onended=()=>{if(id===take){stop();status.textContent='麦克风已断开';}};
       tick();
-    }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
+    }catch(error){if(id===take){stop();status.textContent='等待跟唱';showRecordingNotice(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
   audio.addEventListener('ended',()=>{if(stream)stop(true);});

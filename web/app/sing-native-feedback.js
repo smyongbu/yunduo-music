@@ -8,7 +8,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const canvas = view.querySelector('canvas');
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
-  const {tune,retry,settings}=mountStageControls(page);
+  const {tune,retry,settings,showRecordingNotice}=mountStageControls(page);
   const listen=settings.querySelector('[type=checkbox]');
   const microphone=settings.querySelector('select');
   const micStatus=settings.querySelector('.microphone-status');
@@ -194,5 +194,5 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     animate();
   }
 
-  return {update,setPitchStyle(value){pitchStyle=value;draw()}};
+  return {update,showRecordingNotice,setPitchStyle(value){pitchStyle=value;draw()}};
 }

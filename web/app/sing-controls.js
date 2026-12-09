@@ -21,13 +21,27 @@ export function mountStageControls(page) {
   monitorHint.className='monitor-hint';
   monitorHint.hidden=true;
   monitorHint.textContent='戴上耳机，录音时可听到处理后的人声';
-  page.querySelector('.lyrics').before(monitorHint);
+  const notices=document.createElement('div');
+  notices.className='stage-notices';
+  const recordingNotice=document.createElement('small');
+  recordingNotice.setAttribute('role','status');
+  notices.append(monitorHint,recordingNotice);
+  page.querySelector('.lyrics').before(notices);
+  let noticeTimer;
+  function showRecordingNotice(message) {
+    clearTimeout(noticeTimer);
+    recordingNotice.textContent=message;
+    noticeTimer=setTimeout(()=>{recordingNotice.textContent='';},3500);
+  }
+  new MutationObserver(()=>{
+    if(page.hidden){clearTimeout(noticeTimer);recordingNotice.textContent='';}
+  }).observe(page,{attributes:true,attributeFilter:['hidden']});
   listen.addEventListener('change',()=>{monitorHint.hidden=!listen.checked;});
   tune.addEventListener('click',()=>{
     bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
   });
   bar.append(tune,retry,settings);
-  return {tune,retry,settings};
+  return {tune,retry,settings,showRecordingNotice};
 }
 
 export function showMicrophones(select, devices, selected) {
