@@ -152,9 +152,11 @@ class KaraokeSession private constructor(private val context:Context){
     val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);check(minimum>0){"设备不支持录音采样率"}
     val recorder=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,max(minimum*2,8192));capture=recorder
     check(recorder.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"};recorder.startRecording();check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"};onCaptureStarted?.invoke()
+    val maxFrames=44100L*3600
     val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
-     while(!stopping.get()){
-      val n=recorder.read(input,0,input.size);if(n<=0){if(stopping.get())break;error("录音读取失败")}
+     while(!stopping.get()&&frames<maxFrames){
+      val remaining=minOf(input.size.toLong(),maxFrames-frames).toInt()
+      val n=recorder.read(input,0,remaining);if(n<=0){if(stopping.get())break;error("录音读取失败")}
       runCatching{monitor.write(input,n,monitorSettings)}.onFailure{monitor.close()}
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
@@ -164,7 +166,6 @@ class KaraokeSession private constructor(private val context:Context){
       if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
       if(pitch.hz>0&&sampleTime>=0)synchronized(pitches){pitches.addLast(sampleTime to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
       state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
-      check(frames<44100L*3600){"已达到一小时录音上限"}
      }
      check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
     }

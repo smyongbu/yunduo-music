@@ -421,6 +421,10 @@ class ExoPlayback(
     player.pause()
   }
 
+  override fun setPauseAtItemEnd(enabled: Boolean) {
+    player.setPauseAtEndOfMediaItems(enabled)
+  }
+
   override fun release() {
     karaokeGuide.release()
     player.release()

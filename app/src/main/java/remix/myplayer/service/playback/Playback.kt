@@ -69,6 +69,9 @@ interface Playback {
   /** 暂停 */
   fun pause()
 
+  /** 在当前曲目播完时暂停，给 K 歌录音留出保存时间。 */
+  fun setPauseAtItemEnd(enabled: Boolean)
+
   /** 释放资源 */
   fun release()
 
