@@ -674,7 +674,7 @@
 
 #phoneApp #homePage.scoring-stage .playback-bar:has(.volume-popover:not([hidden]))::after{grid-column:1 / 2}
 #phoneApp #homePage.scoring-stage .volume-popover:not([hidden]){
-  left:0;bottom:calc(100% + 12px);width:min(260px,100%);padding:6px 14px;
+  left:0;bottom:calc(100% + 12px);width:100%;padding:6px 14px;
   border:1px solid #ffffff36;border-radius:20px;color:#fff;z-index:4;
 }
 #phoneApp .scoring-stage .volume-popover input{height:48px;margin:0;accent-color:#bcb6ff}
