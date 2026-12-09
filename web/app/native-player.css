@@ -539,7 +539,7 @@
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
 #phoneApp #homePage > .stage-notice-anchor {position:relative;flex:0 0 0;z-index:2;pointer-events:none}
 #phoneApp .stage-notices {
-  position:absolute;inset:6px 0 auto;margin-inline:auto;width:max-content;max-width:100%;
+  position:absolute;inset:auto 0 6px;margin-inline:auto;width:max-content;max-width:100%;
   box-sizing:border-box;text-align:center;
 }
 #phoneApp .stage-notices > small:not([hidden]):not(:empty) {

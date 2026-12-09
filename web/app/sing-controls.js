@@ -29,7 +29,7 @@ export function mountStageControls(page) {
   const noticeAnchor=document.createElement('div');
   noticeAnchor.className='stage-notice-anchor';
   noticeAnchor.append(notices);
-  page.querySelector('.lyrics').before(noticeAnchor);
+  page.querySelector('.lyrics').after(noticeAnchor);
   let noticeTimer;
   function showRecordingNotice(message) {
     clearTimeout(noticeTimer);
