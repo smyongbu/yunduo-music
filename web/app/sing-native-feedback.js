@@ -3,7 +3,7 @@ import { vocalEnvelope } from './sing-rhythm.js';
 import { mountStageControls, showMicrophones } from './sing-controls.js';
 import { mountVocalComparison, vocalPresets } from './sing-comparison.js';
 
-export function setupNativeFeedback({page, panel, request, perform, notify}) {
+export function setupNativeFeedback({page, panel, request, perform}) {
   const view = mountKaraokeFeedback(panel);
   const canvas = view.querySelector('canvas');
   const singer = view.querySelector('.reference bdi');
@@ -76,10 +76,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
     localStorage.setItem('sing-reverb',room.value);
     sendMonitorSettings();
   };
-  listen.onchange=()=>{
-    sendMonitorSettings();
-    if(listen.checked&&!recording)notify('戴上耳机，开始录音后可听到处理后的人声');
-  };
+  listen.onchange=sendMonitorSettings;
 
   function renderComparison(audition = {}) {
     auditionId = audition.id || '';

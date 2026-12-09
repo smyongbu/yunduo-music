@@ -68,7 +68,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     comparison.refresh();
   };
   room.oninput=()=>{localStorage.setItem('sing-reverb',room.value);updateEffects();};
-  listen.onchange=()=>{updateEffects();if(listen.checked && !stream)notify('戴上耳机，开始跟唱后可听到处理后的人声');};
+  listen.onchange=updateEffects;
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;

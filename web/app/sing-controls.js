@@ -12,9 +12,13 @@ export function mountStageControls(page) {
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
-    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返"></label>
+    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint"></label>
+    <small id="monitorHint" class="monitor-hint" hidden>戴上耳机，录音时可听到处理后的人声</small>
     <label class="microphone-field">麦克风<select aria-label="麦克风"><option value="">自动</option></select></label>
     <small class="microphone-status" aria-live="polite" hidden></small>`;
+  const listen=settings.querySelector('.monitor-switch input');
+  const monitorHint=settings.querySelector('#monitorHint');
+  listen.addEventListener('change',()=>{monitorHint.hidden=!listen.checked;});
   tune.addEventListener('click',()=>{
     bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
   });

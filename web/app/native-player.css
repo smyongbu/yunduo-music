@@ -655,6 +655,7 @@
 #phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;width:min(260px,92%);gap:6px;padding:14px}
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
+#phoneApp .latency-popover .monitor-hint{color:#cecdd9;font-size:12px;line-height:1.45;margin:-4px 0 2px}
 #phoneApp .latency-popover .microphone-field{min-height:48px}
 #phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;bottom:calc(100% + 12px)}
 #phoneApp .latency-popover::-webkit-scrollbar{display:none}

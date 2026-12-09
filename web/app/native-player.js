@@ -3630,7 +3630,7 @@
   } else {
     $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
     import('./sing-native-feedback.js').then(({setupNativeFeedback})=>{
-      nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform,notify:toast});
+      nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform});
       if(player.song)renderKaraoke(player,Number(player.position)||0);
     }).catch(()=>toast('音准与节奏界面加载失败'));
     const delay=Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0));
