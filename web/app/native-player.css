@@ -647,18 +647,24 @@
 #phoneApp .latency-popover .microphone-field{min-height:48px}
 #phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;bottom:calc(100% + 12px)}
 #phoneApp .latency-popover::-webkit-scrollbar{display:none}
-/* 与调音按钮共用第二列。尖角留在滚动区域外。 */
+/* 面板底部渐变到指示角的填色，描边沿弧线延续。 */
+#phoneApp #homePage.scoring-stage .latency-popover:not([hidden]){
+  background:linear-gradient(to top,#242631 0 3px,transparent 46px),linear-gradient(150deg,#ffffff20,transparent 52%,#bec7ff12),#171923a6;
+  box-shadow:inset 0 1px 0 #ffffff35,0 12px 32px #0006;
+}
 #phoneApp #homePage.scoring-stage .playback-bar:has(.tune[aria-expanded=true])::after{
   content:"";position:absolute;z-index:5;bottom:calc(100% + 3px);grid-column:2 / 3;left:50%;
-  width:20px;height:10px;transform:translateX(-50%);pointer-events:none;
-  background:#343641;clip-path:polygon(0 0,100% 0,50% 100%);
+  width:28px;height:11px;transform:translateX(-50%);pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='11'%3E%3Cpath fill='%23242631' d='M0 0H28V1.5C21 1.5 18 9.5 14 9.5S7 1.5 0 1.5Z'/%3E%3Cpath fill='none' stroke='%2352545d' d='M0 1.5C7 1.5 10 9.5 14 9.5S21 1.5 28 1.5'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 #phoneApp #homePage.scoring-stage .stage-tool.tune{
-  border-radius:14px;transition:transform 160ms ease-out,background-color 160ms,color 160ms;
+  min-height:56px;transition:transform 160ms ease-out,color 160ms;
 }
-#phoneApp #homePage.scoring-stage .stage-tool.tune[aria-expanded=true]{color:#d3ceff;background:#bcb6ff24}
+#phoneApp #homePage.scoring-stage .stage-tool.tune[aria-expanded=true]{
+  color:#d3ceff;background:radial-gradient(circle,#bcb6ff30 27px,transparent 28px);
+}
 #phoneApp #homePage.scoring-stage .stage-tool.tune:enabled:active{
-  transform:scale(.9);background:#bcb6ff52;transition-duration:0ms;
+  transform:scale(.9);background:radial-gradient(circle,#bcb6ff52 27px,transparent 28px);transition-duration:0ms;
 }
 @media(prefers-reduced-motion:reduce){
   #phoneApp #homePage.scoring-stage .stage-tool.tune:enabled{transition:none;transform:none}
