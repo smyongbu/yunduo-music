@@ -158,19 +158,25 @@
   const lyricPlayhead = button('', async () => {
     if (!selectedLyric || lyricPageLocked()) return;
     const songId = player.song?.id;
+    const panel = selectedLyric.parentElement;
     const seconds = lyricSeconds(selectedLyric);
     clearLyricPreview();
     if (await perform('seek', {seconds}) === null || player.song?.id !== songId) return;
     if (!(native ? player.playing : !fileAudio.paused)) await perform('toggle');
-    centerMusicLyric('instant');
+    centerPlayingLyric(panel);
   });
   lyricPlayhead.id = 'lyricPlayhead';
   lyricPlayhead.hidden = true;
   const headTime = document.createElement('span');
   lyricPlayhead.append(headTime);
   lyricPanel.after(lyricPlayhead);
-  new MutationObserver(() => { if (musicPage.hidden) clearLyricPreview(); })
-    .observe(musicPage, {attributes:true, attributeFilter:['hidden']});
+  const singLyrics = $('.lyrics');
+  for (const panel of [lyricPanel, singLyrics]) {
+    const page = panel.parentElement;
+    new MutationObserver(() => {
+      if (page.hidden && selectedLyric?.parentElement === panel) clearLyricPreview();
+    }).observe(page, {attributes:true, attributeFilter:['hidden']});
+  }
 
   function lyricPageLocked() {
     return ['starting','recording'].includes(player.karaoke?.status);
@@ -183,24 +189,29 @@
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = row;
     row.classList.add('scrub-selected');
+    const panel = row.parentElement;
+    if (panel.nextElementSibling !== lyricPlayhead) panel.after(lyricPlayhead);
     lyricPlayhead.hidden = false;
     headTime.textContent = time(lyricSeconds(row));
     lyricPlayhead.setAttribute('aria-label', '从 ' + headTime.textContent + ' 播放');
   }
-  function lyricSelectionBaseline() {
-    const panel = lyricPanel.getBoundingClientRect();
+  function lyricSelectionBaseline(root) {
+    const panel = root.getBoundingClientRect();
     const head = lyricPlayhead.getBoundingClientRect();
-    const scale = panel.height / lyricPanel.offsetHeight || 1;
+    const scale = panel.height / root.offsetHeight || 1;
     // 预览缩放时，选中句仍位于播放头左上方。
-    return (head.top + head.height / 2 - panel.top - musicPage.getBoundingClientRect().width * .052) / scale;
+    return (head.top + head.height / 2 - panel.top - root.parentElement.getBoundingClientRect().width * .052) / scale;
   }
   function alignLyric(row) {
-    lyricPanel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricSelectionBaseline(), behavior:'instant'});
+    const panel = row.parentElement;
+    panel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricSelectionBaseline(panel), behavior:'instant'});
   }
   function clearLyricPreview() {
+    const panel = selectedLyric?.parentElement;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = null;
     lyricPlayhead.hidden = true;
+    if (panel) centerPlayingLyric(panel);
   }
   const addToPlaylist = button('', () => {
     if (player.song?.id) selectPlaylist(player.song.id);
@@ -402,7 +413,7 @@
   }
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
-    if(!current||!lyricPanel.clientHeight||selectedLyric)return;
+    if(!current||!lyricPanel.clientHeight||selectedLyric?.parentElement===lyricPanel)return;
     const top=current.offsetTop+current.offsetHeight/2-lyricPanel.clientHeight*.19;
     lyricPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
@@ -412,7 +423,7 @@
 
     const key=JSON.stringify(lines);
     if(lyricPanel.dataset.lines!==key){
-      clearLyricPreview();
+      if (selectedLyric?.parentElement === lyricPanel) clearLyricPreview();
       lyricPanel.dataset.lines=key;
       lyricPanel.replaceChildren();
       if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
@@ -579,20 +590,22 @@
     }catch(error){toast('《'+song.title+'》'+error.message)}
     finally{lyricJobs.delete(song);renderPreparationQueue()}
   }
-  function bindMusicSwipe() {
+  function bindLyricGestures(page, panel) {
+    const music = page === musicPage;
+    const canScrub = () => (!music || lyricVisible) && panel.childElementCount && !lyricPageLocked();
     let gesture = null;
     let suppressClick = false;
     function previewLyric(y) {
       if (!selectedLyric) {
-        const current = lyricPanel.querySelector('.current') || lyricPanel.firstElementChild;
+        const current = panel.querySelector('.current') || panel.firstElementChild;
         selectLyric(current);
         alignLyric(current);
-        gesture.scrollTop = lyricPanel.scrollTop;
+        gesture.scrollTop = panel.scrollTop;
       }
-      const scale = lyricPanel.getBoundingClientRect().height / lyricPanel.offsetHeight || 1;
-      lyricPanel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
-      const focus = lyricPanel.scrollTop + lyricSelectionBaseline();
-      const rows = lyricPanel.children;
+      const scale = panel.getBoundingClientRect().height / panel.offsetHeight || 1;
+      panel.scrollTo({top:gesture.scrollTop + (gesture.y-y)/scale, behavior:'instant'});
+      const focus = panel.scrollTop + lyricSelectionBaseline(panel);
+      const rows = panel.children;
       let low = 0, high = rows.length-1;
       // 以相邻两行中心的中点划分选区，换行和翻译都会改变行高。
       while (low < high) {
@@ -606,57 +619,54 @@
       if (selected !== selectedLyric) selectLyric(selected);
     }
     function cancelSwipe() {
-      if (gesture?.axis === 'y') {
-        clearLyricPreview();
-        centerMusicLyric('instant');
-      }
+      if (gesture?.scrubbing) clearLyricPreview();
       if (gesture?.start !== undefined) showMusicView(lyricVisible);
       gesture = null;
     }
-    musicCover.addEventListener('dragstart', event => event.preventDefault());
-    musicPage.addEventListener('pointerdown', event => {
+    if (music) musicCover.addEventListener('dragstart', event => event.preventDefault());
+    page.addEventListener('pointerdown', event => {
       if (!event.isPrimary) { cancelSwipe(); return; }
       suppressClick = false;
       gesture = null;
-      const onLyrics = lyricPanel.contains(event.target);
-      if (event.button !== 0 || (!onLyrics && event.target.closest('button,input,a,select,textarea,.music-progress'))) return;
-      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, scrollTop:lyricPanel.scrollTop, songId:player.song?.id,
-        onLyrics, axis:null, width:musicPage.getBoundingClientRect().width};
+      const onLyrics = panel.contains(event.target);
+      if ((!music && !onLyrics) || event.button !== 0 || (!onLyrics && event.target.closest('button,input,a,select,textarea,.music-progress'))) return;
+      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, scrollTop:panel.scrollTop, songId:player.song?.id,
+        onLyrics, axis:null, width:page.getBoundingClientRect().width};
     });
-    musicPage.addEventListener('pointermove', event => {
+    page.addEventListener('pointermove', event => {
       if (!gesture || gesture.id !== event.pointerId) return;
       const dx = Math.abs(event.clientX - gesture.x), dy = Math.abs(event.clientY - gesture.y);
       if (!gesture.axis && Math.max(dx,dy) >= 10) {
         if (dx > dy * 1.25) gesture.axis = 'x';
         else if (dy > dx * 1.25) gesture.axis = 'y';
-        if (gesture.axis === 'x') musicPage.setPointerCapture(event.pointerId);
+        if (music && gesture.axis === 'x') page.setPointerCapture(event.pointerId);
       }
-      if (gesture.axis === 'x' && canSlide()) {
+      if (music && gesture.axis === 'x' && canSlide()) {
         const delta = (gesture.x - event.clientX) / gesture.width;
         if (gesture.start === undefined && (viewSlide || (lyricVisible ? delta < 0 : delta > 0))) {
           gesture.start = beginMusicSlide();
         }
         if (gesture.start !== undefined) setSlidePosition(gesture.start + delta);
       }
-      if (gesture.axis === 'y' && gesture.onLyrics && lyricVisible && lyricPanel.childElementCount &&
-          gesture.songId === player.song?.id && !['starting','recording'].includes(player.karaoke?.status)) {
-        if (!musicPage.hasPointerCapture(event.pointerId)) musicPage.setPointerCapture(event.pointerId);
+      if (gesture.axis === 'y' && gesture.onLyrics && canScrub() && gesture.songId === player.song?.id) {
+        if (!page.hasPointerCapture(event.pointerId)) page.setPointerCapture(event.pointerId);
         suppressClick = true;
+        gesture.scrubbing = true;
         previewLyric(event.clientY);
       }
     });
-    musicPage.addEventListener('pointerup', event => {
+    page.addEventListener('pointerup', event => {
       if (!gesture || event.pointerId !== gesture.id) return;
       const dx = event.clientX - gesture.x;
-      if (gesture.axis === 'y' && selectedLyric) {
-        if (lyricVisible && gesture.songId === player.song?.id && !lyricPageLocked()) {
+      if (gesture.scrubbing && selectedLyric) {
+        if (canScrub() && gesture.songId === player.song?.id) {
           previewLyric(event.clientY);
           alignLyric(selectedLyric);
         } else clearLyricPreview();
         gesture = null;
         return;
       }
-      const horizontal = gesture.axis === 'x';
+      const horizontal = music && gesture.axis === 'x';
       const flip = horizontal && Math.abs(dx) >= Math.max(28,gesture.width * .12);
       gesture = null;
       if (horizontal) {
@@ -664,66 +674,49 @@
         showMusicView(flip ? dx < 0 : lyricVisible);
       }
     });
-    musicPage.addEventListener('pointercancel', cancelSwipe);
-    musicPage.addEventListener('lostpointercapture', event => {
-      if (gesture?.id === event.pointerId && event.target === musicPage) cancelSwipe();
+    page.addEventListener('pointercancel', cancelSwipe);
+    page.addEventListener('lostpointercapture', event => {
+      if (gesture?.id === event.pointerId && event.target === page) cancelSwipe();
     });
-    musicPage.addEventListener('click', event => {
+    page.addEventListener('click', event => {
       if (suppressClick && event.detail) {
         suppressClick = false;
         event.preventDefault();
         event.stopImmediatePropagation();
       }
     },true);
-  }
-  let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
-  const singLyrics=$('.lyrics');
-  for(const root of [singLyrics,lyricPanel]){
-    let wheelDistance=0,wheelIdle=0,touchY=null;
-    function stepLyric(direction){
-      const lines=player.lyric||[];
-      if(!lines.length||['starting','recording'].includes(player.karaoke?.status))return;
-      const current = root === lyricPanel && selectedLyric ? selectedLyric : root.querySelector('.current');
-      const index = Array.from(root.children).indexOf(current);
-      const target=Math.max(0,Math.min(lines.length-1,index+direction));
-      if (root === lyricPanel) {
-        const row = root.children[target];
-        if (row) { selectLyric(row); alignLyric(row); }
-        return;
-      }
-      if(target!==index)perform('seek',{seconds:Math.max(0,Number(lines[target].time)+lyricOffset)});
-    }
-    root.addEventListener('wheel',event=>{
-      if(event.ctrlKey||!player.lyric?.length)return;
+    let wheelDistance = 0, wheelIdle = 0;
+    panel.addEventListener('wheel', event => {
+      if (event.ctrlKey || !canScrub()) return;
       event.preventDefault();
-      const delta=event.deltaY*(event.deltaMode===1?18:event.deltaMode===2?root.clientHeight:1);
-      if(Math.sign(delta)!==Math.sign(wheelDistance))wheelDistance=0;
-      wheelDistance+=delta;
+      const delta = event.deltaY * (event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? panel.clientHeight : 1);
+      if (Math.sign(delta) !== Math.sign(wheelDistance)) wheelDistance = 0;
+      wheelDistance += delta;
       clearTimeout(wheelIdle);
-      wheelIdle=setTimeout(()=>{wheelDistance=0},160);
-      if(Math.abs(wheelDistance)>=48){
-        stepLyric(Math.sign(wheelDistance));
-        wheelDistance=0;
-      }
-    },{passive:false});
-    if (root === lyricPanel) {
-      bindMusicSwipe();
-      continue;
-    }
-    root.addEventListener('touchstart',event=>{
-      touchY=event.touches.length===1?event.touches[0].clientY:null;
-    },{passive:true});
-    root.addEventListener('touchmove',event=>{
-      if(touchY===null||!player.lyric?.length||event.touches.length!==1)return;
-      event.preventDefault();
-      const y=event.touches[0].clientY;
-      if(Math.abs(touchY-y)>=40){
-        stepLyric(Math.sign(touchY-y));
-        touchY=y;
-      }
-    },{passive:false});
-    root.addEventListener('touchend',()=>{touchY=null});
-    root.addEventListener('touchcancel',()=>{touchY=null});
+      wheelIdle = setTimeout(() => { wheelDistance = 0; }, 160);
+      if (Math.abs(wheelDistance) < 48) return;
+      const rows = Array.from(panel.children);
+      const index = rows.indexOf(selectedLyric || panel.querySelector('.current'));
+      const row = rows[Math.max(0, Math.min(rows.length - 1, index + Math.sign(wheelDistance)))];
+      wheelDistance = 0;
+      selectLyric(row);
+      alignLyric(row);
+    }, {passive:false});
+  }
+  bindLyricGestures(musicPage, lyricPanel);
+  bindLyricGestures($('#homePage'), singLyrics);
+
+  let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
+  function centerPlayingLyric(panel) {
+    if (panel === lyricPanel) centerMusicLyric('instant');
+    else centerKaraokeLyric(panel.querySelector('.current'), false);
+  }
+  function centerKaraokeLyric(row, animate) {
+    if (!row || selectedLyric?.parentElement === singLyrics) return;
+    const apple = singLyrics.dataset.style === 'apple';
+    const top = apple ? row.offsetTop - singLyrics.clientHeight * .18
+      : row.offsetTop - singLyrics.clientHeight * .43 + row.offsetHeight / 2;
+    singLyrics.scrollTo({top, behavior:animate && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant'});
   }
   function applyLyricStyle(){
     const root=$('.lyrics');
@@ -748,9 +741,10 @@
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符','recording-saved')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
-    $('.now-song-info p').textContent=activeId?[data.song?.artist,kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
+    $('.now-song-info p').textContent=activeId?[kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
     const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify([lyricDisplay,lines]);
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
+      if (selectedLyric?.parentElement === root) clearLyricPreview();
       root.dataset.lines=key;
       root.dataset.layout=root.dataset.style;
       delete root.dataset.current;
@@ -783,12 +777,7 @@
           rows[i].classList.toggle('pending',i>index);
         }
       }
-      if(rows[index]){
-        const apple=root.dataset.style==='apple';
-        const top=apple?rows[index].offsetTop-root.clientHeight*.18:
-          rows[index].offsetTop-root.clientHeight*.43+rows[index].offsetHeight/2;
-        root.scrollTo({top,behavior:(apple?adjacent:data.playing)&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'});
-      }
+      centerKaraokeLyric(rows[index], root.dataset.style === 'apple' ? adjacent : data.playing);
     }
     for(const span of rows[index]?.querySelectorAll('span[data-time]')||[]){
       span.classList.toggle('lyric-word-sung',Number(span.dataset.time)+lyricOffset<=position);
