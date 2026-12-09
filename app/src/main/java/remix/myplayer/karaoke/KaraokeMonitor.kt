@@ -20,13 +20,8 @@ internal class KaraokeMonitor : AutoCloseable {
         const val RATE = 44100
     }
 
-    private val lowAlpha = 1 - exp(-2 * Math.PI * 300 / RATE)
-    private val highAlpha = 1 - exp(-2 * Math.PI * 3000 / RATE)
-    private val room = DoubleArray(RATE / 8)
-    private var roomIndex = 0
-    private var low = 0.0
-    private var lower = 0.0
     private var track: AudioTrack? = null
+    private var effects = KaraokeVocalEffects()
     private val output = ByteBuffer.allocateDirect(2205 * 2).order(ByteOrder.nativeOrder())
 
     fun write(input: ShortArray, count: Int, settings: Settings) {
@@ -35,23 +30,10 @@ internal class KaraokeMonitor : AutoCloseable {
             return
         }
         val audio = track ?: openTrack().also { track = it } ?: return
-        val lowGain = 10.0.pow(settings.tone.lowDb / 20)
-        val highGain = 10.0.pow(settings.tone.highDb / 20)
-        val threshold = 10.0.pow(settings.tone.thresholdDb / 20)
+        effects.configure(settings)
         output.clear()
         for (i in 0 until count) {
-            val sample = input[i] / 32768.0
-            low += (sample - low) * lowAlpha
-            lower += (sample - lower) * highAlpha
-            val filtered = low * lowGain + (lower - low) + (sample - lower) * highGain
-            val amplitude = abs(filtered)
-            val compressed = if (amplitude > threshold) {
-                sign(filtered) * threshold * (amplitude / threshold).pow(1 / settings.tone.ratio)
-            } else filtered
-            val reflected = room[roomIndex] * .64 + room[(roomIndex + 1933) % room.size] * .36
-            room[roomIndex] = compressed + reflected * .32
-            roomIndex = (roomIndex + 1) % room.size
-            output.putShort(((compressed + reflected * settings.reverb * .65) * .65 * 32768)
+            output.putShort((effects.process(input[i] / 32768.0) * .65 * 32768)
                 .roundToInt().coerceIn(-32768, 32767).toShort())
         }
         output.flip()
@@ -79,9 +61,42 @@ internal class KaraokeMonitor : AutoCloseable {
         track = null
         runCatching { audio.stop() }
         audio.release()
-        room.fill(0.0)
-        roomIndex = 0
-        low = 0.0
-        lower = 0.0
+        effects = KaraokeVocalEffects()
+    }
+}
+
+internal class KaraokeVocalEffects {
+    private val lowAlpha = 1 - exp(-2 * Math.PI * 300 / AudioFiles.RATE)
+    private val highAlpha = 1 - exp(-2 * Math.PI * 3000 / AudioFiles.RATE)
+    private val room = DoubleArray(AudioFiles.RATE / 8)
+    private var roomIndex = 0
+    private var low = 0.0
+    private var lower = 0.0
+    private var lowGain = 1.0
+    private var highGain = 1.0
+    private var threshold = 1.0
+    private var exponent = 1.0
+    private var reverb = 0.0
+
+    fun configure(settings: KaraokeMonitor.Settings) {
+        lowGain = 10.0.pow(settings.tone.lowDb / 20)
+        highGain = 10.0.pow(settings.tone.highDb / 20)
+        threshold = 10.0.pow(settings.tone.thresholdDb / 20)
+        exponent = 1 / settings.tone.ratio
+        reverb = settings.reverb
+    }
+
+    fun process(sample: Double): Double {
+        low += (sample - low) * lowAlpha
+        lower += (sample - lower) * highAlpha
+        val filtered = low * lowGain + (lower - low) + (sample - lower) * highGain
+        val amplitude = abs(filtered)
+        val compressed = if (amplitude > threshold) {
+            sign(filtered) * threshold * (amplitude / threshold).pow(exponent)
+        } else filtered
+        val reflected = room[roomIndex] * .64 + room[(roomIndex + 1933) % room.size] * .36
+        room[roomIndex] = compressed + reflected * .32
+        roomIndex = (roomIndex + 1) % room.size
+        return compressed + reflected * reverb * .65
     }
 }

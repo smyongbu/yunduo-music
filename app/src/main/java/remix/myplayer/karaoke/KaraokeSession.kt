@@ -29,6 +29,7 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var capture:AudioRecord?=null
  @Volatile var microphoneDelayMs=0
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
+ internal fun monitorSettings() = monitorSettings
  fun setMonitor(preset:String,reverb:Double,enabled:Boolean) {
   val tone=when(preset) {
    "natural" -> KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0)
@@ -128,10 +129,10 @@ class KaraokeSession private constructor(private val context:Context){
   }
   notes
  }
- @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>,source:JSONObject=JSONObject()):String {
+ @Synchronized fun reserve(songId:String,title:String,accompaniment:File,position:Double,lyricTimes:List<Double>,source:JSONObject,speed:Double):String {
   check(!reserved&&job?.isActive!=true){"已有录音任务"};check(accompaniment.isFile){"请先生成伴奏"}
   val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
-  File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
+  File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("rate",speed).put("delayMs",microphoneDelayMs).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
  }
  fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
@@ -140,6 +141,9 @@ class KaraokeSession private constructor(private val context:Context){
   stopping.set(false);synchronized(pitches){pitches.clear()}
   job=scope.launch {
    val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());var frames=0L
+   val position=meta.getDouble("offset")
+   val speed=meta.optDouble("rate",1.0)
+   val delay=meta.optInt("delayMs")/1000.0
    val cues=meta.getJSONArray("lyricTimes")
    val scoring=KaraokeNoteScore(reference,(0 until cues.length()).map{cues.getDouble(it)})
    val monitor=KaraokeMonitor()
@@ -155,7 +159,7 @@ class KaraokeSession private constructor(private val context:Context){
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
       val pitch=AudioMath.pitch(input,n)
-      val sampleTime=meta.getDouble("offset")+(frames-n)/44100.0-microphoneDelayMs/1000.0
+      val sampleTime=position+((frames-n)/44100.0-delay)*speed
       scoring.capture(sampleTime,pitch.hz)
       if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
       if(pitch.hz>0&&sampleTime>=0)synchronized(pitches){pitches.addLast(sampleTime to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
@@ -226,6 +230,13 @@ class KaraokeSession private constructor(private val context:Context){
   val file=File(meta.getString("accompaniment"))
   check(file.isFile && file.length()>44) {"伴奏文件已不可用"}
   return file
+ }
+ internal fun previewSource(id:String, songId:Long):KaraokeTakePreview.Source {
+  val last=state
+  check(last.optString("status")=="complete" && last.optString("id")==id && last.optString("songId")==songId.toString()) { "请先完成这首歌的录音" }
+  val meta=JSONObject(File(directory(id),"record.json").readText())
+  return KaraokeTakePreview.Source(id,file(id,"voice"),backingFile(id),meta.getDouble("offset"),
+   meta.optDouble("rate",1.0).coerceIn(.25,3.0),meta.optInt("delayMs").coerceIn(0,800))
  }
  fun file(id:String,kind:String):File {require(kind in setOf("voice","mix"));val file=File(directory(id),"$kind.wav");check(file.isFile&&file.length()>44){"音轨尚未保存"};return file}
  @Synchronized fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}

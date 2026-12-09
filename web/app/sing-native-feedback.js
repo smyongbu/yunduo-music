@@ -1,7 +1,7 @@
 import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-chart.js';
 import { vocalEnvelope } from './sing-rhythm.js';
 import { mountStageControls } from './sing-controls.js';
-import { vocalPresets } from './sing-comparison.js';
+import { mountVocalComparison, vocalPresets } from './sing-comparison.js';
 
 export function setupNativeFeedback({page, panel, request, perform, notify}) {
   const view = mountKaraokeFeedback(panel);
@@ -12,7 +12,12 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
   const listen=settings.querySelector('[type=checkbox]');
   const room=settings.querySelector('[type=range]');
   const presets=[...settings.querySelectorAll('[data-preset]')];
+  const {raw,enhanced,stopButton}=mountVocalComparison(settings);
   const volumePopover=page.querySelector('#volumePopover');
+  let takeId = null;
+  let auditionId = '';
+  let previewBusy = false;
+  let previewRevision = 0;
   let tone=localStorage.getItem('sing-tone');
   if(!Object.hasOwn(vocalPresets,tone))tone='natural';
   room.value=localStorage.getItem('sing-reverb')??vocalPresets[tone].room;
@@ -51,20 +56,69 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
     if(listen.checked&&!recording)notify('戴上耳机，开始录音后可听到处理后的人声');
   };
 
+  function renderComparison(audition = {}) {
+    auditionId = audition.id || '';
+    const mode = auditionId && auditionId === takeId ? audition.mode : '';
+    raw.disabled = enhanced.disabled = !takeId || previewBusy;
+    raw.setAttribute('aria-pressed',String(mode==='raw'));
+    enhanced.setAttribute('aria-pressed',String(mode==='enhanced'));
+    stopButton.disabled = !mode;
+  }
+  async function audition(mode) {
+    if(!takeId || previewBusy)return;
+    const revision=++previewRevision;
+    previewBusy=true;
+    raw.disabled=enhanced.disabled=true;
+    const result=await perform('karaokePreview',{id:takeId,mode});
+    if(result?.id && (revision!==previewRevision || page.hidden)) {
+      await perform('karaokePreviewStop');
+      previewBusy=false;
+      renderComparison();
+      return;
+    }
+    previewBusy=false;
+    renderComparison(result || {});
+  }
+  async function stopPreview() {
+    previewRevision++;
+    if(auditionId && await perform('karaokePreviewStop') !== null)renderComparison();
+  }
+  raw.onclick=()=>audition('raw');
+  enhanced.onclick=()=>audition('enhanced');
+  stopButton.onclick=stopPreview;
+  renderComparison();
+
   let position = 0;
+  let receivedAt = 0;
+  let speed = 1;
+  let duration = 0;
+  let playing = false;
+  let renderFrame = 0;
   let revision;
   let pitchStyle = localStorage.getItem('karaoke-pitch-style') || 'bars';
   let reference = null, notes = [], rhythm = [], voice = [];
   let recording = false;
   sendMonitorSettings();
-  function draw() {
+  function draw(at = performance.now()) {
     if (page.hidden || view.hidden) return;
+    const elapsed = playing ? Math.min(.65,Math.max(0,(at-receivedAt)/1000))*speed : 0;
+    const clock = Math.min(duration || Infinity, position+elapsed);
     drawKaraokeChart(canvas, {
-      pos: position, reference, notes, rhythm, voice, pitchStyle,
-      activePitch: recording && voice[Math.round(position / .05)]?.[0],
+      pos: clock, reference, notes, rhythm, voice, pitchStyle,
+      activePitch: recording && activePitch,
     });
   }
-  new ResizeObserver(draw).observe(canvas);
+  let activePitch = 0;
+  function animate(at = performance.now()) {
+    cancelAnimationFrame(renderFrame);
+    draw(at);
+    if (playing && !page.hidden && !view.hidden) renderFrame=requestAnimationFrame(animate);
+  }
+  new ResizeObserver(()=>draw()).observe(canvas);
+  new MutationObserver(()=>{
+    if(page.hidden)void stopPreview();
+    animate();
+  }).observe(page,{attributes:true,attributeFilter:['hidden']});
 
   async function loadAnalysis(nextRevision) {
     revision = nextRevision;
@@ -91,20 +145,28 @@ export function setupNativeFeedback({page, panel, request, perform, notify}) {
     const active = Boolean(data.song?.sourceSongId) && !data.song?.recordingId;
     view.hidden = tune.hidden = retry.hidden = !active;
     panel.hidden = true;
-    if (!active) {closeTune();return}
+    const sameSong=String(session.songId)===String(data.song?.sourceSongId);
+    takeId=active && sameSong && session.status==='complete' ? session.id : null;
+    renderComparison(data.karaokePreview);
+    if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     recording = ['starting','recording'].includes(session.status);
     retry.disabled = recording;
     position = playPosition;
+    playing = Boolean(data.playing);
+    duration = Number(data.duration)||0;
+    speed = Number(data.speed)||1;
+    receivedAt = performance.now();
+    activePitch = sameSong && recording ? Number(session.pitchHz)||0 : 0;
     voice = [];
-    for (const [time, hz] of session.pitches || []) voice[Math.round(time / .05)] = [hz];
+    if(sameSong)for (const [time, hz] of session.pitches || []) voice[Math.round(time / .05)] = [hz];
     singer.textContent = data.song.artist && data.song.artist !== '<unknown>' ? data.song.artist : '原唱';
-    const score = String(session.songId)===String(data.song.sourceSongId) ? session.noteScore : null;
+    const score = sameSong ? session.noteScore : null;
     const message = session.referenceStatus || (score?.visited
       ? '已唱音准 '+Math.round(score.hits*100/score.visited)+'%'
       : recording ? '跟唱中' : session.referenceEngine==='本地备用音高' ? session.referenceEngine : '等待跟唱');
     if (status.textContent !== message) status.textContent = message;
     if (session.analysisRevision !== revision) void loadAnalysis(session.analysisRevision);
-    draw();
+    animate();
   }
 
   return {update,setPitchStyle(value){pitchStyle=value;draw()}};

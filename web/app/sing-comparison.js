@@ -62,13 +62,17 @@ export async function renderComparison(vocal, backing, position, rate, delay, {t
   return Promise.all([render(false), render(true)]);
 }
 
-export function setupComparison(settings, audio, notify, effects) {
+export function mountVocalComparison(settings) {
   const preview = document.createElement('section');
   preview.className = 'vocal-comparison';
   preview.innerHTML = '<div role="group" aria-label="录后试听"><button type="button" aria-pressed="false">原声</button><button type="button" aria-pressed="false">美化</button><button type="button" disabled>停止试听</button></div><output aria-live="polite"></output>';
   settings.append(preview);
   const [raw, enhanced, stopButton] = preview.querySelectorAll('button');
-  const status = preview.querySelector('output');
+  return {raw, enhanced, stopButton, status:preview.querySelector('output')};
+}
+
+export function setupComparison(settings, audio, notify, effects) {
+  const {raw, enhanced, stopButton, status} = mountVocalComparison(settings);
   let capture, recording, revision = 0, version = 0, player, node, buffers, pending, mode = -1, started = 0;
   function stopPlayback() {
     if (node) {
