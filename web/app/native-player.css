@@ -481,6 +481,8 @@
 #phoneApp #homePage{position:relative;isolation:isolate;background:#111917;overflow-x:hidden;overflow-y:auto}
 #phoneApp[data-player-background="1"] #musicPage{position:relative;isolation:isolate;overflow:hidden;background:#111917;color:#f4f3ff;--player-text:#f4f3ff}
 #phoneApp #homePage::before,#phoneApp[data-player-background="1"] #musicPage::before{content:"";position:absolute;inset:-28px;z-index:-2;pointer-events:none;background:var(--stage-art,none) center/155% 155%;filter:blur(55px) saturate(1.15);opacity:.85}
+/* 背景限制在演唱页内，避免装饰层撑出可滚动空间。 */
+#phoneApp #homePage::before{inset:0}
 #phoneApp {--stage-shade:linear-gradient(155deg,#14191e85,#171a2269 48%,#111318ed);--stage-wave:#9391ff;--stage-progress:#dedaff}
 #phoneApp #homePage::after,#phoneApp[data-player-background="1"] #musicPage::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--stage-shade)}
 #phoneApp #homePage .pitch-panel[hidden]{display:none}

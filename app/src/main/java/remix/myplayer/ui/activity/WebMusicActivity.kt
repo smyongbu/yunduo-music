@@ -294,7 +294,7 @@ class ComposeActivity : BaseMusicActivity() {
                     if (path.startsWith("recording-audio/")) {
                         val segments = uri.pathSegments
                         if (segments.size!=3 || request.method!="GET") return emptyResponse()
-                        recordingAudio(karaoke.audioFile(segments[1],segments[2]),request.requestHeaders.entries
+                        return recordingAudio(karaoke.audioFile(segments[1],segments[2]),request.requestHeaders.entries
                             .firstOrNull { it.key.equals("Range",ignoreCase=true) }?.value)
                     } else if (path.startsWith("recording-cover/")) {
                         val segments = uri.pathSegments
