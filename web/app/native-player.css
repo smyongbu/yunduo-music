@@ -645,7 +645,24 @@
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
 #phoneApp .latency-popover .microphone-field{min-height:48px}
-#phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:min(360px,54dvh);overflow-y:auto;overscroll-behavior:contain}
+#phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;bottom:calc(100% + 12px)}
+#phoneApp .latency-popover::-webkit-scrollbar{display:none}
+/* 与调音按钮共用第二列。尖角留在滚动区域外。 */
+#phoneApp #homePage.scoring-stage .playback-bar:has(.tune[aria-expanded=true])::after{
+  content:"";position:absolute;z-index:5;bottom:calc(100% + 3px);grid-column:2 / 3;left:50%;
+  width:20px;height:10px;transform:translateX(-50%);pointer-events:none;
+  background:#343641;clip-path:polygon(0 0,100% 0,50% 100%);
+}
+#phoneApp #homePage.scoring-stage .stage-tool.tune{
+  border-radius:14px;transition:transform 160ms ease-out,background-color 160ms,color 160ms;
+}
+#phoneApp #homePage.scoring-stage .stage-tool.tune[aria-expanded=true]{color:#d3ceff;background:#bcb6ff24}
+#phoneApp #homePage.scoring-stage .stage-tool.tune:enabled:active{
+  transform:scale(.9);background:#bcb6ff52;transition-duration:0ms;
+}
+@media(prefers-reduced-motion:reduce){
+  #phoneApp #homePage.scoring-stage .stage-tool.tune:enabled{transition:none;transform:none}
+}
 #phoneApp .microphone-field select{min-width:0;max-width:70%;min-height:44px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-overflow:ellipsis;color-scheme:dark}
 #phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}
 #phoneApp .monitor-switch input[role=switch]{
