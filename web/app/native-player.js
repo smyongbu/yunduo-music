@@ -155,15 +155,24 @@
   lyricsButton.id = 'showMusicLyrics'; lyricsButton.setAttribute('aria-pressed','false'); $('.music-header').insertBefore(lyricsButton, $('#musicMore'));
   const lyricPanel = document.createElement('div'); lyricPanel.id='musicLyricPanel'; lyricPanel.hidden=true; lyricPanel.setAttribute('aria-label','歌词'); $('.music-cover').after(lyricPanel);
   let selectedLyric = null;
+  let confirmedLyric = null;
   const lyricPlayhead = button('', async () => {
-    if (!selectedLyric || lyricPageLocked()) return;
+    if (!selectedLyric || confirmedLyric === selectedLyric || lyricPageLocked()) return;
+    const row = selectedLyric;
     const songId = player.song?.id;
-    const panel = selectedLyric.parentElement;
-    const seconds = lyricSeconds(selectedLyric);
-    clearLyricPreview();
-    if (await perform('seek', {seconds}) === null || player.song?.id !== songId) return;
+    confirmedLyric = row;
+    if (await perform('seek', {seconds:lyricSeconds(row)}) === null) {
+      if (confirmedLyric === row) confirmedLyric = null;
+      return;
+    }
+    if (confirmedLyric === row) {
+      // 安卓桥接确认命令后，播放位置可能在下一次状态回传时才更新。
+      setTimeout(() => {
+        if (confirmedLyric === row) clearLyricPreview();
+      }, 2000);
+    }
+    if (player.song?.id !== songId) return;
     if (!(native ? player.playing : !fileAudio.paused)) await perform('toggle');
-    centerPlayingLyric(panel);
   });
   lyricPlayhead.id = 'lyricPlayhead';
   lyricPlayhead.hidden = true;
@@ -186,6 +195,7 @@
   }
   function selectLyric(row) {
     if (!row || lyricPageLocked()) return;
+    if (selectedLyric !== row) confirmedLyric = null;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = row;
     row.classList.add('scrub-selected');
@@ -210,6 +220,7 @@
     const panel = selectedLyric?.parentElement;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = null;
+    confirmedLyric = null;
     lyricPlayhead.hidden = true;
     if (panel) centerPlayingLyric(panel);
   }
@@ -410,6 +421,7 @@
       const effects={classic:[{opacity:0},{opacity:1}],parallax_push:[{transform:'translateX(8%)',opacity:.3},{transform:'translateX(0)',opacity:1}],card_squeeze:[{transform:'scale(.88)',opacity:.3},{transform:'scale(1)',opacity:1}],page_turn:[{transform:'perspective(800px) rotateY(-35deg)',opacity:.3},{transform:'perspective(800px) rotateY(0)',opacity:1}],slice_stagger:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],dissolve_zoom:[{transform:'scale(1.1)',opacity:0},{transform:'scale(1)',opacity:1}]};$('.music-cover').animate(effects[webSettings.animation]||effects.classic,{duration:300/webSettings.animationSpeed,easing:'ease-out'});
     }visualSong=song?.id||'';
     renderLyrics(playbackPrefs['显示歌词翻译']===false?(data.lyric||[]).map(line=>({...line,translation:''})):data.lyric||[],position);
+    if (confirmedLyric?.classList.contains('current')) clearLyricPreview();
   }
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
