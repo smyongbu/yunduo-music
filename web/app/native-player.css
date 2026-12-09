@@ -537,7 +537,7 @@
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16cqh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
 #phoneApp .score-lanes span:last-child{top:calc(74% - 2px)}
-#phoneApp #homePage > .stage-notice-anchor {position:relative;flex:0 0 0;z-index:2;pointer-events:none}
+#phoneApp #homePage > .stage-notice-anchor {position:relative;flex:0 0 12px;z-index:2;pointer-events:none}
 #phoneApp .stage-notices {
   position:absolute;inset:8px 0 auto;margin-inline:auto;width:min(100%,310px);
   box-sizing:border-box;text-align:center;
@@ -548,11 +548,9 @@
 #phoneApp #homePage:has(.latency-popover:not([hidden])) .monitor-hint:not([hidden]) + small:not(:empty) {margin-top:6px}
 #phoneApp .stage-notices:has(> [role=status]:not(:empty)),
 #phoneApp #homePage:has(.latency-popover:not([hidden])) .stage-notices:has(> .monitor-hint:not([hidden])) {
-  padding:11px 16px;border:1px solid #81e8ac52;border-radius:14px;
-  background:linear-gradient(#81e8ac16,transparent),#194633f2;
-  box-shadow:0 5px 16px #0004;
-  -webkit-backdrop-filter:blur(14px) saturate(125%);
-  backdrop-filter:blur(14px) saturate(125%);
+  padding:11px 16px;border:1px solid #8be5b878;border-radius:14px;
+  background:linear-gradient(160deg,#245e46,#174333);
+  box-shadow:0 2px 5px #07150eb3,0 12px 24px -5px #07150ecc;
 }
 #phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) .stage-notices > .monitor-hint {display:none}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
