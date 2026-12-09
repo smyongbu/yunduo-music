@@ -551,7 +551,7 @@
   padding:11px 16px;border:1px solid #8be5b878;border-radius:14px;
   background:linear-gradient(160deg,#245e46,#174333);
   /* 覆盖舞台通用样式对阴影的重置。 */
-  box-shadow:0 6px 14px #000b,0 20px 36px 5px #000c !important;
+  box-shadow:0 6px 14px #0c211d70,0 20px 36px 5px #152d2852 !important;
 }
 #phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) .stage-notices > .monitor-hint {display:none}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
