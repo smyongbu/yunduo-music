@@ -241,7 +241,7 @@
       if (Math.max(bottom, bottom + shift) < bounds.top || Math.min(top, top + shift) > bounds.bottom) continue;
       const animation = line.animate(
         [{translate:`0 ${shift / scale}px`}, {translate:'0 0'}],
-        {duration:250, easing:'cubic-bezier(0.23, 1, 0.32, 1)'}
+        {duration:300, easing:'cubic-bezier(.28,.06,.38,1)'}
       );
       lyricAlignmentAnimations.add(animation);
       animation.finished.then(
