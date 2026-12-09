@@ -9,6 +9,7 @@ import threading
 import unittest
 from unittest.mock import patch
 import tempfile
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('dev_server', ROOT / 'tools/dev_server.py')
@@ -46,8 +47,13 @@ class DevEntryTests(unittest.TestCase):
         client.close()
         return status, body
 
-    def test_formal_shell_uses_real_player(self):
-        status, body = self.request('/')
+    def test_default_entry_runs_the_android_html_directly(self):
+        with urllib.request.urlopen(f'http://127.0.0.1:{self.server.server_port}/', timeout=3) as response:
+            self.assertEqual(response.geturl(), f'http://127.0.0.1:{self.server.server_port}/app/index.html')
+            self.assertEqual(response.read(), (ROOT / 'web/app/index.html').read_bytes())
+
+    def test_archived_shell_uses_real_player(self):
+        status, body = self.request('/preview-archive')
         self.assertEqual(status, 200)
         text = body.decode('utf-8')
         self.assertIn('app/native-player.js', text)
@@ -63,7 +69,7 @@ class DevEntryTests(unittest.TestCase):
 
     def test_shell_loads_the_same_app_styles_and_scripts_in_order(self):
         _, page = self.request('/app/index.html')
-        _, shell = self.request('/')
+        _, shell = self.request('/preview-archive')
         resources = r'(?:<link rel="stylesheet" href|<script src)="([^"]+)"'
         app_urls = re.findall(resources, page.decode('utf-8'))
         shell_urls = re.findall(resources, shell.decode('utf-8'))

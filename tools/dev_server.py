@@ -262,7 +262,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         route = unquote(urlsplit(self.path).path)
         try:
-            if route in ("/", "/打开预览.html"):
+            if route == "/":
+                self.send_response(302)
+                self.send_header("Location", "/app/index.html")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if route in ("/preview-archive", "/打开预览.html"):
                 data, mime = shell(), "text/html"
             elif route == '/dev-local/separation-comparison.html':
                 data, mime = (ROOT / 'tools/separation-comparison.html').read_bytes(), 'text/html'
@@ -368,6 +375,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.check:
         assert b'native-player.js' in shell()
+        assert b'id="phoneApp"' in (WEB / 'app/index.html').read_bytes()
         assert (WEB / 'app/native-player.js').is_file()
         print('正式前端与预览外壳检查通过')
     else:

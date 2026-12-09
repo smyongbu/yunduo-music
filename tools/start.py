@@ -33,7 +33,8 @@ def main():
         def available():
             try:
                 with urllib.request.urlopen(url, timeout=2) as response:
-                    return b'native-player.js' in response.read()
+                    return (response.geturl() == url + 'app/index.html'
+                            and b'native-player.js' in response.read())
             except Exception:
                 return False
         if not available():
