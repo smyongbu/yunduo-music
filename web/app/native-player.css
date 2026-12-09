@@ -551,7 +551,6 @@
   background:#262631eb;box-shadow:0 4px 14px #0004;
 }
 #phoneApp #homePage:not(:has(.latency-popover:not([hidden]))) .stage-notices > .monitor-hint {display:none}
-#phoneApp #homePage.scoring-stage>.lyrics[data-style=apple] p,#phoneApp #musicLyricPanel[data-style=apple] button{text-align:center;transform-origin:center}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{color:#b8b5cf;transition:transform .36s ease,color .3s ease;padding-inline:9%}
 #phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p.current,#phoneApp #musicLyricPanel[data-style=standard] button.current{color:#fff;font-weight:550;transform:scale(1.18)}
 @media(prefers-reduced-motion:reduce){#phoneApp #homePage.scoring-stage>.lyrics[data-style=standard] p,#phoneApp #musicLyricPanel[data-style=standard] button{transition:none}}
