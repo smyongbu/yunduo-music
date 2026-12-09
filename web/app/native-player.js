@@ -216,13 +216,13 @@
     const panel = row.parentElement;
     panel.scrollTo({top:row.offsetTop + row.offsetHeight/2 - lyricSelectionBaseline(panel), behavior:'instant'});
   }
-  function clearLyricPreview() {
+  function clearLyricPreview(animate = false) {
     const panel = selectedLyric?.parentElement;
     selectedLyric?.classList.remove('scrub-selected');
     selectedLyric = null;
     confirmedLyric = null;
     lyricPlayhead.hidden = true;
-    if (panel) centerPlayingLyric(panel);
+    if (panel) centerPlayingLyric(panel, animate);
   }
   const addToPlaylist = button('', () => {
     if (player.song?.id) selectPlaylist(player.song.id);
@@ -421,7 +421,7 @@
       const effects={classic:[{opacity:0},{opacity:1}],parallax_push:[{transform:'translateX(8%)',opacity:.3},{transform:'translateX(0)',opacity:1}],card_squeeze:[{transform:'scale(.88)',opacity:.3},{transform:'scale(1)',opacity:1}],page_turn:[{transform:'perspective(800px) rotateY(-35deg)',opacity:.3},{transform:'perspective(800px) rotateY(0)',opacity:1}],slice_stagger:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],dissolve_zoom:[{transform:'scale(1.1)',opacity:0},{transform:'scale(1)',opacity:1}]};$('.music-cover').animate(effects[webSettings.animation]||effects.classic,{duration:300/webSettings.animationSpeed,easing:'ease-out'});
     }visualSong=song?.id||'';
     renderLyrics(playbackPrefs['显示歌词翻译']===false?(data.lyric||[]).map(line=>({...line,translation:''})):data.lyric||[],position);
-    if (confirmedLyric?.classList.contains('current')) clearLyricPreview();
+    if (confirmedLyric?.classList.contains('current')) clearLyricPreview(true);
   }
   function centerMusicLyric(behavior){
     const current=lyricPanel.querySelector('.current');
@@ -723,9 +723,9 @@
   bindLyricGestures($('#homePage'), singLyrics);
 
   let lyricStyle=localStorage.getItem('karaoke-lyric-style')==='apple'?'apple':'standard';
-  function centerPlayingLyric(panel) {
-    if (panel === lyricPanel) centerMusicLyric('instant');
-    else centerKaraokeLyric(panel.querySelector('.current'), false);
+  function centerPlayingLyric(panel, animate) {
+    if (panel === lyricPanel) centerMusicLyric(animate ? 'smooth' : 'instant');
+    else centerKaraokeLyric(panel.querySelector('.current'), animate);
   }
   function centerKaraokeLyric(row, animate) {
     if (!row || selectedLyric?.parentElement === singLyrics) return;
