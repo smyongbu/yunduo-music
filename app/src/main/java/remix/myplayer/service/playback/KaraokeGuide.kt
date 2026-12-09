@@ -3,11 +3,12 @@ package remix.myplayer.service.playback
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import java.io.File
-import kotlin.math.abs
+import timber.log.Timber
 
 /** 原唱与伴奏独立调音量，以正在播放的伴奏为时间基准。 */
 internal class KaraokeGuide(
@@ -19,6 +20,8 @@ internal class KaraokeGuide(
     private var activeFile: File? = null
     private var player: ExoPlayer? = null
     private val checkPosition = Runnable { sync() }
+    private val clock = KaraokeGuideClock()
+    private var settleUntil = 0L
     var gain: Float = 0f
         set(value) {
             field = value.coerceIn(0f, 1f)
@@ -55,20 +58,39 @@ internal class KaraokeGuide(
             it.setAudioAttributes(backing.audioAttributes, false)
             player = it
         }
-        if (guide.playbackParameters != backing.playbackParameters) {
-            guide.playbackParameters = backing.playbackParameters
-        }
         guide.volume = gain * backing.volume
         if (activeFile != file) {
             activeFile = file
             guide.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)), backing.currentPosition)
             guide.prepare()
-        } else if (forceSeek || (guide.playbackState == Player.STATE_READY &&
-                abs(guide.currentPosition - backing.currentPosition) > 70)) {
+            resetCorrection()
+        } else if (forceSeek) {
             guide.seekTo(backing.currentPosition)
+            resetCorrection()
         }
-        guide.playWhenReady = backing.isPlaying
-        if (backing.isPlaying) handler.postDelayed(checkPosition, 250)
+
+        if (guide.playWhenReady != backing.isPlaying) {
+            guide.playWhenReady = backing.isPlaying
+            resetCorrection()
+        }
+        if (guide.isPlaying && backing.isPlaying && SystemClock.elapsedRealtime() >= settleUntil) {
+            val difference = backing.currentPosition - guide.currentPosition
+            val previous = clock.factor
+            if (clock.update(difference) != previous) {
+                Timber.tag("K歌原唱").d("原唱位置差 %d 毫秒，速度系数 %.2f", difference, clock.factor)
+            }
+        }
+        val base = backing.playbackParameters
+        val adjusted = base.withSpeed(base.speed * clock.factor)
+        if (guide.playbackParameters != adjusted) {
+            guide.playbackParameters = adjusted
+        }
+        if (backing.isPlaying) handler.postDelayed(checkPosition, 500)
+    }
+
+    private fun resetCorrection() {
+        clock.reset()
+        settleUntil = SystemClock.elapsedRealtime() + 750
     }
 
     fun updateBackingVolume() {

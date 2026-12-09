@@ -2,10 +2,24 @@ package remix.myplayer.karaoke
 
 import org.junit.Assert.*
 import org.junit.Test
+import remix.myplayer.service.playback.KaraokeGuideClock
 import kotlin.math.*
 import kotlin.random.Random
 
 class AudioMathTest {
+ @Test fun guideClockCatchesUpWithoutOscillatingNearTheThreshold() {
+  val clock=KaraokeGuideClock()
+  assertEquals(1f,clock.update(42),0f)
+  assertEquals(1.06f,clock.update(151),0f)
+  assertEquals(1.06f,clock.update(32),0f)
+  assertEquals(1f,clock.update(15),0f)
+  assertEquals(1f,clock.update(30),0f)
+  assertEquals(.94f,clock.update(-90),0f)
+  assertEquals(.94f,clock.update(-26),0f)
+  clock.reset()
+  assertEquals(1f,clock.update(-26),0f)
+ }
+
  @Test fun changingPreviewToneKeepsTheReverbTail() {
   val effects=KaraokeVocalEffects()
   effects.configure(KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false))
