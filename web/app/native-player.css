@@ -533,6 +533,12 @@
 #phoneApp .voice-key.reference bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #phoneApp .voice-key.reference i{flex-shrink:0}
 #phoneApp .sing-feedback output{margin-left:auto;font-size:11px;color:#cccadf}
+#phoneApp .sing-feedback header{padding-block:0;min-height:48px;gap:6px}
+#phoneApp .sing-feedback .voice-key.reference{min-width:0}
+#phoneApp .sing-feedback .voice-key.reference bdi,#phoneApp .sing-feedback output{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#phoneApp .sing-feedback .live-sing{flex:none;min-height:48px;border:0;background:none;padding:0 6px;color:#e2ddff;font:inherit;white-space:nowrap}
+#phoneApp .sing-feedback .live-sing[aria-pressed=true]{color:#b8afff;font-weight:650}
+#phoneApp .sing-feedback .live-sing:disabled{opacity:.5}
 #phoneApp .score-lanes{position:relative;background:radial-gradient(ellipse at 50% 70%,#b0a1ff20,transparent 72%),linear-gradient(180deg,transparent,#17132638 56%,transparent)}
 #phoneApp .score-lanes canvas{display:block;width:100%;height:clamp(92px,16cqh,152px)}
 #phoneApp .score-lanes span{position:absolute;right:9px;top:3px;color:#e2dfed;font-size:12px;line-height:1.25;text-shadow:0 1px 3px #101020cc;pointer-events:none}
@@ -595,6 +601,10 @@
   -webkit-tap-highlight-color:transparent;
   background:transparent;
   color:#f4f3f8;
+  grid-template-columns:minmax(0,1fr);
+  white-space:nowrap;
+  font-size:min(14px,calc(12px * var(--lyric-font-scale,1)));
+  font-variant-numeric:tabular-nums;
 }
 #phoneApp #homePage.scoring-stage #recordButton::before {color:#81e8ac}
 #phoneApp #homePage.scoring-stage #recordButton::after {
@@ -670,7 +680,7 @@
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#f4f1ff}
 #phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
 
-#phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;width:min(260px,92%);gap:6px;padding:14px}
+#phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);box-sizing:border-box;width:min(260px,92%);gap:6px;padding:14px}
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
 #phoneApp .latency-popover .microphone-field{min-height:48px}
@@ -708,7 +718,7 @@
 }
 #phoneApp .scoring-stage .volume-popover input{height:48px;margin:0;accent-color:#bcb6ff}
 #phoneApp .scoring-stage .volume-popover output{color:inherit;font-size:13px;min-width:4ch}
-#phoneApp .microphone-field select{min-width:0;max-width:70%;min-height:44px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-overflow:ellipsis;color-scheme:dark}
+#phoneApp .microphone-field select{box-sizing:border-box;min-width:0;max-width:65%;min-height:44px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-overflow:ellipsis;color-scheme:dark}
 #phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}
 #phoneApp .monitor-switch input[role=switch]{
   appearance:none;display:grid;align-items:center;width:44px;height:26px;min-height:0;
@@ -743,7 +753,7 @@
 #phoneApp .vocal-comparison[hidden]{display:none}
 #phoneApp .vocal-comparison{flex:none;padding:7px 0;color:#f1eeff}
 #phoneApp .vocal-comparison [role=group]{display:flex;gap:6px}
-#phoneApp .vocal-comparison button{flex:1;min-height:48px;border:1px solid #fff3;border-radius:12px;background:#11152240;color:inherit;font-size:13px}
+#phoneApp .vocal-comparison button{flex:1;min-width:0;min-height:48px;padding-inline:3px;border:1px solid #fff3;border-radius:12px;background:#11152240;color:inherit;font-size:13px}
 #phoneApp .vocal-comparison button[aria-pressed=true]{background:#675ca6;border-color:#c0b5ff}
 #phoneApp .vocal-comparison button:disabled{opacity:.5}
 #phoneApp .vocal-comparison output:empty{display:none}

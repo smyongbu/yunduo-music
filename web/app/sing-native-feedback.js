@@ -8,6 +8,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const canvas = view.querySelector('canvas');
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
+  const live = view.querySelector('.live-sing');
   const {tune,retry,settings,showRecordingNotice}=mountStageControls(page);
   const listen=settings.querySelector('[type=checkbox]');
   const microphone=settings.querySelector('select');
@@ -15,6 +16,8 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   let microphonePending=false;
   let microphoneSelection='';
   let recording = false;
+  let liveActive = false;
+  let livePending = false;
   function showMicrophoneState(data) {
     if(!data)return;
     microphoneSelection=data.selected ? String(data.selected) : '';
@@ -30,7 +33,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
       else microphone.value=microphoneSelection;
     } finally {
       microphonePending=false;
-      microphone.disabled=recording;
+      microphone.disabled=recording||liveActive;
     }
   }
   microphone.onchange=()=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(microphone.value)});
@@ -54,6 +57,18 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     settings.hidden=true;
     tune.setAttribute('aria-expanded','false');
   }
+  live.onclick=async()=>{
+    if(livePending)return;
+    livePending=true;
+    live.disabled=true;
+    try {
+      await perform(liveActive?'karaokeLiveStop':'karaokeLiveStart');
+      if(page.hidden)await perform('karaokeLiveStop');
+    } finally {
+      livePending=false;
+      live.disabled=recording;
+    }
+  };
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
     tune.setAttribute('aria-expanded',String(!settings.hidden));
@@ -126,7 +141,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     const clock = Math.min(duration || Infinity, position+elapsed);
     drawKaraokeChart(canvas, {
       pos: clock, reference, notes, rhythm, voice, pitchStyle,
-      activePitch: recording && activePitch,
+      activePitch: playing && activePitch,
     });
   }
   let activePitch = 0;
@@ -137,7 +152,10 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   }
   new ResizeObserver(()=>draw()).observe(canvas);
   new MutationObserver(()=>{
-    if(page.hidden)void stopPreview();
+    if(page.hidden){
+      void stopPreview();
+      if(liveActive||livePending)void perform('karaokeLiveStop');
+    }
     animate();
   }).observe(page,{attributes:true,attributeFilter:['hidden']});
 
@@ -163,6 +181,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
 
   function update(data, playPosition) {
     const session = data.karaoke || {};
+    const liveData = data.karaokeLive || {};
     const active = Boolean(data.song?.sourceSongId) && !data.song?.recordingId;
     view.hidden = tune.hidden = retry.hidden = !active;
     panel.hidden = true;
@@ -171,7 +190,11 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     renderComparison(data.karaokePreview);
     if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     recording = ['starting','recording'].includes(session.status);
-    microphone.disabled=recording||microphonePending;
+    liveActive=String(data.song?.id)===liveData.songId;
+    live.setAttribute('aria-pressed',String(liveActive));
+    live.disabled=recording||livePending;
+    if(page.hidden && liveActive)void perform('karaokeLiveStop');
+    microphone.disabled=recording||liveActive||microphonePending;
     const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;
@@ -181,12 +204,13 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     duration = Number(data.duration)||0;
     speed = Number(data.speed)||1;
     receivedAt = performance.now();
-    activePitch = sameSong && recording ? Number(session.pitchHz)||0 : 0;
+    activePitch = liveActive ? Number(liveData.pitchHz)||0 : sameSong && recording ? Number(session.pitchHz)||0 : 0;
     voice = [];
-    if(sameSong)for (const [time, hz] of session.pitches || []) voice[Math.round(time / .05)] = [hz];
+    if(liveActive)for (const [time, hz, level] of liveData.frames || []) voice[Math.round(time / .05)] = [hz,level];
+    else if(sameSong)for (const [time, hz, level] of session.pitches || []) voice[Math.round(time / .05)] = [hz,level];
     singer.textContent = data.song.artist && data.song.artist !== '<unknown>' ? data.song.artist : '原唱';
     const score = sameSong ? session.noteScore : null;
-    const message = session.referenceStatus || (score?.visited
+    const message = liveActive ? '实时跟唱中' : session.referenceStatus || (score?.visited
       ? '已唱音准 '+Math.round(score.hits*100/score.visited)+'%'
       : recording ? '跟唱中' : session.referenceEngine==='本地备用音高' ? session.referenceEngine : '等待跟唱');
     if (status.textContent !== message) status.textContent = message;

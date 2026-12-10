@@ -104,6 +104,14 @@ class ComposeActivity : BaseMusicActivity() {
         if(granted&&id!=null)lifecycleScope.launch{runCatching{startRecording(resolve(id))}.onFailure{karaoke.failStart(it.message?:"录音启动失败");emit("notice",it.message?:"录音启动失败")}}
         else {karaoke.failStart("请允许麦克风权限后重试");emit("notice","请允许麦克风权限后重试")}
     }
+    private var livePermissionSong:Long?=null
+    private val livePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        val songId=livePermissionSong
+        livePermissionSong=null
+        if(granted && songId!=null)runCatching{startLiveFeedback(songId)}
+            .onFailure{emit("notice",it.message?:"无法开始实时跟唱")}
+        else if(songId!=null)emit("notice","请允许麦克风权限后重试")
+    }
     private data class AudioExport(val file:File,val tags:ByteArray?)
     private var exportingAudio:AudioExport?=null
     private fun saveAudioFile(file:File,name:String,tags:ByteArray?=null) {
@@ -350,7 +358,7 @@ class ComposeActivity : BaseMusicActivity() {
         lifecycleScope.launch {
             while (isActive) {
                 if (ready && isForeground) emit("state", state())
-                delay(500)
+                delay(if (karaoke.isLive()) 150L else 500L)
             }
         }
     }
@@ -374,7 +382,7 @@ class ComposeActivity : BaseMusicActivity() {
         if (::web.isInitialized) lifecycleScope.launch { refresh() }
     }
 
-    override fun onStop() { takePreview.stop(); super.onStop() }
+    override fun onStop() { livePermissionSong=null; karaoke.stopLive(); takePreview.stop(); super.onStop() }
     override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
     private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
 
@@ -443,6 +451,7 @@ class ComposeActivity : BaseMusicActivity() {
     private fun state(): JSONObject {
         val state = MusicStateSource.currentPlaybackUiState
         val progress = MusicStateSource.currentProgressState
+        karaoke.stopLiveOnSongChange(state.song.id.toString())
         if(state.isPlaying) takePreview.stop()
         restoreKaraokeTrack(state.song)
         karaokeVocalFiles[state.song.id]?.let { vocals ->
@@ -465,6 +474,7 @@ class ComposeActivity : BaseMusicActivity() {
             put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
             put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
             put("separation",separation.snapshot());put("karaoke",karaoke.snapshot(progress.position/1000.0))
+            put("karaokeLive",karaoke.liveSnapshot(progress.position/1000.0))
             put("karaokeGuideGain", karaokeGuideGain)
             put("karaokePreview",takePreview.snapshot())
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
@@ -532,7 +542,22 @@ class ComposeActivity : BaseMusicActivity() {
         service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
         if(position>0)service.playback.seek(position)
     }
+    private fun startLiveFeedback(songId:Long) {
+        check(MusicStateSource.currentPlaybackUiState.song.id==songId && generatedSources.containsKey(songId)){"请先开始演唱"}
+        val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
+        karaoke.startLive(songId.toString(), position={
+            withContext(Dispatchers.Main.immediate){
+                if(playback.currentSong?.id==songId && playback.isPlaying)
+                    playback.position/1000.0 else -1.0
+            }
+        }, onError={emit("notice",it)})
+        takePreview.stop()
+        if(!playback.isPlaying)playback.start()
+    }
+
     private suspend fun startRecording(original:Song){
+        livePermissionSong=null
+        karaoke.stopLive()?.join()
         check(!karaoke.isRecording()){"已有录音任务"}
         val position=MusicStateSource.currentProgressState.position
         val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
@@ -610,6 +635,24 @@ class ComposeActivity : BaseMusicActivity() {
                                 karaoke.stop()
                                 MusicServiceRemote.service?.playback?.pause()
                             }
+                            true
+                        }
+                        "karaokeLiveStart" -> {
+                            val songId=MusicStateSource.currentPlaybackUiState.song.id
+                            check(generatedSources.containsKey(songId) && !karaoke.isRecording()){"请先开始演唱并结束录音"}
+                            if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+                                livePermissionSong=songId
+                                livePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                            } else {
+                                startLiveFeedback(songId)
+                                emit("state",state())
+                            }
+                            true
+                        }
+                        "karaokeLiveStop" -> {
+                            livePermissionSong=null
+                            karaoke.stopLive()?.join()
+                            emit("state",state())
                             true
                         }
                         "karaokeAnalysis" -> withContext(Dispatchers.IO) { karaoke.analysisFor(args.getLong("revision")) }

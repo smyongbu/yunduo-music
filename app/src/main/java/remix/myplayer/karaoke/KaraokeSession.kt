@@ -31,6 +31,84 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var reserved=false
  @Volatile private var capture:AudioRecord?=null
  @Volatile private var microphoneId=0
+ private var liveJob:Job?=null
+ @Volatile private var liveSong=""
+ @Volatile private var livePitch=0.0
+ private val liveFrames=ArrayDeque<Triple<Double,Double,Double>>()
+
+ @Synchronized fun startLive(songId:String, position:suspend ()->Double, onError:(String)->Unit) {
+  check(!isRecording() && liveJob?.isCompleted!=false){"麦克风正在使用"}
+  val preferredId=microphoneId
+  synchronized(liveFrames){liveFrames.clear()}
+  livePitch=0.0
+  liveSong=songId
+  liveJob=scope.launch {
+   var recorder:AudioRecord?=null
+   try {
+    val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
+    check(minimum>0){"设备不支持麦克风采样率"}
+    val input=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,44100,AudioFormat.CHANNEL_IN_MONO,
+     AudioFormat.ENCODING_PCM_16BIT,max(minimum*2,8192))
+    recorder=input
+    check(input.state==AudioRecord.STATE_INITIALIZED){"无法初始化麦克风"}
+    val preferred=if(Build.VERSION.SDK_INT>=23 && preferredId!=0)
+     inputDevices().firstOrNull{it.id==preferredId} ?: error("麦克风已断开，请在调音中重新选择")
+    else null
+    if(Build.VERSION.SDK_INT>=23 && preferred!=null)
+     check(input.setPreferredDevice(preferred)){"系统无法启用所选麦克风"}
+    input.startRecording()
+    check(input.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"}
+    val samples=ShortArray(2205)
+    var routeReady=preferred==null
+    var routeAttempts=0
+    var last=-1.0
+    while(isActive) {
+     val count=input.read(samples,0,samples.size)
+     ensureActive()
+     check(count>0){"无法读取麦克风"}
+     if(Build.VERSION.SDK_INT>=23 && preferred!=null && !routeReady) {
+      routeReady=matchesMicrophone(input.routedDevice,preferred)
+      check(routeReady || ++routeAttempts<12){"系统未使用所选麦克风，请重新选择"}
+      if(!routeReady)continue
+     }
+     val time=position()-microphoneDelayMs/1000.0-count/(2.0*44100)
+     if(time<0){livePitch=0.0;continue}
+     val hz=AudioMath.pitch(samples,count).hz
+     val level=sqrt((0 until count).sumOf{samples[it].toDouble()*samples[it]}/count)/32768
+     synchronized(liveFrames) {
+      if(time<last || time-last>.7)liveFrames.clear()
+      if(round(time/.05)!=round(last/.05)) {
+       liveFrames.addLast(Triple(time,hz,level))
+       while(liveFrames.size>400)liveFrames.removeFirst()
+      }
+     }
+     last=time
+     livePitch=hz
+    }
+   } catch(e:CancellationException){throw e}
+   catch(e:Exception){onError(e.message?:"无法开始实时跟唱")}
+   finally {
+    runCatching{recorder?.stop()}
+    recorder?.release()
+    livePitch=0.0
+    liveSong=""
+    synchronized(liveFrames){liveFrames.clear()}
+   }
+  }
+ }
+ @Synchronized fun stopLive():Job? {
+  liveSong=""
+  return liveJob?.also{it.cancel()}
+ }
+ fun isLive()=liveSong.isNotEmpty()
+ fun stopLiveOnSongChange(songId:String) {
+  if(liveSong.isNotEmpty() && liveSong!=songId)stopLive()
+ }
+ fun liveSnapshot(position:Double):JSONObject = JSONObject().put("songId",liveSong).put("pitchHz",livePitch)
+  .put("frames",synchronized(liveFrames){
+   JSONArray(liveFrames.filter{it.first in position-4..position+4}
+    .map{JSONArray(listOf(it.first,it.second,it.third))})
+  })
 
  private fun inputDevices(): List<AudioDeviceInfo> =
   if(Build.VERSION.SDK_INT>=23)
@@ -55,7 +133,7 @@ class KaraokeSession private constructor(private val context:Context){
   .put("devices",JSONArray(inputDevices().map { JSONObject().put("id",it.id).put("label",microphoneLabel(it)) }))
 
  @Synchronized fun selectMicrophone(id:Int):JSONObject {
-  check(!isRecording()){"请先结束当前录音"}
+  check(!isRecording() && liveJob?.isCompleted!=false){"请先结束录音或实时跟唱"}
   require(id==0 || inputDevices().any{it.id==id}){"麦克风已断开，请重新选择"}
   microphoneId=id
   return microphones()
@@ -82,7 +160,7 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var analysis = Analysis(0L, DoubleArray(0), emptyList())
  private data class Analysis(val revision:Long, val rms:DoubleArray, val notes:List<Pair<Double,Double>>, val hop:Double=.01)
  private var referenceJob:Job?=null
- private val pitches=ArrayDeque<Pair<Double,Double>>()
+ private val pitches=ArrayDeque<Triple<Double,Double,Double>>()
  var onDone:(()->Unit)?=null
  var onCaptureStarted:(()->Unit)?=null
  init {
@@ -102,7 +180,7 @@ class KaraokeSession private constructor(private val context:Context){
   data.put("analysisRevision",analysis.revision)
   data.put("referenceStatus",referenceStatus)
   data.put("referenceEngine",referenceEngine)
-  synchronized(pitches){data.put("pitches",JSONArray(pitches.filter{it.first in position-8..position+8}.map{JSONArray(listOf(it.first,it.second))}))}
+  synchronized(pitches){data.put("pitches",JSONArray(pitches.filter{it.first in position-8..position+8}.map{JSONArray(listOf(it.first,it.second,it.third))}))}
   return data
  }
  fun analysisFor(revision:Long):JSONObject {
@@ -224,8 +302,9 @@ class KaraokeSession private constructor(private val context:Context){
        if(Build.VERSION.SDK_INT>=23)actual=recorder.routedDevice
        if(frames>=nextScore){score=scoring.result()?.toJson();nextScore+=44100L}
       }
-      if(pitch.hz>0&&sampleTime>=0)synchronized(pitches){pitches.addLast(sampleTime to pitch.hz);while(pitches.size>400)pitches.removeFirst()}
-      state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",sqrt(level/n)/32768).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
+      val rms=sqrt(level/n)/32768
+      if(sampleTime>=0)synchronized(pitches){pitches.addLast(Triple(sampleTime,pitch.hz,rms));while(pitches.size>400)pitches.removeFirst()}
+      state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",rms).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
        .put("activeMicrophone",actual?.let{microphoneLabel(it)?:it.productName.toString()})
      }
      check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()

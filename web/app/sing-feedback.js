@@ -33,6 +33,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   retry.onclick=()=>{audio.currentTime=0;attempts.clear();showStageScore(null);status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas');
   const status = view.querySelector('output');
+  const live = view.querySelector('.live-sing');
   const referenceName = view.querySelector('.voice-key.reference bdi');
   function setReferenceArtist(artist) {
     const name = artist?.trim();
@@ -79,7 +80,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     pitchStyle=['bars','curve','dots'].includes(value)?value:'bars';
     draw();
   }
-  let stream, context, controller, starting = false, last = -1, line = -1;
+  let stream, context, controller, starting = false, recording = false, last = -1, line = -1;
   const cache = new Map();
   const attempts = new Map();
   let cues = [];
@@ -95,6 +96,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if(simulation===null)return;
     clearInterval(simulation);simulation=null;
     microphone.disabled=false;
+    live.disabled=false;
     setRecordingControl('idle');
     status.textContent='等待跟唱';
   }
@@ -113,6 +115,9 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if (stream) showScore(true);
     take++;
     starting = false;
+    recording = false;
+    live.disabled = false;
+    live.setAttribute('aria-pressed','false');
     cancelAnimationFrame(frame);
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
@@ -183,13 +188,18 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     drawKaraokeChart(canvas, {pos:audio.currentTime, reference, notes, rhythm, voice,
       pitchStyle, activePitch:stream&&!audio.paused&&voice[last]?.[0]});
   }
-  async function toggle() {
-    if(starting || stream){stop(Boolean(stream&&!starting)); return;}
+  async function toggle(saveRecording = true) {
+    if (starting || stream) {
+      const replaceLive = saveRecording && !recording;
+      stop(Boolean(stream && !starting && recording));
+      if (!replaceLive) return;
+    }
     const test=document.getElementById('previewRecordTest');
     if(simulation!==null){endSimulation();showRecordingNotice('模拟录音结束，未保存音频');return;}
-    if(test?.getAttribute('aria-pressed')==='true'){
+    if(saveRecording && test?.getAttribute('aria-pressed')==='true'){
       settings.hidden=true;tune.setAttribute('aria-expanded','false');
       microphone.disabled=true;
+      live.disabled=true;
       setRecordingControl('recording');
       const button=page.querySelector('#recordButton'),start=performance.now();
       button.setAttribute('aria-label','结束模拟录音');
@@ -208,7 +218,11 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
     if(test)test.disabled=true;
-    starting=true;microphone.disabled=true;showStageScore(null);setRecordingControl('starting');
+    recording=saveRecording;
+    starting=true;microphone.disabled=true;showStageScore(null);
+    live.disabled=saveRecording;
+    live.setAttribute('aria-pressed',String(!saveRecording));
+    if(saveRecording)setRecordingControl('starting');
     try {
       const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:false};
       if(microphoneId)audioOptions.deviceId={exact:microphoneId};
@@ -240,9 +254,11 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       updateEffects();
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
-      comparison.start(mic, {...songInfo(), title:page.querySelector('#singTitle').textContent, referenceUrl:url});
+      if(saveRecording)comparison.start(mic, {...songInfo(), title:page.querySelector('#singTitle').textContent, referenceUrl:url});
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
-      starting=false;setRecordingControl('recording');status.textContent='跟唱中';
+      starting=false;
+      if(saveRecording)setRecordingControl('recording');
+      status.textContent='跟唱中';
       voice=[]; last=-1; line=-1;
       function tick(){
         if(id!==take)return;
@@ -269,7 +285,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }catch(error){if(id===take){stop();status.textContent='等待跟唱';showRecordingNotice(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
-  audio.addEventListener('ended',()=>{if(stream)stop(true);});
+  live.onclick=()=>toggle(false);
+  audio.addEventListener('ended',()=>{if(stream)stop(recording);});
   let renderFrame = 0;
   function renderTimeline() {
     cancelAnimationFrame(renderFrame);
@@ -283,7 +300,10 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   window.addEventListener('pagehide',()=>cancelAnimationFrame(renderFrame));
   new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && !recording && (starting || stream))stop();
+  });
   stop();
   setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
-  return {source,toggle,setPitchStyle,setReferenceArtist};
+  return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist};
 }

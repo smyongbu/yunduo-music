@@ -26,8 +26,8 @@ export function mountKaraokeFeedback(panel) {
   const view = document.createElement('section');
   view.className = 'sing-feedback';
   view.hidden = true;
-  view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output></header>
-    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为原唱人声强弱波形"></canvas><span>音准</span><span>节奏</span></div>`;
+  view.innerHTML = `<header><span class="voice-key">本人<i></i></span><span class="voice-key reference"><bdi>原唱</bdi><i></i></span><output aria-live="polite"></output><button type="button" class="live-sing" aria-pressed="false">实时跟唱</button></header>
+    <div class="score-lanes"><canvas aria-label="上方为音准对照，下方为人声强弱对照"></canvas><span>音准</span><span>节奏</span></div>`;
   panel.after(view);
   return view;
 }
@@ -79,16 +79,14 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
       ctx.stroke();
     }
   }
-  function drawReferenceRhythm() {
-    if (!rhythm.length) return;
+  function drawRhythm(levelAt, color) {
     const baseline = h - .5;
     const maxHeight = h * .16;
     ctx.save();
     const points = [];
     for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
-      points.push({x: x(i), height: (rhythm[i] || 0) * maxHeight});
+      points.push({x: x(i), height: levelAt(i) * maxHeight});
     }
-    const color = '#c5c1da';
     const fill = ctx.createLinearGradient(0, baseline - maxHeight, 0, baseline);
     fill.addColorStop(0, color + '99');
     fill.addColorStop(1, color + '12');
@@ -109,11 +107,15 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
     ctx.lineTo(last.x, baseline);
     ctx.lineTo(points[0].x, baseline);
     ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawRhythmPlayhead() {
+    ctx.save();
     ctx.strokeStyle = '#f9f8ff';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(playheadX, baseline - h * .18);
-    ctx.lineTo(playheadX, baseline);
+    ctx.moveTo(playheadX, h * .82 - .5);
+    ctx.lineTo(playheadX, h - .5);
     ctx.stroke();
     ctx.restore();
   }
@@ -124,7 +126,9 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
   ctx.setLineDash([]);ctx.strokeStyle='#e3ddff4d';ctx.beginPath();
   for(const y of [.5,h*.72,h-.5]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
   ctx.stroke();stroke([],'#aaa9c4',reference);stroke(voice,'#9391ff');
-  drawReferenceRhythm();
+  if (rhythm.length) drawRhythm(i => rhythm[i] || 0, '#c5c1da');
+  if (voice.length) drawRhythm(i => Math.min(1, Math.max(0, ((voice[i]?.[1] || 0) - .005) * 8)), '#9391ff');
+  if (rhythm.length || voice.length) drawRhythmPlayhead();
   const hz=activePitch;
   ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;
   ctx.beginPath();ctx.arc(playheadX,hz?y(hz):h*.72-5,4.6,0,2*Math.PI);ctx.fill();
