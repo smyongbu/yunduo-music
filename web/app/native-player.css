@@ -352,6 +352,7 @@
   box-sizing:content-box; width:18px; height:18px; padding:8px; border-radius:50%;
   background:#80808020;
 }
+#phoneApp .queue-control.queue-cancel {min-width:48px;min-height:48px;color:inherit;font:inherit;font-size:12px}
 #phoneApp .queue-control:active .ui-icon {background:#80808044}
 #phoneApp .queue-progress-ring {
   position:relative;

@@ -2685,7 +2685,7 @@
       closeLibraryDrawer();
       settingsPage('排队列表',()=>sheet.close(),'返回曲库');
       renderPreparationQueue();
-      if(native)perform('separationStatus').then(data=>{if(data)updateSeparation(data)});
+      if(native)perform('separationStatus',{resumeWaiting:true}).then(data=>{if(data)updateSeparation(data)});
     };
     $('#deleteSongs').onclick=()=>{const body=openTool('从曲库隐藏');info(body,'仅隐藏选中歌曲，不删除手机原文件。');action(body,'确认隐藏',()=>{checkedSongs.forEach(id=>deletedSongs.add(id));checkedSongs.clear();sheet.close();renderLibrary()})};
   }
@@ -2971,6 +2971,9 @@
         detail:stages[active.status], simulated:!native, percent:(active.status === 'generating' || (!native && active.status === 'paused'))
           ? Math.floor(Math.max(0, Math.min(1, Number(active.progress)||0))*100) : undefined});
     }
+    for (const song of native ? separationState?.held || [] : []) {
+      tasks.push({id:song.id,title:songTitle(song),kind:'separation',state:'held',detail:song.message});
+    }
     const existingLyrics = native && separationState?.existingLyricsTask;
     if (existingLyrics) {
       const held = existingLyrics.status !== 'lyrics';
@@ -3063,8 +3066,19 @@
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
         const canControl = state !== 'waiting' && steps.find(step => step.kind === 'separation' || step.controllable);
-        if (progress || canControl) {
+        if (progress || canControl || (native && state === 'waiting')) {
           const controls = takeElement('div','queue-controls');
+          if (native && state === 'waiting') {
+            const cancel = button('取消', async () => {
+              cancel.disabled = true;
+              const data = await perform('separationCancelWaiting',{id:task.id});
+              if (data) updateSeparation(data);
+              cancel.disabled = false;
+            });
+            cancel.className = 'queue-control queue-cancel';
+            cancel.setAttribute('aria-label','取消准备 '+name.textContent);
+            controls.append(cancel);
+          }
           if (canControl) {
             const held = state === 'held';
             const label = held ? '继续或重试' : '暂停生成';
