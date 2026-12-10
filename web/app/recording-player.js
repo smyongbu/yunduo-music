@@ -4,6 +4,7 @@ import { vocalEnvelope } from './sing-rhythm.js';
 export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
+    <section class="take-listen-lyrics" aria-label="试听歌词"><div></div></section>
     <div class="take-scope">
       <div class="take-scope-head"><span>原声波形</span></div>
       <div class="take-plot" aria-hidden="true"></div>
@@ -42,6 +43,33 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     fill?.addColorStop(1,color+'12');
     return {context,color,fill,values:[]};
   });
+  const lyricPanel = find('.take-listen-lyrics > div');
+  let listenLyrics, shownIndex;
+  function refreshLyrics() {
+    listenLyrics = getLyrics(true);
+    shownIndex = undefined;
+    showListeningLine();
+  }
+  function showListeningLine() {
+    if (!listenLyrics) return;
+    const {lines, recordingTime, shift, plain} = listenLyrics;
+    const position = recordingTime ? master.currentTime : offset + (master.currentTime-delay)*rate - shift;
+    const index = lines.findLastIndex(line => line.time <= position);
+    if (shownIndex === index) return;
+    shownIndex = index;
+    lyricPanel.replaceChildren();
+    lyricPanel.classList.toggle('plain', !lines.length);
+    if (!lines.length) {
+      lyricPanel.textContent = plain || '暂无歌词';
+      return;
+    }
+    for (let i = Math.max(0,index-1); i < Math.min(lines.length,index+3); i++) {
+      const line = document.createElement('div');
+      line.textContent = lines[i].text;
+      if (i === index) line.setAttribute('aria-current','true');
+      lyricPanel.append(line);
+    }
+  }
   const clip = find('.take-clip');
   const preview = clip.querySelector('button');
   const previewStart = preview.querySelector('.clip-start'), previewEnd = preview.querySelector('.clip-end');
@@ -416,6 +444,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const from = Math.max(0,Math.min(selection?.start || 0,end));
     const to = Math.min(selection?.end ?? end,end);
     updateWavePosition();
+    showListeningLine();
     resetClip.disabled = from === 0 && to === end;
     startControl.max=endControl.max=end;
     startControl.value=from;
@@ -528,6 +557,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     referenceStatus.textContent='缺少原唱';
   }
   return {
+    refreshLyrics,
     getTrim() { return selection && {...selection}; },
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }

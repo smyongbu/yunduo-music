@@ -1387,7 +1387,7 @@
     body.append(deck);
     return editor;
   }
-  function recordingEditors(body, sound, pause) {
+  function recordingEditors(body, sound, pause, refreshLyrics) {
     const nav = takeElement('nav','take-editor-nav');
     nav.setAttribute('aria-label','录音编辑页面');
     const details = takeElement('section','take-info-page');
@@ -1400,6 +1400,7 @@
     let finishTransition;
     const select = info => {
       if (info) pause?.();
+      else refreshLyrics();
       sound.hidden = info;
       details.hidden = !info;
       audioButton.setAttribute('aria-pressed',String(!info));
@@ -2070,7 +2071,7 @@
     };
     try {
       const [store, {recordingPlayer}] = await Promise.all([import('./recorded-songs.js'), import('./recording-player.js')]);
-      let voice, savedCorrection;
+      let voice, savedCorrection, editorPlayer;
       if (native) {
         voice = recordingAudio(row,'voice');
         if (row.correctionVersion) savedCorrection = recordingAudio(row,'tuned');
@@ -2080,6 +2081,7 @@
           if (current===source.id && player.lyric?.length) row.sourceLyrics=player.lyric;
           else void request('tagRead',{id:source.id}).then(data=>{
             row.sourceLyrics=parseSongLyrics(data.lyrics || '');
+            editorPlayer?.refreshLyrics();
           }).catch(()=>{});
         }
       } else if (row.useRealStems) {
@@ -2126,18 +2128,19 @@
       }
       correctionDialog.onclose = closeCorrection;
       let closeClipEditor;
-      const editorPlayer = recordingPlayer(playerBox, voice, duration, {
+      editorPlayer = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim,
         populateLyricRow, paintLyricProgress,
-        getLyrics:() => {
+        getLyrics:(listening = false) => {
           const {song,lines:originalLines} = recordingSourceLyrics(row);
+          const demoSong = listening && demoStems ? sourceSong(row) : null;
           const plain = row.work?.lyrics?.trim() || '';
           const timed = plain.split(/\r?\n/).flatMap(line => {
             const text = line.replace(/\[[^\]]*\]/g,'').trim();
             return [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map(m => ({time:Number(m[1])*60+Number(m[2]),text}));
           });
-          const source = timed.length ? timed : originalLines;
-          const shift = timed.length ? 0 : Number(song?.lyricOffset || 0);
+          const source = timed.length ? timed : demoSong?.lyric || originalLines;
+          const shift = timed.length ? 0 : Number((demoSong || song)?.lyricOffset || 0);
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
             .map(line => ({...line,time:Number(line.time),
               translation:playbackPrefs['显示歌词翻译']===false ? '' : line.translation})).sort((a,b)=>a.time-b.time);
@@ -2205,7 +2208,7 @@
 
       const sound = takeElement('section','take-sound-page');
       sound.append(playerBox);
-      const details = recordingEditors(body,sound,editorPlayer.pause);
+      const details = recordingEditors(body,sound,editorPlayer.pause,editorPlayer.refreshLyrics);
       const more = takeElement('div','take-extra-actions');
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),

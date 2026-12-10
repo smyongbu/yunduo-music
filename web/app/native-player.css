@@ -1466,7 +1466,12 @@
   #toolBody.take-swipe-active {position:relative;clip-path:inset(0);user-select:none}
   #toolBody .take-swipe-preview {position:absolute;inset-inline:clamp(14px,4.5cqw,22px);pointer-events:none}
   #toolBody .take-sound-page.take-swipe-preview {display:flex;flex-direction:column;justify-content:end;bottom:0}
-  .take-sound-page {margin-top:auto}
+  .take-sound-page:not([hidden]) {display:flex;flex-direction:column;flex:1}
+  .take-player {display:flex;flex-direction:column;flex:1}
+  .take-listen-lyrics {flex:1;min-height:68px;position:relative;color:var(--take-muted);text-align:center}
+  .take-listen-lyrics > div {position:absolute;inset:4px 0;display:flex;flex-direction:column;justify-content:safe center;gap:6px;overflow:hidden;font-size:14px;line-height:1.45}
+  .take-listen-lyrics [aria-current] {font-size:19px;font-weight:700;color:var(--take-ink)}
+  .take-listen-lyrics > .plain {display:block;align-content:safe center;overflow-y:auto;white-space:pre-line}
   .take-clip {color:var(--take-ink);margin-bottom:12px}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
   .clip-rail {height:2px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}
