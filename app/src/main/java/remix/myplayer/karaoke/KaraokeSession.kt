@@ -20,6 +20,8 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
+private const val MIN_RECORDING_FRAMES = 3L * 44100
+
 /** 录音只写应用私有目录，原曲与模型规范源不会被改写。 */
 class KaraokeSession private constructor(private val context:Context){
  private val root=File(context.noBackupFilesDir,"karaoke/recordings").apply{mkdirs()}
@@ -170,7 +172,8 @@ class KaraokeSession private constructor(private val context:Context){
    if(meta.optString("status")=="recording"){
     val voice=File(dir,"voice.wav");val part=File(dir,"voice.wav.part");val source=if(voice.isFile)voice else part
     val frames=(source.length()-44)/4
-    if(frames>0){RandomAccessFile(source,"rw").use{f->f.setLength(44+frames*4);AudioFiles.wavHeader(f,frames);f.fd.sync()};if(source==part)check(part.renameTo(voice));meta.put("status","complete").put("duration",frames/44100.0).put("recovered",true);atomicMeta(dir,meta)}
+    if(frames>=MIN_RECORDING_FRAMES){RandomAccessFile(source,"rw").use{f->f.setLength(44+frames*4);AudioFiles.wavHeader(f,frames);f.fd.sync()};if(source==part)check(part.renameTo(voice));meta.put("status","complete").put("duration",frames/44100.0).put("recovered",true);atomicMeta(dir,meta)}
+    else discardShortTake(dir)
    }
   }}
  }
@@ -279,7 +282,11 @@ class KaraokeSession private constructor(private val context:Context){
     if(Build.VERSION.SDK_INT>=23 && input!=null){
      val warmup=ShortArray(2205)
      for(attempt in 1..12){
-      if(stopping.get()){state=JSONObject().put("status","idle");return@launch}
+      if(stopping.get()){
+       discardShortTake(dir)
+       state=JSONObject().put("status","discarded").put("id",id)
+       return@launch
+      }
       check(recorder.read(warmup,0,warmup.size)>0){"无法读取所选麦克风"}
       actual=recorder.routedDevice
       if(matchesMicrophone(actual,input))break
@@ -307,7 +314,13 @@ class KaraokeSession private constructor(private val context:Context){
       state=JSONObject().put("status","recording").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("level",rms).put("pitchHz",pitch.hz).put("confidence",pitch.confidence).put("noteScore",score)
        .put("activeMicrophone",actual?.let{microphoneLabel(it)?:it.productName.toString()})
      }
-     check(frames>0){"未录到音频"};AudioFiles.wavHeader(out,frames);out.fd.sync()
+     if(frames>=MIN_RECORDING_FRAMES){AudioFiles.wavHeader(out,frames);out.fd.sync()}
+    }
+    if(frames<MIN_RECORDING_FRAMES){
+     discardShortTake(dir)
+     synchronized(pitches){pitches.clear()}
+     state=JSONObject().put("status","discarded").put("id",id)
+     return@launch
     }
     score=scoring.result()?.toJson()
     check(part.renameTo(File(dir,"voice.wav"))){"无法保存录音"};meta.put("status","complete").put("duration",frames/44100.0).put("noteScore",score);atomicMeta(dir,meta)
@@ -316,6 +329,13 @@ class KaraokeSession private constructor(private val context:Context){
    }catch(e:Throwable){state=JSONObject().put("status","failed").put("id",id).put("error",e.message?:"录音失败");android.util.Log.e("K歌录音错误",e.javaClass.simpleName)}
    finally{monitor.close();runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
   }
+ }
+ private fun discardShortTake(dir:File) {
+  for(name in listOf("voice.wav.part","voice.wav","record.json")){
+   val file=File(dir,name)
+   if(file.exists())check(file.delete()){"无法清理过短录音"}
+  }
+  dir.delete()
  }
  private fun matchesMicrophone(actual:AudioDeviceInfo?,preferred:AudioDeviceInfo):Boolean =
   actual?.id==preferred.id ||

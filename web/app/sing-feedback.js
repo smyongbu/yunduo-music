@@ -89,6 +89,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       : final?'本次还没有可评分的音符':'跟唱中';
   }
   let simulation=null;
+  let simulationStartedAt=0;
   function endSimulation(){
     if(simulation===null)return;
     clearInterval(simulation);simulation=null;
@@ -194,16 +195,22 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       if (!replaceLive) return;
     }
     const test=document.getElementById('previewRecordTest');
-    if(simulation!==null){endSimulation();showRecordingNotice('模拟录音结束，未保存音频');return;}
+    if(simulation!==null){
+      const tooShort=performance.now()-simulationStartedAt<3000;
+      endSimulation();
+      showRecordingNotice(tooShort?'模拟录音不足 3 秒':'模拟录音结束，未保存音频');
+      return;
+    }
     if(saveRecording && test?.getAttribute('aria-pressed')==='true'){
       closeTune();
       microphone.disabled=true;
       live.disabled=true;
       setRecordingControl('recording');
-      const button=page.querySelector('#recordButton'),start=performance.now();
+      const button=page.querySelector('#recordButton');
+      simulationStartedAt=performance.now();
       button.setAttribute('aria-label','结束模拟录音');
       const tick=()=>{
-        const seconds=Math.floor((performance.now()-start)/1000);
+        const seconds=Math.floor((performance.now()-simulationStartedAt)/1000);
         const time=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
         setRecordingControl('recording',seconds);
         status.textContent='模拟录音 '+time;

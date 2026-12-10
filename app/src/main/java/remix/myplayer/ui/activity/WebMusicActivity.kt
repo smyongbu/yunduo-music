@@ -91,6 +91,7 @@ class ComposeActivity : BaseMusicActivity() {
     private val generatedSources=mutableMapOf<Long,Long>()
     private val karaokeTracks=mutableMapOf<Long,String>()
     private var karaokeGuideGain = 0f
+    private val karaokeAudioPrefs by lazy { getSharedPreferences("karaoke_audio", MODE_PRIVATE) }
     private var karaokeVocalFiles = emptyMap<Long, File>()
     private var analyzedSongId:Long? = null
     private var restoringKaraokeId:Long? = null
@@ -264,6 +265,7 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        karaokeGuideGain = karaokeAudioPrefs.getFloat("guide_gain", 0f)
         window.statusBarColor = Color.rgb(13, 13, 13)
         window.navigationBarColor = if (themePrefs.coloredNaviBar) themePrefs.primaryColor else Color.rgb(21, 21, 21)
         web = WebView(this)
@@ -518,7 +520,7 @@ class ComposeActivity : BaseMusicActivity() {
         }
         emit("library", data); return data
     }
-    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original), keepGuideGain:Boolean = false){
+    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original)){
         require(kind in setOf("original","accompaniment")){"音轨类型无效"}
         val service=MusicServiceRemote.service?:error("播放服务尚未就绪")
         val guideFiles = mutableMapOf<String, File>()
@@ -535,7 +537,6 @@ class ComposeActivity : BaseMusicActivity() {
             }
             song
         }
-        if (!keepGuideGain) karaokeGuideGain=0f
         karaokeVocalFiles=guideFiles.mapKeys{it.key.toLong()}
         analyzedSongId=null
         service.playback.setKaraokeGuideFiles(guideFiles, karaokeGuideGain)
@@ -562,7 +563,7 @@ class ComposeActivity : BaseMusicActivity() {
         val position=MusicStateSource.currentProgressState.position
         val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
         if(karaokeTracks[MusicStateSource.currentPlaybackUiState.song.id]!="accompaniment") {
-            playKaraoke(original,"accompaniment",position,keepGuideGain=true)
+            playKaraoke(original,"accompaniment",position)
         }
         MusicServiceRemote.service?.playback?.pause()
         val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
@@ -618,6 +619,7 @@ class ComposeActivity : BaseMusicActivity() {
                             val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
                             karaokeGuideGain=gain.toFloat()
                             playback.setKaraokeGuideGain(karaokeGuideGain)
+                            karaokeAudioPrefs.edit().putFloat("guide_gain",karaokeGuideGain).apply()
                             true
                         }
                         "karaokeRestart" -> {

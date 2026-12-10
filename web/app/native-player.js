@@ -10,20 +10,20 @@
   const native = !!host;
   const fileAudio = new Audio();
   const guideAudio = new Audio();
-  let guideLevel = 0;
+  const guideGainKey = 'karaoke-guide-gain';
+  let guideLevel = Math.max(0, Math.min(1, Number(localStorage.getItem(guideGainKey)) || 0));
   let guideUrl = '';
   let practice;
   let nativeFeedback;
   function setGuideSource(url) {
     practice?.source(url || '');
     guideAudio.pause();
-    guideLevel = 0;
     guideUrl = url || '';
     guideAudio.removeAttribute('src');
     if (guideUrl) guideAudio.src = guideUrl;
     guideAudio.load();
-    $('#quickVolume').value = 0;
-    $('#quickVolumeValue').textContent = '0%';
+    $('#quickVolume').value = Math.round(guideLevel * 100);
+    $('#quickVolumeValue').textContent = $('#quickVolume').value + '%';
   }
   function alignGuide() {
     if (guideAudio.readyState && Math.abs(guideAudio.currentTime - fileAudio.currentTime) > 0.08)
@@ -787,6 +787,7 @@
     }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;(nativeFeedback?.showRecordingNotice||toast)(session.error||'录音失败')}
     if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;(nativeFeedback?.showRecordingNotice||toast)(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
+    if(session.status==='discarded'&&renderKaraoke.discarded!==session.id){renderKaraoke.discarded=session.id;(nativeFeedback?.showRecordingNotice||toast)('录音不足 3 秒，未保存')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=activeId?[kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
@@ -3699,9 +3700,11 @@
     $('#quickVolumeValue').textContent=value+'%';
     if (!native) {
       guideLevel=value/100;
+      localStorage.setItem(guideGainKey,String(guideLevel));
       syncGuide();
       return;
     }
+    player.karaokeGuideGain=value/100;
     await perform('karaokeGuide',{gain:value/100});
   };
   if(native)Promise.all([perform('webSettings'),perform('playbackSettings'),perform('playbackOptions')]).then(([values,flags,options])=>{if(values){webSettings={...webSettings,...values};Object.assign(playbackPrefs,flags||{},options||{});applyWebSettings();renderLibrary()}});else applyWebSettings();

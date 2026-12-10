@@ -112,14 +112,24 @@ export function setupComparison(settings, audio, notify, effects) {
         version, keep:false};
       recorder.ondataavailable = ({data}) => { if (data.size) session.chunks.push(data); };
       const created = Date.now();
-      recorder.onstop = () => {
-        if (!session.keep || !session.chunks.length) return;
+      recorder.onstop = async () => {
+        if (!session.keep) return;
+        if (!session.chunks.length) { notify('录音不足 3 秒，未保存'); return; }
         const voice = new Blob(session.chunks, {type:recorder.mimeType || session.chunks[0].type});
+        let decoded;
+        try {
+          const decoder = new OfflineAudioContext(2, 1, 44100);
+          decoded = await decoder.decodeAudioData(await voice.arrayBuffer());
+        } catch {
+          notify('无法读取录音，未保存');
+          return;
+        }
+        if (decoded.length < decoded.sampleRate * 3) { notify('录音不足 3 秒，未保存'); return; }
         const meta = {...song, id:crypto.randomUUID(), created, offset:session.position,
-          duration:session.duration, delay:session.delay, rate:session.rate};
+          duration:decoded.duration, delay:session.delay, rate:session.rate};
         saveTake(meta, voice).then(() => notify('已保存到「我的录音」','recording-saved'))
           .catch(() => notify('录音保存失败，请检查浏览器存储空间'));
-        prepare(session);
+        prepare(session, decoded);
       };
       recorder.start(1000);
       capture = session;
@@ -130,10 +140,9 @@ export function setupComparison(settings, audio, notify, effects) {
     const session = capture;
     capture = null;
     session.keep = keep;
-    session.duration = Math.max(0, (audio.currentTime - session.position) / session.rate);
     if (session.recorder.state !== 'inactive') session.recorder.stop();
   }
-  async function prepare(session) {
+  async function prepare(session, voice) {
     if (session.version !== version) return;
       raw.disabled = enhanced.disabled = true;
     status.textContent = '正在生成人声试听';
@@ -141,13 +150,10 @@ export function setupComparison(settings, audio, notify, effects) {
     pending = controller;
     try {
       const decoder = new OfflineAudioContext(2, 1, 44100);
-      const [voice, backing] = await Promise.all([
-        new Blob(session.chunks).arrayBuffer().then(data=>decoder.decodeAudioData(data)),
-        fetch(session.url,{signal:controller.signal}).then(response=>{
+      const backing = await fetch(session.url,{signal:controller.signal}).then(response=>{
           if(!response.ok)throw Error('伴奏读取失败');
           return response.arrayBuffer();
-        }).then(data=>decoder.decodeAudioData(data))
-      ]);
+        }).then(data=>decoder.decodeAudioData(data));
       if(session.version!==version)return;
       recording = {voice, backing, session};
       await refresh();
