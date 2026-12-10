@@ -2753,7 +2753,6 @@
     };
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
-    appRoot.querySelector('[data-drawer="navidrome"]').onclick=()=>{closeLibraryDrawer();navidromeEntry()};
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
     const recordings=button('我的录音',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
     const exitItem=appRoot.querySelector('[data-drawer="exit"]');exitItem.onclick=()=>{closeLibraryDrawer();perform(native?'exit':'pause')};
@@ -3260,6 +3259,7 @@
   }
   const settingsCategories=[
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
+    ['navidrome','连接 Navidrome','浏览和播放远程曲库','server'],
     ['library','曲库','曲库展示与排序方式','library'],
     ['playing','播放界面','播放界面布局、封面显示与下载','screen'],
     ['lyric','歌词','桌面歌词、状态栏歌词与歌词来源','lyric'],
@@ -3540,6 +3540,7 @@
     }
   }
   async function settingCategory(id){
+    if(id==='navidrome')return navidromeEntry();
     const category=settingsCategories.find(c=>c[0]===id),body=settingsPage(category[1],appSettings);
     const stillHere=()=>sheet.open&&sheet.classList.contains('settings-page')&&sheet.dataset.title===category[1];
     async function nativeFields(names,options=false){
@@ -3645,7 +3646,7 @@
     navigate('music');
   }
   async function navidromeEntry(){
-    const body=settingsPage('连接 Navidrome',undefined,'返回曲库');
+    const body=settingsPage('连接 Navidrome',appSettings);
     if(!native){
       info(body,'连接和播放由 Android 应用处理。');
       return;
