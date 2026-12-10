@@ -683,7 +683,7 @@
 #phoneApp .scoring-stage .latency-popover:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);box-sizing:border-box;width:min(260px,92%);gap:6px;padding:14px}
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
-#phoneApp .latency-popover .microphone-field{min-height:48px}
+#phoneApp .latency-popover .microphone-field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
 #phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;bottom:calc(100% + 12px)}
 #phoneApp .latency-popover::-webkit-scrollbar{display:none}
 /* 面板底部渐变到指示角的填色，描边沿弧线延续。 */
@@ -718,7 +718,13 @@
 }
 #phoneApp .scoring-stage .volume-popover input{height:48px;margin:0;accent-color:#bcb6ff}
 #phoneApp .scoring-stage .volume-popover output{color:inherit;font-size:13px;min-width:4ch}
-#phoneApp .microphone-field select{box-sizing:border-box;min-width:0;max-width:65%;min-height:44px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-overflow:ellipsis;color-scheme:dark}
+#phoneApp .microphone-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:65%;min-height:48px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit}
+#phoneApp .microphone-picker span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#phoneApp .microphone-picker::after{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+#phoneApp .microphone-picker[aria-expanded=true]::after{transform:rotate(225deg)}
+#phoneApp .microphone-options:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:150px;overflow-y:auto}
+#phoneApp .microphone-options button{min-height:48px;padding:6px 10px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-align:left;overflow-wrap:anywhere}
+#phoneApp .microphone-options button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
 #phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}
 #phoneApp .monitor-switch input[role=switch]{
   appearance:none;display:grid;align-items:center;width:44px;height:26px;min-height:0;

@@ -530,12 +530,14 @@
     const text=score == null ? '' : score+' 分';
     if(scoreValue.textContent!==text)scoreValue.textContent=text;
   }
-  function setRecordingControl(state) {
+  function setRecordingControl(state, seconds = 0) {
     const record=$('#recordButton');
-    const label=state==='starting'?'取消录音':state==='recording'?'正在录音':'录音';
+    const label=state==='starting'?'取消录音':state==='recording'?time(seconds):'录音';
     if(record.textContent!==label)record.textContent=label;
-    record.setAttribute('aria-label',state==='recording'?'正在录音，点击结束并保存':state==='starting'?label:'开始录音');
-    record.setAttribute('aria-pressed',String(state==='recording'));
+    const accessibleLabel=state==='recording'?'正在录音，点击结束并保存':state==='starting'?label:'开始录音';
+    const pressed=String(state==='recording');
+    if(record.getAttribute('aria-label')!==accessibleLabel)record.setAttribute('aria-label',accessibleLabel);
+    if(record.getAttribute('aria-pressed')!==pressed)record.setAttribute('aria-pressed',pressed);
   }
   stageSettings.onclick=()=>{
     const body=openTool('演唱设置');
@@ -780,7 +782,7 @@
   function renderKaraoke(data,position){
     const session=data.karaoke||{},recording=['starting','recording'].includes(session.status),record=$('#recordButton');
     if (native) {
-      setRecordingControl(session.status);
+      setRecordingControl(session.status,session.seconds);
       record.disabled=!recording&&(!activeId||/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||''));
     }
     if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;(nativeFeedback?.showRecordingNotice||toast)(session.error||'录音失败')}

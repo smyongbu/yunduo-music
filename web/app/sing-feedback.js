@@ -7,8 +7,7 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings,showRecordingNotice}=mountStageControls(page);
-  const microphone=settings.querySelector('select');
+  const {tune,retry,settings,microphone,showRecordingNotice}=mountStageControls(page);
   const micStatus=settings.querySelector('.microphone-status');
   let microphoneId='';
   async function refreshMicrophones() {
@@ -20,7 +19,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       showMicrophones(microphone,[],microphoneId);
     }
   }
-  microphone.onchange=()=>{microphoneId=microphone.value;};
+  microphone.onchange=()=>{microphoneId=microphone.value;void refreshMicrophones();};
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
@@ -206,7 +205,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       const tick=()=>{
         const seconds=Math.floor((performance.now()-start)/1000);
         const time=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
-        button.textContent=time;
+        setRecordingControl('recording',seconds);
         status.textContent='模拟录音 '+time;
       };
       tick();simulation=setInterval(tick,500);
@@ -257,11 +256,13 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       if(saveRecording)comparison.start(mic, {...songInfo(), title:page.querySelector('#singTitle').textContent, referenceUrl:url});
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
       starting=false;
-      if(saveRecording)setRecordingControl('recording');
+      const startedAt=performance.now();
+      if(saveRecording)setRecordingControl('recording',0);
       status.textContent='跟唱中';
       voice=[]; last=-1; line=-1;
       function tick(){
         if(id!==take)return;
+        if(saveRecording)setRecordingControl('recording',(performance.now()-startedAt)/1000);
         if(!audio.paused && !audio.seeking){
           delayMs=Number(localStorage.getItem('sing-delay-ms'))||0;
           const t=audio.currentTime-(delayMs/1000+samples.length/(2*context.sampleRate))*audio.playbackRate;

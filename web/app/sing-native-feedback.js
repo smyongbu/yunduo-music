@@ -9,9 +9,8 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
-  const {tune,retry,settings,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,microphone,showRecordingNotice}=mountStageControls(page);
   const listen=settings.querySelector('[type=checkbox]');
-  const microphone=settings.querySelector('select');
   const micStatus=settings.querySelector('.microphone-status');
   let microphonePending=false;
   let microphoneSelection='';

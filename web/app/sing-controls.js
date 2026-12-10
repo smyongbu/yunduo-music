@@ -13,9 +13,33 @@ export function mountStageControls(page) {
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint"></label>
-    <label class="microphone-field">麦克风<select aria-label="麦克风"><option value="">自动</option></select></label>
+    <div class="microphone-field"><span>麦克风</span><button type="button" class="microphone-picker" aria-label="麦克风：自动" aria-expanded="false" aria-controls="microphoneOptions"><span>自动</span></button></div>
+    <div id="microphoneOptions" class="microphone-options" role="group" aria-label="麦克风选项" hidden></div>
     <small class="microphone-status" aria-live="polite" hidden></small>`;
   const listen=settings.querySelector('.monitor-switch input');
+  const microphone=settings.querySelector('.microphone-picker');
+  const options=settings.querySelector('.microphone-options');
+  function closeMicrophones() {
+    options.hidden=true;
+    microphone.setAttribute('aria-expanded','false');
+  }
+  microphone.onclick=()=>{
+    options.hidden=!options.hidden;
+    microphone.setAttribute('aria-expanded',String(!options.hidden));
+  };
+  settings.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !options.hidden){
+      event.stopPropagation();
+      closeMicrophones();
+      microphone.focus();
+    }
+  });
+  const selectionVisibility=new MutationObserver(()=>{
+    if(settings.hidden || microphone.disabled)closeMicrophones();
+  });
+  selectionVisibility.observe(settings,{attributes:true,attributeFilter:['hidden']});
+  selectionVisibility.observe(microphone,{attributes:true,attributeFilter:['disabled']});
+  showMicrophones(microphone,[],'');
   const monitorHint=document.createElement('small');
   monitorHint.id='monitorHint';
   monitorHint.className='monitor-hint';
@@ -44,17 +68,30 @@ export function mountStageControls(page) {
     bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
   });
   bar.append(tune,retry,settings);
-  return {tune,retry,settings,showRecordingNotice};
+  return {tune,retry,settings,microphone,showRecordingNotice};
 }
 
-export function showMicrophones(select, devices, selected) {
-  const options = [new Option('自动', '')];
-  for (const device of devices) options.push(new Option(device.label, String(device.id)));
-  if (selected && !options.some(option => option.value === selected)) {
-    const missing = new Option('所选麦克风已断开', selected);
-    missing.disabled = true;
-    options.push(missing);
-  }
-  select.replaceChildren(...options);
-  select.value = selected;
+export function showMicrophones(button, devices, selected) {
+  const list = button.closest('.microphone-field').nextElementSibling;
+  const options = [{id:'',label:'自动'},...devices.map(device=>({id:String(device.id),label:device.label}))];
+  const label = options.find(option=>option.id===selected)?.label || '所选麦克风已断开';
+  button.value=selected;
+  button.firstElementChild.textContent=label;
+  button.setAttribute('aria-label','麦克风：'+label);
+  list.replaceChildren(...options.map(({id,label})=>{
+    const option=document.createElement('button');
+    option.type='button';
+    option.textContent=label;
+    option.setAttribute('aria-pressed',String(id===selected));
+    option.onclick=()=>{
+      if(button.disabled)return;
+      list.hidden=true;
+      button.setAttribute('aria-expanded','false');
+      button.focus();
+      if(id===button.value)return;
+      button.value=id;
+      button.dispatchEvent(new Event('change'));
+    };
+    return option;
+  }));
 }
