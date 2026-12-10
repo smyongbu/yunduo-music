@@ -2376,6 +2376,7 @@
         const state = takeState(row);
         const startFocused = document.activeElement === run || document.activeElement === neuralRun;
         panel.dataset.state = state;
+        editorPlayer.setCorrecting(state === 'running');
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           ready:row.example ? '示例试听已就绪，真实录音可使用修音模型。' : '修音已完成，可以切换原声和修音版试听。',

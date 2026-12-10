@@ -336,6 +336,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   addButton('raw','原声','无录音');
   addButton('tuned','修音','未生成');
+  let correcting = false;
   addButton('reference','原唱','缺少原唱');
   addButton('backing','伴奏','缺少伴奏');
 
@@ -518,7 +519,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       if (opensDialog) t.button.setAttribute('aria-haspopup','dialog');
       else t.button.removeAttribute('aria-haspopup');
       t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
-      t.button.querySelector('small').textContent = t.button.disabled || opensDialog ? t.missing : '';
+      t.button.querySelector('small').textContent = key === 'tuned' && correcting ? '修音中' : (t.button.disabled || opensDialog ? t.missing : '');
     }
     const playing = !master.paused && !master.ended;
     if (root.dataset.playing !== String(playing)) {
@@ -600,6 +601,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   return {
     refreshLyrics,
     getTrim() { return selection && {...selection}; },
+    setCorrecting(value) {
+      if (correcting === value) return;
+      correcting = value;
+      render();
+    },
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }
     },
