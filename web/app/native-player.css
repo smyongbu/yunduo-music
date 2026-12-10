@@ -993,16 +993,19 @@
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::before{height:calc(19% - 1.5em)}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel::after{height:81%}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel button,
-#phoneApp .clip-editor .clip-lyrics > div{
+#phoneApp .clip-editor .clip-lyrics > div,
+#phoneApp .take-listen-lyrics > div:not(.plain) > div{
   display:block;width:100%;min-height:48px;box-sizing:border-box;padding:.55em 0;
   font-size:calc(clamp(21px,6.25cqw,30px)*var(--lyric-font-scale,1));line-height:1.32;font-weight:500;
   color:var(--lyric-inactive,rgba(209,222,241,.42));text-align:left;overflow-wrap:anywhere;white-space:normal;
 }
 #phoneApp #musicPage.lyrics-view #musicLyricPanel .current,
-#phoneApp .clip-editor .clip-lyrics .current{color:var(--lyric-active,#f5f7fb)}
+#phoneApp .clip-editor .clip-lyrics .current,
+#phoneApp .take-listen-lyrics .current{color:var(--lyric-active,#f5f7fb)}
 @property --lyric-fill{syntax:'<percentage>';inherits:false;initial-value:0%}
 #phoneApp #musicPage.lyrics-view #musicLyricPanel .current span,
-#phoneApp .clip-editor .clip-lyrics .current span{
+#phoneApp .clip-editor .clip-lyrics .current span,
+#phoneApp .take-listen-lyrics .current span{
   color:transparent;background:linear-gradient(to right,var(--lyric-blue) var(--lyric-fill),var(--lyric-active,#f5f7fb) var(--lyric-fill));
   background-clip:text;-webkit-background-clip:text;transition:--lyric-fill .16s linear;
 }
@@ -1468,10 +1471,13 @@
   #toolBody .take-sound-page.take-swipe-preview {display:flex;flex-direction:column;justify-content:end;bottom:0}
   .take-sound-page:not([hidden]) {display:flex;flex-direction:column;flex:1}
   .take-player {display:flex;flex-direction:column;flex:1}
-  .take-listen-lyrics {flex:1;min-height:68px;position:relative;color:var(--take-muted);text-align:center}
-  .take-listen-lyrics > div {position:absolute;inset:4px 0;display:flex;flex-direction:column;justify-content:safe center;gap:6px;overflow:hidden;font-size:14px;line-height:1.45}
-  .take-listen-lyrics [aria-current] {font-size:19px;font-weight:700;color:var(--take-ink)}
-  .take-listen-lyrics > .plain {display:block;align-content:safe center;overflow-y:auto;white-space:pre-line}
+  .take-listen-lyrics {flex:1;min-height:68px;position:relative;--lyric-blue:#529bff}
+  .take-listen-lyrics > div {position:absolute;inset:4px 0;overflow:hidden;overflow-anchor:none;padding-inline:1.4%;mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%)}
+  .take-listen-lyrics > div:not(.plain)::before,.take-listen-lyrics > div:not(.plain)::after {content:"";display:block}
+  .take-listen-lyrics > div::before {height:calc(19% - 1.5em)}
+  .take-listen-lyrics > div::after {height:81%}
+  .take-listen-lyrics small {display:block;font-size:12px;color:#a2a2aa;margin-top:5px}
+  .take-listen-lyrics > .plain {align-content:safe center;overflow-y:auto;white-space:pre-line;color:var(--take-muted)}
   .take-clip {color:var(--take-ink);margin-bottom:12px}
   .clip-slider {display:grid;align-items:center;height:48px;padding-inline:12px;touch-action:none;cursor:pointer}
   .clip-rail {height:2px;position:relative;border-radius:4px;background:linear-gradient(to right,var(--take-line) var(--from),var(--take-mint) var(--from) var(--to),var(--take-line) var(--to))}

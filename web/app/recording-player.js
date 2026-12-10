@@ -44,31 +44,50 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     return {context,color,fill,values:[]};
   });
   const lyricPanel = find('.take-listen-lyrics > div');
-  let listenLyrics, shownIndex;
+  let listenLyrics, shownLine;
+  function alignListeningLine(behavior) {
+    if (!shownLine || !lyricPanel.clientHeight) return;
+    const top = shownLine.offsetTop + shownLine.offsetHeight/2 - lyricPanel.clientHeight*.19;
+    lyricPanel.scrollTo({top,behavior:reducedMotion.matches ? 'instant' : behavior});
+  }
+  const lyricResize = new ResizeObserver(() => alignListeningLine('instant'));
+  lyricResize.observe(lyricPanel);
   function refreshLyrics() {
     listenLyrics = getLyrics(true);
-    shownIndex = undefined;
-    showListeningLine();
-  }
-  function showListeningLine() {
-    if (!listenLyrics) return;
-    const {lines, recordingTime, shift, plain} = listenLyrics;
-    const position = recordingTime ? master.currentTime : offset + (master.currentTime-delay)*rate - shift;
-    const index = lines.findLastIndex(line => line.time <= position);
-    if (shownIndex === index) return;
-    shownIndex = index;
+    const {lines,plain} = listenLyrics;
+    shownLine = null;
     lyricPanel.replaceChildren();
     lyricPanel.classList.toggle('plain', !lines.length);
     if (!lines.length) {
       lyricPanel.textContent = plain || '暂无歌词';
       return;
     }
-    for (let i = Math.max(0,index-1); i < Math.min(lines.length,index+3); i++) {
-      const line = document.createElement('div');
-      line.textContent = lines[i].text;
-      if (i === index) line.setAttribute('aria-current','true');
-      lyricPanel.append(line);
+    const rows = document.createDocumentFragment();
+    for (const cue of lines) {
+      const row = document.createElement('div');
+      populateLyricRow(row,cue);
+      rows.append(row);
     }
+    lyricPanel.append(rows);
+    showListeningLine();
+  }
+  function showListeningLine() {
+    if (!listenLyrics?.lines.length) return;
+    const {lines, recordingTime, shift, songDuration} = listenLyrics;
+    const position = recordingTime ? master.currentTime : offset + (master.currentTime-delay)*rate - shift;
+    const index = lines.findLastIndex(line => line.time <= position);
+    const row = lyricPanel.children[index];
+    if (row !== shownLine) {
+      shownLine?.classList.remove('current');
+      shownLine?.removeAttribute('aria-current');
+      shownLine = row;
+      row?.classList.add('current');
+      row?.setAttribute('aria-current','true');
+      if (row) alignListeningLine(master.paused || master.seeking ? 'instant' : 'smooth');
+      else lyricPanel.scrollTop = 0;
+    }
+    if (row) paintLyricProgress(row,position,lines[index+1]?.time ??
+      (recordingTime ? duration : songDuration ?? offset+(duration-delay)*rate-shift));
   }
   const clip = find('.take-clip');
   const preview = clip.querySelector('button');
@@ -570,6 +589,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     pause() { master.pause(); },
     dispose() {
       disposed = true;
+      lyricResize.disconnect();
       waveRequest.abort();
       cancelAnimationFrame(frame);
       for (const t of tracks.values()) if (t.audio) release(t);
