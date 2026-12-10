@@ -287,7 +287,7 @@
     return new Promise((resolve,reject) => {
       const id = String(++serial);
       // 系统图片选择器由用户关闭，等待期间保留这次请求。
-      const timer = action === 'recordPickCover' ? null : setTimeout(() => {
+      const timer = (action === 'recordPickCover' || action === 'importCorrectionPack' || (action === 'recordCorrect' && args.neural)) ? null : setTimeout(() => {
         pending.delete(id);
         reject(new Error('操作超时，请检查手机服务'));
       }, action === 'recordCorrect' ? 900000 : ['recordMix','recordPublish'].includes(action) ? 300000 : 30000);
@@ -1717,7 +1717,7 @@
     }
     return updateVersions;
   }
-  async function runTakeCorrection(row, voice, store) {
+  async function runTakeCorrection(row, voice, store, neural = false) {
     if (correctionJobs.has(row.id)) return;
     correctionJobs.set(row.id, row);
     renderPreparationQueue();
@@ -1725,7 +1725,7 @@
     let changes, corrected;
     try {
       if (native) {
-        const correctionVersion = await request('recordCorrect',{id:row.id});
+        const correctionVersion = await request('recordCorrect',{id:row.id,neural});
         changes = {correctionVersion, hasCorrection:true, correctionError:''};
         corrected = recordingAudio({...row,correctionVersion},'tuned');
       } else if (row.example) {
@@ -2161,6 +2161,14 @@
         if (sheet.open && opener?.isConnected) opener.focus({preventScroll:true});
       }
       correctionDialog.onclose = closeCorrection;
+      function showCorrection() {
+        opener = document.activeElement;
+        sheet.parentElement.append(shade);
+        sheet.inert = true;
+        correctionDialog.setAttribute('aria-modal','true');
+        correctionDialog.show();
+        (run.hidden ? closeButton : run).focus();
+      }
       let closeClipEditor;
       editorPlayer = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim, initialPosition:row.useRealStems ? qingtianVocalStart : 0,
@@ -2205,14 +2213,7 @@
           sheet.addEventListener('cancel',cancel);
           closeClipEditor = returnToDetails;
         },
-        openCorrection:() => {
-          opener = document.activeElement;
-          sheet.parentElement.append(shade);
-          sheet.inert = true;
-          correctionDialog.setAttribute('aria-modal','true');
-          correctionDialog.show();
-          (run.hidden ? closeButton : run).focus();
-        },
+        openCorrection:showCorrection,
         clock:time, icon:uiIcon, beforePlay:() => native ? perform('pause') : fileAudio.pause(), notify:toast,
         reference:demoStems ? previewAudioBlob(row.index+1,duration) : row.useRealStems ? voice : reference,
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
@@ -2235,6 +2236,8 @@
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
       panel.append(statusHead,message,run);
+      const neuralRun = native && row.pitcherInstalled ? button('Diff-Pitcher 模型修音', () => runTakeCorrection(row,voice,store,true)) : null;
+      if (neuralRun) panel.append(neuralRun);
       const closeButton = button('×',()=>correctionDialog.close());
       closeButton.setAttribute('aria-label','关闭');
       closeButton.className = 'take-correct-close';
@@ -2290,23 +2293,27 @@
       const exportTuned = action(more,'导出修音版 WAV', () => native
         ? perform('recordExport',{id:row.id,kind:'tuned'})
         : download(row.title + ' - 修音.wav',corrected));
-      const repeat = action(more,'重新修音', () => runTakeCorrection(row,voice,store));
+      const repeat = action(more,'重新修音', () => {
+        if (native && row.pitcherInstalled) showCorrection();
+        else runTakeCorrection(row,voice,store);
+      });
       function refresh() {
         const state = takeState(row);
         panel.dataset.state = state;
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
-          ready:'修音已完成，可以切换原声和修音版试听。',
+          ready:row.example ? '示例试听已就绪，真实录音可使用修音模型。' : '修音已完成，可以切换原声和修音版试听。',
           available:native ? '在手机上按原唱音高修正录音，处理后可对比原声和修音版。' :
-            row.example ? '试着生成一个示例修音版，听听两版的区别。' : '跟着原唱自动调准音高，完成后可以对比试听。',
+            row.example ? '此示例演示修音操作。要听模型效果，请打开自己的录音。' : '跟着原唱自动调准音高，完成后可以对比试听。',
           running:native ? '正在手机上修音，可返回列表。请保持应用运行。' :
             row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
           unavailable:'录制时缺少参考人声。'
         };
         message.textContent = descriptions[state];
-        run.hidden = !canCorrect(row) || !['available','failed'].includes(state);
-        run.textContent = state === 'failed' ? '重试修音' : '一键修音';
+        if (neuralRun) neuralRun.hidden = !canCorrect(row) || state === 'running';
+        run.hidden = !canCorrect(row) || (!['available','failed'].includes(state) && !(neuralRun && state === 'ready'));
+        run.textContent = state === 'failed' ? '重试修音' : neuralRun ? '快速修音（WORLD）' : '一键修音';
         exportTuned.hidden = !corrected;
         repeat.hidden = !canCorrect(row) || state !== 'ready';
         remove.disabled = state === 'running';
@@ -3403,8 +3410,34 @@
     }
     modelRow('人声与伴奏','Demucs v4 · htdemucs','分离原唱人声和伴奏，安卓端本地运行');
     modelRow('原唱参考音高','RMVPE',native?'进入演唱页后分析，模型不可用时使用本地音高估计':'用于音准线和跟唱评分，进入演唱页后分析');
-    modelRow('生成或对齐歌词',native?'SenseVoiceSmall INT8':'Whisper Small','在演唱素材准备中生成歌词或逐字对齐');
+    modelRow('生成或对齐歌词',native?'SenseVoiceSmall INT8／Whisper Small INT8':'Whisper Small','在演唱素材准备中生成歌词或逐字对齐');
+    modelRow('录音修音',native?'WORLD／Diff-Pitcher + BigVGAN':'Diff-Pitcher + BigVGAN',native?'快速修音使用 WORLD；安装神经修音资源后可在录音详情选择模型修音':'实际录音调用本机模型，开发示例使用模拟结果');
     body.append(modelList);
+    if (native) {
+      const install=action(body,'从文件夹安装修音模型',async()=>{
+        install.disabled=true;
+        try { if(await request('importCorrectionPack')) toast('Diff-Pitcher 修音模型已校验并安装'); }
+        catch(error){toast(error.message);}
+        finally {install.disabled=false;}
+      });
+      const label=input(body,'歌词识别模型','');
+      const choice=document.createElement('select');
+      choice.append(new Option('SenseVoice · 逐字对齐','sensevoice'),new Option('Whisper Small · 分段识别','whisper'));
+      label.replaceWith(choice);
+      choice.setAttribute('aria-label','歌词识别模型');
+      choice.disabled=true;
+      request('separationStatus').then(status=>{
+        choice.value=status.whisperLyrics?'whisper':'sensevoice';
+        choice.disabled=false;
+      }).catch(error=>toast(error.message));
+      choice.onchange=async()=>{
+        const whisper=choice.value==='whisper';
+        choice.disabled=true;
+        try { await request('selectLyricEngine',{whisper}); }
+        catch(error){choice.value=whisper?'sensevoice':'whisper';toast(error.message);}
+        finally {choice.disabled=false;}
+      };
+    }
   }
   async function settingCategory(id){
     if(id==='remote')return showRemote();

@@ -12,15 +12,15 @@ import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-internal class KaraokeLyricDecoder(model: File, tokens: File) : AutoCloseable {
-    private val handle = create(model.path, tokens.path).also { check(it != 0L) { "无法加载歌词识别模型" } }
+internal class KaraokeLyricDecoder(model: File, tokens: File, decoder: File? = null) : AutoCloseable {
+    private val handle = create(model.path, tokens.path, decoder?.path).also { check(it != 0L) { "无法加载歌词识别模型" } }
 
     fun recognize(samples: FloatArray): JSONObject =
         JSONObject(checkNotNull(decode(handle, samples)) { "歌词识别没有返回结果" }.decodeToString())
 
     override fun close() { destroy(handle) }
 
-    private external fun create(model: String, tokens: String): Long
+    private external fun create(model: String, tokens: String, decoder: String?): Long
     private external fun decode(handle: Long, samples: FloatArray): ByteArray?
     private external fun destroy(handle: Long)
 
@@ -33,14 +33,14 @@ internal object KaraokeLyrics {
     private const val ASR_RATE = 16000
     private val credits = Regex("^[^：:]{1,12}[：:]")
 
-    fun recognize(vocals: File, model: File, tokens: File, update: (Double) -> Unit): JSONArray {
+    fun recognize(vocals: File, model: File, tokens: File, whisperDecoder: File? = null, update: (Double) -> Unit): JSONArray {
         val words = mutableListOf<Word>()
         RandomAccessFile(vocals, "r").use { wav ->
             val frames = (wav.length() - 44) / 4
             require(frames > 0) { "原唱音轨为空" }
             val block = 8L * INPUT_RATE
-            val margin = INPUT_RATE * 3L / 4
-            KaraokeLyricDecoder(model, tokens).use { decoder ->
+            val margin = if (whisperDecoder == null) INPUT_RATE * 3L / 4 else 0L
+            KaraokeLyricDecoder(model, tokens, whisperDecoder).use { decoder ->
                 for (start in 0L until frames step block) {
                     update(start.toDouble() / frames)
                     val end = minOf(start + block, frames)
@@ -49,6 +49,11 @@ internal object KaraokeLyrics {
                     val samples = readMono(wav, from, (to - from).toInt())
                     if (samples.none { abs(it) >= 0.003f }) continue
                     val result = decoder.recognize(samples)
+                    if (whisperDecoder != null) {
+                        val text = result.optString("text").trim()
+                        if (text.isNotEmpty()) words += Word(from * 1000 / INPUT_RATE, text)
+                        continue
+                    }
                     val times = result.optJSONArray("timestamps") ?: continue
                     val pieces = result.optJSONArray("tokens") ?: continue
                     for (index in 0 until minOf(times.length(), pieces.length())) {

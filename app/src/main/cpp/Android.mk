@@ -26,10 +26,11 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := karaoke_work
 WORLD := work-audio/vendor/world/src
 LAME := work-audio/vendor/lame
-LOCAL_SRC_FILES := work-audio/processing.cpp \
+LOCAL_SHARED_LIBRARIES := onnxruntime
+LOCAL_SRC_FILES := work-audio/processing.cpp work-audio/diff_pitcher.cpp \
     $(addprefix $(WORLD)/,cheaptrick.cpp common.cpp d4c.cpp dio.cpp fft.cpp matlabfunctions.cpp stonemask.cpp synthesis.cpp) \
     $(patsubst $(LOCAL_PATH)/%,%,$(wildcard $(LOCAL_PATH)/$(LAME)/libmp3lame/*.c))
-LOCAL_C_INCLUDES := $(LOCAL_PATH)/$(WORLD) $(LOCAL_PATH)/$(LAME)/include
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/separation $(LOCAL_PATH)/$(WORLD) $(LOCAL_PATH)/$(LAME)/include
 LOCAL_CFLAGS := -DSTDC_HEADERS -DHAVE_STDINT_H -DHAVE_INTTYPES_H -DHAVE_ERRNO_H -DHAVE_FCNTL_H -Dieee754_float32_t=float -O2
 LOCAL_CPPFLAGS := -std=c++17 -fexceptions -O2
 LOCAL_LDLIBS := -lm

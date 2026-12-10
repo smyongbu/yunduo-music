@@ -158,6 +158,21 @@ class ComposeActivity : BaseMusicActivity() {
     private val origin = "https://appassets.androidplatform.net"
     private var documentRequestId: String? = null
     private var exportContent = ""
+    private var modelSelection: CompletableDeferred<Uri?>? = null
+    private val pickCorrectionPack = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        modelSelection?.complete(uri)
+    }
+    private suspend fun importCorrectionPack(): Boolean {
+        check(modelSelection == null) { "已有模型选择窗口" }
+        val selection = CompletableDeferred<Uri?>()
+        modelSelection = selection
+        val tree = try {
+            pickCorrectionPack.launch(null)
+            selection.await()
+        } finally { modelSelection = null } ?: return false
+        withContext(Dispatchers.IO) { karaoke.importCorrectionPack(tree) }
+        return true
+    }
     private var coverSelection: CompletableDeferred<Uri?>? = null
     private val pickCover = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         coverSelection?.complete(uri)
@@ -465,7 +480,7 @@ class ComposeActivity : BaseMusicActivity() {
                     lifecycleScope.launch { runCatching { separation.enqueueExistingLyrics(resolve(id.toString())) } }
                 }
             }
-            val cache = File(vocals.parentFile, remix.myplayer.karaoke.KaraokeLyrics.CACHE)
+            val cache = File(vocals.parentFile, separation.lyricCacheName)
             if (generatedLyricFile != cache && cache.isFile) {
                 generatedLyricFile = cache
                 lyrics.updateLyrics(state.song, preserve = true)
@@ -595,6 +610,11 @@ class ComposeActivity : BaseMusicActivity() {
                     if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay"))error("请先停止并保存录音")
                     if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","background"))takePreview.stop()
                     val result: Any = when (action) {
+                        "selectLyricEngine" -> {
+                            separation.selectLyrics(args.getBoolean("whisper"))
+                            analyzedSongId = null
+                            true
+                        }
                         "separationStatus" -> separation.snapshot()
                         "separationStart" -> {
                             val song=resolve(args.getString("id"))
@@ -684,12 +704,13 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "karaokePreviewStop" -> {takePreview.stop();true}
                         "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
+                        "importCorrectionPack" -> importCorrectionPack()
                         "recordPickCover" -> chooseRecordingCover(args.getString("id"))
                         "recordWork" -> withContext(Dispatchers.IO) {
                             karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
                         }
                         "recordCorrect" -> withContext(Dispatchers.IO) {
-                            karaoke.correct(args.getString("id"))
+                            karaoke.correct(args.getString("id"), args.optBoolean("neural",false))
                         }
                         "recordPublish" -> withContext(Dispatchers.IO) {
                             val tags=android.util.Base64.decode(args.getString("tags"),android.util.Base64.NO_WRAP)

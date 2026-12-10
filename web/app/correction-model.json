@@ -1,0 +1,18 @@
+{
+  "id": "diff-pitcher-onnx",
+  "name": "Diff-Pitcher + BigVGAN",
+  "version": "world24k-64-v1",
+  "relativeDirectory": "diff-pitcher-onnx/world24k-64-v1",
+  "files": [
+    {
+      "path": "pitcher.onnx",
+      "bytes": 467823193,
+      "sha256": "3b32b8ad1665fcb29c4a605327e80f3f9ac0a8a8a6d9b16de508d1598bf532b8"
+    },
+    {
+      "path": "bigvgan.onnx",
+      "bytes": 451751335,
+      "sha256": "8a72b2ccd2878d3a8a2dd57ca3291b22167df0f9bce58058ccce1291d781a641"
+    }
+  ]
+}

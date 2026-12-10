@@ -29,7 +29,11 @@ internal object NativeWorkAudio {
     private external fun retune(voice: ShortArray, guide: ShortArray, referenceStart: Double, speed: Double): ShortArray
     private external fun mp3(wave: String, target: String, frames: Long, tags: ByteArray)
 
-    fun correct(voice: File, reference: File, timing: RecordingWorkAudio.Timing, target: File) {
+    private external fun openPitcher(folder: String): Long
+    private external fun closePitcher(handle: Long)
+    private external fun retunePitcher(handle: Long, voice: ShortArray, guide: ShortArray, start: Double, speed: Double): ShortArray
+
+    fun correct(voice: File, reference: File, timing: RecordingWorkAudio.Timing, target: File, modelFolder: File? = null) {
         nativeLibrary
         val frames = (voice.length() - headerBytes) / frameBytes
         require(frames in (rate / 2L)..(rate * 600L)) { "修音支持 0.5 秒到 10 分钟的录音" }
@@ -41,44 +45,50 @@ internal object NativeWorkAudio {
         var overlap = ShortArray(0)
         var start = 0L
         var changed = false
-        RandomAccessFile(voice, "r").use { input ->
-            RandomAccessFile(reference, "r").use { guide ->
-                RandomAccessFile(target, "rw").use { output ->
-                    AudioFiles.wavHeader(output, frames)
-                    while (start < frames) {
-                        val finish = minOf(start + block, frames)
-                        val left = maxOf(0L, start - padding)
-                        val right = minOf(finish + padding, frames)
-                        val dry = mono(input, left, (right - left).toInt())
-                        val guideStart = timing.offset + (left.toDouble() / rate - timing.delay) * timing.rate
-                        val guideEnd = timing.offset + (right.toDouble() / rate - timing.delay) * timing.rate
-                        val first = (floor(guideStart * rate).toLong() - padding).coerceIn(0, referenceFrames)
-                        val last = (floor(guideEnd * rate).toLong() + padding).coerceIn(first, referenceFrames)
-                        val corrected = if (last - first >= rate / 5) {
-                            retune(dry, mono(guide, first, (last - first).toInt()), guideStart - first.toDouble() / rate, timing.rate)
-                        } else dry
-                        val startIndex = (start - left).toInt()
-                        val finishIndex = (finish - left).toInt()
-                        val rendered = ByteBuffer.allocate((finishIndex - startIndex) * frameBytes)
-                            .order(ByteOrder.LITTLE_ENDIAN)
-                        for (index in startIndex until finishIndex) {
-                            val sample = index - startIndex
-                            val amount = if (sample < overlap.size) sample.toDouble() / overlap.size else 1.0
-                            val out = if (amount < 1) {
-                                (overlap[sample] * (1 - amount) + corrected[index] * amount).roundToInt().toShort()
-                            } else corrected[index]
-                            if (kotlin.math.abs(out.toInt() - dry[index]) > 2) changed = true
-                            rendered.putShort(out)
-                            rendered.putShort(out)
+        val handle = modelFolder?.let { openPitcher(it.absolutePath) } ?: 0L
+        try {
+            RandomAccessFile(voice, "r").use { input ->
+                RandomAccessFile(reference, "r").use { guide ->
+                    RandomAccessFile(target, "rw").use { output ->
+                        AudioFiles.wavHeader(output, frames)
+                        while (start < frames) {
+                            val finish = minOf(start + block, frames)
+                            val left = maxOf(0L, start - padding)
+                            val right = minOf(finish + padding, frames)
+                            val dry = mono(input, left, (right - left).toInt())
+                            val guideStart = timing.offset + (left.toDouble() / rate - timing.delay) * timing.rate
+                            val guideEnd = timing.offset + (right.toDouble() / rate - timing.delay) * timing.rate
+                            val first = (floor(guideStart * rate).toLong() - padding).coerceIn(0, referenceFrames)
+                            val last = (floor(guideEnd * rate).toLong() + padding).coerceIn(first, referenceFrames)
+                            val corrected = if (last - first >= rate / 5) {
+                                val referenceBlock = mono(guide, first, (last - first).toInt())
+                                val referenceOffset = guideStart - first.toDouble() / rate
+                                if (handle == 0L) retune(dry, referenceBlock, referenceOffset, timing.rate)
+                                else retunePitcher(handle, dry, referenceBlock, referenceOffset, timing.rate)
+                            } else dry
+                            val startIndex = (start - left).toInt()
+                            val finishIndex = (finish - left).toInt()
+                            val rendered = ByteBuffer.allocate((finishIndex - startIndex) * frameBytes)
+                                .order(ByteOrder.LITTLE_ENDIAN)
+                            for (index in startIndex until finishIndex) {
+                                val sample = index - startIndex
+                                val amount = if (sample < overlap.size) sample.toDouble() / overlap.size else 1.0
+                                val out = if (amount < 1) {
+                                    (overlap[sample] * (1 - amount) + corrected[index] * amount).roundToInt().toShort()
+                                } else corrected[index]
+                                if (kotlin.math.abs(out.toInt() - dry[index]) > 2) changed = true
+                                rendered.putShort(out)
+                                rendered.putShort(out)
+                            }
+                            output.write(rendered.array())
+                            overlap = corrected.copyOfRange(finishIndex, minOf(corrected.size, finishIndex + fade))
+                            start = finish
                         }
-                        output.write(rendered.array())
-                        overlap = corrected.copyOfRange(finishIndex, minOf(corrected.size, finishIndex + fade))
-                        start = finish
+                        output.fd.sync()
                     }
-                    output.fd.sync()
                 }
             }
-        }
+        } finally { if (handle != 0L) closePitcher(handle) }
         check(changed) { "未检测到可修正的音高，请确认录音和原唱包含清晰的人声" }
     }
 

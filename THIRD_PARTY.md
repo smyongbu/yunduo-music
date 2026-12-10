@@ -24,3 +24,6 @@
 - [LAME](https://github.com/lameproject/lame/tree/1f5cc9487284d5950343aa5d4f70de433468070a) 用于 MP3 编码和标签。随附编码源码及 GNU Library GPL v2 许可证，见 `app/src/main/cpp/work-audio/vendor/lame/COPYING` 和 `LICENSE`。Android 构建入口位于 `app/src/main/cpp/Android.mk`。
 - FLAC 编码使用 Android `MediaCodec`。
 - [Navidrome](https://navidrome.org/docs/developers/subsonic-api/) 通过公开的 Subsonic 1.16.1 HTTP API 连接。
+
+- 神经修音使用 [Diff-Pitcher](https://github.com/haidog-yaqub/DiffPitcher) 的音高控制器和 BigVGAN 声码器。开发资源从[固定版本权重](https://huggingface.co/Higobeatz/Diff-Pitcher/tree/704569e1c55d472c0c2e2410c916dcabae278b9c)导出，转换入口为 `tools/export_diff_pitcher_android.py`，APK 只包含调用代码与校验清单。
+- 多语种 Whisper Small 使用 [sherpa-onnx INT8 模型](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309)，模型来源和各文件的 SHA-256 见 `web/app/whisper-model.json`。

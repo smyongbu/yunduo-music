@@ -24,6 +24,7 @@ private const val MIN_RECORDING_FRAMES = 3L * 44100
 
 /** 录音只写应用私有目录，原曲与模型规范源不会被改写。 */
 class KaraokeSession private constructor(private val context:Context){
+ private val correctionPack by lazy { CorrectionModelPack(context) }
  private val root=File(context.noBackupFilesDir,"karaoke/recordings").apply{mkdirs()}
  private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
  private val mixLock=kotlinx.coroutines.sync.Mutex()
@@ -361,6 +362,7 @@ class KaraokeSession private constructor(private val context:Context){
    meta.remove("accompaniment")
    meta.put("backingAvailable",backing?.isFile==true)
    meta.put("referenceAvailable",backing?.parentFile?.let { File(it,"vocals.wav").isFile } == true)
+   meta.put("pitcherInstalled",correctionPack.available())
    meta.put("mixed",File(dir,"mix.wav").isFile)
    meta.put("delay",meta.optInt("delayMs").coerceIn(0,800)/1000.0)
    meta
@@ -446,17 +448,25 @@ class KaraokeSession private constructor(private val context:Context){
   check(file.isFile && file.length()>44) { "音轨尚未保存" }
   return file
  }
- @Synchronized fun correct(id:String):Long {
-  val meta=recordedMeta(id)
-  val timing=RecordingWorkAudio.Timing(meta.optDouble("offset",0.0),
-    meta.optDouble("rate",1.0).coerceIn(.25,3.0),meta.optInt("delayMs").coerceIn(0,800)/1000.0)
-  val destination=File(directory(id),"tuned.wav")
-  val part=File(directory(id),"tuned.wav.part")
+ fun importCorrectionPack(tree:android.net.Uri) = correctionPack.install(tree)
+ @Volatile private var correctingId:String?=null
+ fun correct(id:String, neural:Boolean = false):Long {
+  synchronized(this){
+   check(correctingId==null){"已有录音正在修音，请稍后重试"}
+   correctingId=id
+  }
   try {
-   NativeWorkAudio.correct(file(id,"voice"),audioFile(id,"reference"),timing,part)
-   check(part.renameTo(destination)) { "修音结果保存失败" }
-   return destination.lastModified()
-  } finally { part.delete() }
+   val meta=recordedMeta(id)
+   val timing=RecordingWorkAudio.Timing(meta.optDouble("offset",0.0),
+     meta.optDouble("rate",1.0).coerceIn(.25,3.0),meta.optInt("delayMs").coerceIn(0,800)/1000.0)
+   val destination=File(directory(id),"tuned.wav")
+   val part=File(directory(id),"tuned.wav.part")
+   try {
+    NativeWorkAudio.correct(file(id,"voice"),audioFile(id,"reference"),timing,part,if(neural) correctionPack.verifiedFolder() else null)
+    check(part.renameTo(destination)) { "修音结果保存失败" }
+    return destination.lastModified()
+   } finally { part.delete() }
+  } finally { synchronized(this){correctingId=null} }
  }
  fun playbackInfo(id:String):JSONObject = recordedMeta(id)
  fun workName(id:String):String = recordedMeta(id).getString("completedFile")
@@ -502,7 +512,7 @@ class KaraokeSession private constructor(private val context:Context){
    throw e
   }
  }
- @Synchronized fun remove(id:String){check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
+ @Synchronized fun remove(id:String){check(correctingId!=id){"请等这条录音修音完成"};check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
  suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO){mixLock.lock();try{
   require(voiceGain in 0.0..2.0&&musicGain in 0.0..2.0&&offsetMs in -1000..1000)
   val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());val voice=file(id,"voice");val music=File(meta.getString("accompaniment"));check(music.isFile){"伴奏文件已不可用"}
