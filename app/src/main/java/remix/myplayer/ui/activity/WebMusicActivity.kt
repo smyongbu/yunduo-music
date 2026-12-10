@@ -414,22 +414,28 @@ class ComposeActivity : BaseMusicActivity() {
             headers["Content-Range"]="bytes */$total"
             return WebResourceResponse("audio/wav",null,416,"Range Not Satisfiable",headers,ByteArrayInputStream(byteArrayOf()))
         }
-        val length=end-start+1
-        headers["Content-Length"]=length.toString()
         if (range!=null) headers["Content-Range"]="bytes $start-$end/$total"
         val input=object : java.io.InputStream() {
-            private val wav=java.io.RandomAccessFile(file,"r").apply { seek(start) }
-            private var remaining=length
+            // WebView validates Range against the full stream and skips to its start.
+            private val wav=java.io.RandomAccessFile(file,"r")
+            private fun remaining()=(end+1-wav.filePointer).coerceAtLeast(0)
             override fun read():Int {
-                if (remaining==0L) return -1
-                return wav.read().also { if (it>=0) remaining-- }
+                return if (remaining()==0L) -1 else wav.read()
             }
             override fun read(buffer:ByteArray, offset:Int, size:Int):Int {
                 if (size==0) return 0
-                if (remaining==0L) return -1
-                return wav.read(buffer,offset,minOf(size.toLong(),remaining).toInt()).also { if(it>0) remaining-=it }
+                val left=remaining()
+                return if (left==0L) -1 else wav.read(buffer,offset,minOf(size.toLong(),left).toInt())
             }
-            override fun available():Int = minOf(remaining,Int.MAX_VALUE.toLong()).toInt()
+            override fun skip(count:Long):Long {
+                val amount=count.coerceIn(0,remaining())
+                if (amount>0) wav.seek(wav.filePointer+amount)
+                return amount
+            }
+            override fun available():Int {
+                val bytes=if (wav.filePointer==0L) total else remaining()
+                return minOf(bytes,Int.MAX_VALUE.toLong()).toInt()
+            }
             override fun close() = wav.close()
         }
         return WebResourceResponse("audio/wav",null,if (range==null) 200 else 206,
