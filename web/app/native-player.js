@@ -351,24 +351,31 @@
       }
     }
   });
+  const qingtianVocalStart = 29.264;
+  function qingtianExample(song, created) {
+    if (song.title !== '晴天' || !song.artist?.includes('周杰伦') || !(song.duration > 0)) return null;
+    const stems = [song.accompanimentByModel?.[selectedModel],song.accompaniment,
+      ...Object.values(song.accompanimentByModel || {})].find(stem => stem?.vocalsUrl && stem.url);
+    if (!stems) return null;
+    return {
+      id:'preview-correction-qingtian', title:song.title, artist:song.artist, album:song.album,
+      sourceCover:song.cover, songId:song.id, sourceLyrics:song.lyric, duration:song.duration,
+      referenceUrl:stems.vocalsUrl, backingUrl:stems.url, useRealStems:true,
+      offset:0, example:'available', index:0, created
+    };
+  }
   async function openCorrectionExample() {
     setPreviewState('library');
     closeLibraryDrawer();
-    const isQingtian = track => track.title === '晴天' && track.artist?.includes('周杰伦') && track.accompanimentByModel;
-    let song;
-    try {
-      const response = await fetch('/dev-local/songs.json');
-      if (response.ok) song = (await response.json()).find(isQingtian);
-    } catch {}
-    const stems = song?.accompanimentByModel?.[selectedModel] || song?.accompaniment ||
-      Object.values(song?.accompanimentByModel || {})[0];
-    if (!stems?.vocalsUrl || !stems.url || !(song?.duration > 0)) return toast('未找到《晴天》的完整分轨');
-    await openRecording({
-      id:'preview-correction-' + Date.now(), draftId:'preview-correction-qingtian',
-      title:'晴天', artist:song?.artist || '周杰伦', album:song?.album, sourceCover:song?.cover,
-      referenceUrl:stems?.vocalsUrl, backingUrl:stems?.url, offset:0,
-      sourceLyrics:song?.lyric, songId:song?.id, useRealStems:true, duration:song.duration, example:'available', index:0, created:Date.now()
-    });
+    let sample = recordingExamples.find(row => row.useRealStems && !row.completedFile);
+    if (!sample) {
+      try {
+        const response = await fetch('/dev-local/songs.json');
+        if (response.ok) sample = (await response.json()).map(song => qingtianExample(song,Date.now())).find(Boolean);
+      } catch {}
+    }
+    if (!sample) return toast('未找到《晴天》的完整分轨');
+    await openRecording(sample);
   }
   function syncCurrentSong(){
     const library=appRoot.querySelector('#libraryPage');
@@ -877,6 +884,8 @@
     if (!songs.length) return;
     const samples = [...songs.filter(song => song.cover), ...songs.filter(song => !song.cover)];
     const now = Date.now();
+    const fullExample = songs.map(song => qingtianExample(song,now)).find(Boolean);
+    if (fullExample) recordingExamples.push(fullExample);
     const takes = [
       [0,192,'ready'], [1,238,'available'], [2,3,'unavailable'], [3,164,'ready'],
       [0,188,'available'], [4,214,'failed'], [5,1,'unavailable'], [6,273,'available'],
@@ -884,12 +893,20 @@
     ];
     takes.forEach(([slot,duration,state],index) => {
       const song = samples[slot % samples.length];
+      if (song.id === fullExample?.songId) return;
       recordingExamples.push({
         id:'preview-take-' + song.id + '-' + index, songId:song.id, title:song.title,
         duration:Math.min(duration, Math.floor(song.duration) || duration), example:state, index,
         created:now - (index * 5 * 3600 + 90) * 1000
       });
     });
+    if (fullExample) {
+      const original = songs.find(song => song.id === fullExample.songId);
+      if (original.url) recordingExamples.push({
+        ...fullExample, id:'completed-'+fullExample.id, completedFile:fullExample.title+'.mp3',
+        completedUrl:original.url, example:'ready'
+      });
+    }
     const finished = recordingExamples.filter(row => row.example === 'ready' && !row.completedFile);
     recordingExamples.push(...finished.map((row,i) => ({
       ...row, id:'completed-'+row.id, created:now-i*3600000,
@@ -1233,7 +1250,7 @@
         copy.append(takeElement('strong','take-name',grouped ? (row.work?.title || label + ' ' + takeTime(row.created)) : (row.work?.title || row.title)));
         const meta = takeElement('span','take-meta');
         const stamp = (featured || bySong ? label + ' ' : '') + takeTime(row.created);
-        meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, time(row.duration)].filter(Boolean).join(' · ');
+        meta.textContent = [grouped ? (row.work?.title ? label + ' ' + takeTime(row.created) : '') : stamp, row.useRealStems ? '整首示例' : '', time(row.duration)].filter(Boolean).join(' · ');
         copy.append(meta);
         const cue = takeElement('span','take-cue',takeActions[state]);
         cue.append(uiIcon('back'));
@@ -1313,7 +1330,7 @@
     const deck = takeElement('section','take-deck');
     const header = takeElement('header','take-heading');
     const meta = takeElement('div','take-meta',
-      recordingDate(row.created) + ' ' + takeTime(row.created) + ' · ' + time(row.duration));
+      [row.useRealStems ? '整首示例' : '',recordingDate(row.created) + ' ' + takeTime(row.created),time(row.duration)].filter(Boolean).join(' · '));
     const editor = takeElement('div','take-cover-editor');
     const toggle = button('',() => native ? changeCover('pick') : file.click());
     toggle.className = 'take-cover-toggle';
@@ -1971,6 +1988,11 @@
   }
 
   async function loadCompletedWork(row) {
+    if (row.completedUrl) {
+      const response = await fetch(row.completedUrl);
+      if (!response.ok) throw Error('读取示例作品失败');
+      return response.blob();
+    }
     const file = row.example ? previewAudioBlob(row.index,row.duration) :
       await (await import('./recorded-songs.js')).loadVoice(row.id);
     if (!file?.size) throw Error('找不到已保存的歌曲文件');
@@ -2064,7 +2086,7 @@
           const previous = row.work.trim;
           const trimmed = previous && (previous.start > 0 || previous.end < 8);
           row.work = {...row.work,fullSongTimeline:true,trim:trimmed
-            ? {start:29.264+previous.start,end:29.264+previous.end} : null};
+            ? {start:qingtianVocalStart+previous.start,end:qingtianVocalStart+previous.end} : null};
         }
         const cover=localStorage.getItem('karaoke-cover:'+key);
         if (cover) {
@@ -2141,7 +2163,7 @@
       correctionDialog.onclose = closeCorrection;
       let closeClipEditor;
       editorPlayer = recordingPlayer(playerBox, voice, duration, {
-        trim:row.work?.trim,
+        trim:row.work?.trim, initialPosition:row.useRealStems ? qingtianVocalStart : 0,
         populateLyricRow, paintLyricProgress,
         getLyrics:(listening = false) => {
           const {song,lines:originalLines} = recordingSourceLyrics(row);

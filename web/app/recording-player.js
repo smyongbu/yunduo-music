@@ -1,7 +1,7 @@
 import { vocalEnvelope } from './sing-rhythm.js';
 
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
-export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, offset = 0, rate = 1, delay = 0}) {
+export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, initialPosition = 0, offset = 0, rate = 1, delay = 0}) {
   root.className = 'take-player';
   root.innerHTML = `
     <section class="take-listen-lyrics" aria-label="试听歌词"><div></div></section>
@@ -346,6 +346,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const songTrack = key => key === 'reference' || key === 'backing';
   attach('raw',voice);
   const master = tracks.get('raw').audio;
+  if (initialPosition) {
+    master.addEventListener('loadedmetadata', () => {
+      master.currentTime = Math.min(master.duration,selection?.start ?? initialPosition);
+    }, {once:true});
+  }
   attach('reference',reference);
   attach('backing',backing);
 
