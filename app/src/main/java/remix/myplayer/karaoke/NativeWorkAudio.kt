@@ -33,12 +33,17 @@ internal object NativeWorkAudio {
     private external fun closePitcher(handle: Long)
     private external fun retunePitcher(handle: Long, voice: ShortArray, guide: ShortArray, start: Double, speed: Double): ShortArray
 
-    fun correct(voice: File, reference: File, timing: RecordingWorkAudio.Timing, target: File, modelFolder: File? = null) {
+    fun correct(
+        voice: File, reference: File, timing: RecordingWorkAudio.Timing, target: File,
+        modelFolder: File?, onProgress: (processed: Double, total: Double) -> Unit
+    ) {
         nativeLibrary
         val frames = (voice.length() - headerBytes) / frameBytes
         require(frames in (rate / 2L)..(rate * 600L)) { "修音支持 0.5 秒到 10 分钟的录音" }
         val referenceFrames = (reference.length() - headerBytes) / frameBytes
         require(referenceFrames > 0) { "参考人声为空" }
+        val totalSeconds = frames.toDouble() / rate
+        onProgress(0.0, totalSeconds)
         val block = 6 * rate
         val padding = rate / 5
         val fade = rate / 20
@@ -83,6 +88,7 @@ internal object NativeWorkAudio {
                             output.write(rendered.array())
                             overlap = corrected.copyOfRange(finishIndex, minOf(corrected.size, finishIndex + fade))
                             start = finish
+                            onProgress(start.toDouble() / rate, totalSeconds)
                         }
                         output.fd.sync()
                     }

@@ -1,4 +1,6 @@
 """开发入口的真实HTTP边界与中文资源验证，不启动图形界面。"""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import http.client
 import json
 import hashlib
@@ -46,6 +48,57 @@ class DevEntryTests(unittest.TestCase):
         status, body = response.status, response.read()
         client.close()
         return status, body
+
+    def test_diff_pitcher_reports_completed_audio_and_removes_finished_job(self):
+        job = 'c2e8695d-cfa0-4d12-9ccf-8c4ca504937f'
+        status_url = '/dev-local/diff-pitcher/progress/' + job
+        ready, advance, advanced, finish = (threading.Event() for _ in range(4))
+        audio = b'corrected wav'
+
+        def correct(command, **kwargs):
+            progress = Path(command[command.index('--progress-file') + 1])
+            ready.set()
+            if not advance.wait(5):
+                raise RuntimeError('测试未允许开始修音')
+            progress.write_text('0/48000\n12000/48000\n24000/', encoding='ascii')
+            advanced.set()
+            if not finish.wait(5):
+                raise RuntimeError('测试未允许完成修音')
+            Path(command[6]).write_bytes(audio)
+            return server_module.subprocess.CompletedProcess(command, 0)
+
+        def post():
+            with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=8)) as client:
+                client.request('POST', '/dev-local/diff-pitcher', body=b'voice', headers={
+                    'X-Karaoke-Diff-Pitcher': '1',
+                    'X-Karaoke-Reference': '/dev-fixtures/completed/vocals.wav',
+                    'X-Karaoke-Job': job,
+                })
+                response = client.getresponse()
+                return response.status, response.getheader('Content-Type'), response.read()
+
+        self.assertEqual(404, self.request(status_url)[0])
+        with (patch.object(server_module, 'pitcher_reference', return_value=Path('reference.wav')),
+              patch.object(server_module, 'pitcher_runtime', return_value=('python', 'checkout', 'weights')),
+              patch.object(server_module.subprocess, 'run', side_effect=correct),
+              ThreadPoolExecutor(max_workers=1) as pool):
+            response = pool.submit(post)
+            try:
+                self.assertTrue(ready.wait(5))
+                status, body = self.request(status_url)
+                self.assertEqual(200, status)
+                self.assertEqual({'processed': 0, 'total': None}, json.loads(body))
+                advance.set()
+                self.assertTrue(advanced.wait(5))
+                status, body = self.request(status_url)
+                self.assertEqual(200, status)
+                self.assertEqual({'processed': 0.5, 'total': 2}, json.loads(body))
+            finally:
+                advance.set()
+                finish.set()
+            self.assertEqual((200, 'audio/wav', audio), response.result(5))
+            with server_module._pitcher_lock:
+                self.assertEqual(404, self.request(status_url)[0])
 
     def test_default_entry_runs_the_android_html_directly(self):
         with urllib.request.urlopen(f'http://127.0.0.1:{self.server.server_port}/', timeout=3) as response:

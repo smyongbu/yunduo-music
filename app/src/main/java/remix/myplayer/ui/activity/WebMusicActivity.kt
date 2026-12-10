@@ -739,7 +739,11 @@ class ComposeActivity : BaseMusicActivity() {
                             karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
                         }
                         "recordCorrect" -> withContext(Dispatchers.IO) {
-                            karaoke.correct(args.getString("id"), args.optBoolean("neural",false))
+                            val recordingId = args.getString("id")
+                            karaoke.correct(recordingId, args.optBoolean("neural",false)) { processed, total ->
+                                emit("recordCorrectionProgress", JSONObject()
+                                    .put("id",recordingId).put("processed",processed).put("total",total))
+                            }
                         }
                         "recordPublish" -> withContext(Dispatchers.IO) {
                             val tags=android.util.Base64.decode(args.getString("tags"),android.util.Base64.NO_WRAP)

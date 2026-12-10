@@ -302,6 +302,7 @@
       if(event==='reply'){const p=pending.get(data.id);if(!p)return;clearTimeout(p.timer);pending.delete(data.id);data.ok?p.resolve(data.data):p.reject(new Error(data.error));}
       if(event==='library')applyLibrary(data);
       if(event==='state')applyState(data);
+      if(event==='recordCorrectionProgress')updateCorrectionProgress(data.id,data);
     },
     back(){if(!$('#libraryDrawer').hidden){closeLibraryDrawer();return}const dialog=appRoot.querySelector('.take-correct-window[open],.take-work-menu[open]') || appRoot.querySelector('dialog[open]');if(dialog){if(dialog===sheet&&sheet.classList.contains('settings-page')&&sheet.dataset.title!=='设置')$('#toolClose').click();else dialog.close();return}if(!$('#libraryPage').hidden&&native){perform('background');return}navigate('library');}
   };
@@ -918,12 +919,13 @@
     running:'修音中', original:'仅原声', mixed:'已有混音'
   };
   const correctionJobs = new Map();
-  let onRecordingChange, releaseRecordingAudio;
+  let onRecordingChange, onCorrectionProgress, releaseRecordingAudio;
   function clearRecordingAudio() {
     appRoot.querySelector('.take-work-menu[open]')?.close();
     sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
     appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
+    onCorrectionProgress = null;
     releaseRecordingAudio?.();
     releaseRecordingAudio = null;
   }
@@ -951,6 +953,17 @@
     const el = takeElement('span', 'take-badge', recordingLabels[state]);
     el.dataset.state = state;
     return el;
+  }
+  function updateCorrectionProgress(id,{processed,total}) {
+    const job = correctionJobs.get(id);
+    if (!job || !Number.isFinite(total) || total <= 0 || !Number.isFinite(processed)) return;
+    const previous = job.progress;
+    const done = Math.max(previous?.processed ?? 0,Math.min(processed,total));
+    if (previous?.processed === done && previous.total === total) return;
+    job.progress = {processed:done,total,percent:Math.min(99,Math.floor(done/total*100))};
+    onCorrectionProgress?.(id);
+    if (sheet.open && sheet.dataset.title === '排队列表' && previous?.percent !== job.progress.percent)
+      renderPreparationQueue();
   }
   function sourceSong(row) {
     if (row.songId != null) return tracks.find(s=>String(s.id)===String(row.songId)) || {};
@@ -1725,9 +1738,47 @@
     }
     return updateVersions;
   }
+  async function requestDesktopCorrection(row,voice) {
+    const id = crypto.randomUUID();
+    const controller = new AbortController();
+    let pollTimer;
+    async function poll() {
+      try {
+        const response = await fetch('/dev-local/diff-pitcher/progress/'+id,{signal:controller.signal,cache:'no-store'});
+        if (response.ok) {
+          const progress = await response.json();
+          if (!controller.signal.aborted) updateCorrectionProgress(row.id,progress);
+        }
+      } catch {
+        // A progress read can race startup or completion of the WAV request.
+      }
+      if (!controller.signal.aborted) pollTimer = setTimeout(poll,750);
+    }
+    pollTimer = setTimeout(poll,350);
+    try {
+      const response = await fetch('/dev-local/diff-pitcher', {
+        method:'POST',
+        headers:{
+          'X-Karaoke-Diff-Pitcher':'1',
+          'X-Karaoke-Job':id,
+          'X-Karaoke-Reference':row.referenceUrl,
+          'X-Karaoke-Rate':String(row.rate || 1),
+          'X-Karaoke-Offset':String(Math.max(0,(row.offset || 0) - (row.delay || 0) * (row.rate || 1)))
+        },
+        body:voice
+      });
+      if (response.status === 409) throw Error('已有录音正在修音，请稍后重试。');
+      if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav')
+        throw Error('请检查参考人声、录音时长和本机推理环境后重试。');
+      return await response.blob();
+    } finally {
+      controller.abort();
+      clearTimeout(pollTimer);
+    }
+  }
   async function runTakeCorrection(row, voice, store, neural = false) {
     if (correctionJobs.has(row.id)) return;
-    correctionJobs.set(row.id, row);
+    correctionJobs.set(row.id, {row});
     renderPreparationQueue();
     onRecordingChange?.(row.id, {});
     let changes, corrected;
@@ -1737,24 +1788,16 @@
         changes = {correctionVersion, hasCorrection:true, correctionError:''};
         corrected = recordingAudio({...row,correctionVersion},'tuned');
       } else if (row.example) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        for (let step = 1; step <= 10; step++) {
+          await new Promise(resolve => setTimeout(resolve,200));
+          updateCorrectionProgress(row.id,{processed:step,total:10});
+        }
         corrected = row.useRealStems && row.referenceUrl ? voice : previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
-        row.example = 'ready';
+        changes = {example:'ready',hasCorrection:true,correctionError:''};
       } else {
-        const response = await fetch('/dev-local/diff-pitcher', {
-          method:'POST',
-          headers:{
-            'X-Karaoke-Diff-Pitcher':'1',
-            'X-Karaoke-Reference':row.referenceUrl,
-            'X-Karaoke-Rate':String(row.rate || 1),
-            'X-Karaoke-Offset':String(Math.max(0,(row.offset || 0) - (row.delay || 0) * (row.rate || 1)))
-          },
-          body:voice
-        });
-        if (response.status === 409) throw Error('已有录音正在修音，请稍后重试。');
-        if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav')
-          throw Error('请检查参考人声、录音时长和本机推理环境后重试。');
-        corrected = await response.blob();
+        corrected = await requestDesktopCorrection(row,voice);
+        const total = correctionJobs.get(row.id).progress?.total ?? row.duration;
+        updateCorrectionProgress(row.id,{processed:total,total});
         await store.saveCorrection(row.id, corrected);
       }
       changes ??= {hasCorrection:true, correctionError:''};
@@ -2240,10 +2283,20 @@
       const statusHead = takeElement('div','take-status-head');
       statusHead.append(takeElement('h3','',native ? '自动修音' : 'AI 人声修音'),takeBadge(row));
       const message = takeElement('p','take-description');
+      const progressArea = takeElement('div','take-correct-progress');
+      const progressLabel = takeElement('span','');
+      const progressValue = takeElement('span','take-correct-percent');
+      const progressBar = document.createElement('progress');
+      progressBar.max = 100;
+      progressBar.setAttribute('aria-label',row.example ? '演示修音进度' : '修音进度');
+      const progressHeader = takeElement('div','take-correct-progress-label');
+      progressHeader.append(progressLabel,progressValue);
+      progressArea.append(progressHeader,progressBar);
       panel.setAttribute('aria-live','polite');
+      progressArea.setAttribute('aria-live','off');
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
-      panel.append(statusHead,message,run);
+      panel.append(statusHead,message,progressArea,run);
       const neuralRun = native && row.pitcherInstalled ? button('Diff-Pitcher 模型修音', () => runTakeCorrection(row,voice,store,true)) : null;
       if (neuralRun) panel.append(neuralRun);
       const closeButton = button('×',()=>correctionDialog.close());
@@ -2301,12 +2354,27 @@
       const exportTuned = action(more,'导出修音版 WAV', () => native
         ? perform('recordExport',{id:row.id,kind:'tuned'})
         : download(row.title + ' - 修音.wav',corrected));
-      const repeat = action(more,'重新修音', () => {
-        if (native && row.pitcherInstalled) showCorrection();
-        else runTakeCorrection(row,voice,store);
-      });
+      const repeat = action(more,'重新修音',showCorrection);
+      let completedHere = false;
+      function refreshProgress() {
+        const state = takeState(row);
+        const running = state === 'running';
+        const complete = state === 'ready' && completedHere;
+        progressArea.hidden = !running && !complete;
+        if (progressArea.hidden) return;
+        const progress = correctionJobs.get(row.id)?.progress;
+        const percent = complete ? 100 : progress?.percent ?? (row.example ? 0 : null);
+        if (percent === null) progressBar.removeAttribute('value');
+        else progressBar.value = percent;
+        progressValue.textContent = percent === null ? '' : percent+'%';
+        progressLabel.textContent = row.example ? '演示进度' :
+          complete ? '已保存' : !progress ? '准备修音…' :
+            progress.processed === progress.total ? '正在保存…' :
+              '已处理 '+time(progress.processed)+' / '+time(progress.total);
+      }
       function refresh() {
         const state = takeState(row);
+        const startFocused = document.activeElement === run || document.activeElement === neuralRun;
         panel.dataset.state = state;
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
@@ -2320,20 +2388,29 @@
         };
         message.textContent = descriptions[state];
         if (neuralRun) neuralRun.hidden = !canCorrect(row) || state === 'running';
-        run.hidden = !canCorrect(row) || (!['available','failed'].includes(state) && !(neuralRun && state === 'ready'));
-        run.textContent = state === 'failed' ? '重试修音' : neuralRun ? '快速修音（WORLD）' : '一键修音';
+        run.hidden = !canCorrect(row) || !['available','failed','ready'].includes(state);
+        if (state === 'running' && correctionDialog.open && startFocused) closeButton.focus();
+        run.textContent = state === 'failed' ? '重试修音' : neuralRun ? '快速修音（WORLD）' : state === 'ready' ? '重新修音' : '一键修音';
         exportTuned.hidden = !corrected;
-        repeat.hidden = !canCorrect(row) || state !== 'ready';
+        repeat.hidden = !canCorrect(row) || (state !== 'running' && !corrected);
+        repeat.textContent = state === 'running' ? '查看修音进度' : '重新修音';
         remove.disabled = state === 'running';
+        refreshProgress();
       }
       refresh();
       if (native) addNativeMixTools(more,row,versions,updateVersions);
       onRecordingChange = (id, changes, result) => {
         if (id !== row.id) return;
         Object.assign(row,changes);
-        if (result) { corrected = result; editorPlayer.setCorrection(result); updateVersions(versions()); }
+        if (result) {
+          completedHere = true;
+          corrected = result;
+          editorPlayer.setCorrection(result);
+          updateVersions(versions());
+        }
         refresh();
       };
+      onCorrectionProgress = id => { if (id === row.id) refreshProgress(); };
     } catch { if (playerBox.isConnected && sheet.open) playerBox.textContent = '录音读取失败，请返回后重试。'; }
   }
   function addNativeMixTools(more, row, versions, updateVersions) {
@@ -2980,9 +3057,9 @@
       tasks.push({id:existingLyrics.songId,title:songTitle(existingLyrics),kind:'lyrics',lyricsOnly:true,controllable:true,
         state:held?'held':'running',detail:existingLyrics.message});
     }
-    for (const [kind,jobs] of [['lyrics',lyricJobs],['correction',correctionJobs]]) {
-      for (const song of jobs.values()) tasks.push({id:song.id, title:song.title, media:song, kind, state:'running', simulated:!!song.example});
-    }
+    for (const song of lyricJobs.values()) tasks.push({id:song.id,title:song.title,media:song,kind:'lyrics',state:'running',simulated:!!song.example});
+    for (const {row,progress} of correctionJobs.values())
+      tasks.push({id:row.id,title:row.title,media:row,kind:'correction',state:'running',simulated:!!row.example,percent:progress?.percent});
     for (const song of waiting) tasks.push({id:song.songId ?? song.id, title:songTitle(song), kind:'separation', state:'waiting', simulated:!native});
     return tasks;
   }
@@ -3099,7 +3176,7 @@
             const ring = takeElement('span','queue-progress-ring',task.percent+'%');
             ring.style.setProperty('--queue-progress',task.percent+'%');
             ring.setAttribute('role','progressbar');
-            ring.setAttribute('aria-label',name.textContent+'K歌素材准备进度');
+            ring.setAttribute('aria-label',name.textContent+(recording?'修音进度':'K歌素材准备进度'));
             ring.setAttribute('aria-valuenow',String(task.percent));
             controls.append(ring);
           }

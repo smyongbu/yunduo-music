@@ -1658,6 +1658,10 @@
 .take-correct-window .take-badge {color:inherit;opacity:.7;font-size:.78rem}
 #phoneApp .take-correct-close {position:absolute;right:5px;top:7px;width:48px;height:48px;border:0;background:transparent;color:inherit;font-size:24px}
 .take-correct-window .take-description {margin:12px 0 18px;font-size:.9rem;line-height:1.5;opacity:.82}
+.take-correct-progress {margin:0 0 14px}
+.take-correct-progress-label {display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:.85rem}
+.take-correct-percent {font-variant-numeric:tabular-nums;font-weight:600}
+.take-correct-progress progress {display:block;width:100%;height:7px;accent-color:#aaa0f2}
 #phoneApp .take-correct-window .take-run {width:100%;min-height:48px;border:0;border-radius:12px;background:#dcd9ff;color:#211d35;font-weight:600}
 #phoneApp .take-correct-shade .take-lyrics-window[open] {
   display:flex;flex-direction:column;height:auto;max-height:78%;padding:0;overflow:hidden;

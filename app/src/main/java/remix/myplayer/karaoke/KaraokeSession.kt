@@ -478,7 +478,7 @@ class KaraokeSession private constructor(private val context:Context){
  }
  fun importCorrectionPack(tree:android.net.Uri) = correctionPack.install(tree)
  @Volatile private var correctingId:String?=null
- fun correct(id:String, neural:Boolean = false):Long {
+ fun correct(id:String, neural:Boolean, onProgress:(processed:Double,total:Double)->Unit):Long {
   synchronized(this){
    check(correctingId==null){"已有录音正在修音，请稍后重试"}
    correctingId=id
@@ -490,7 +490,10 @@ class KaraokeSession private constructor(private val context:Context){
    val destination=File(directory(id),"tuned.wav")
    val part=File(directory(id),"tuned.wav.part")
    try {
-    NativeWorkAudio.correct(file(id,"voice"),audioFile(id,"reference"),timing,part,if(neural) correctionPack.verifiedFolder() else null)
+    NativeWorkAudio.correct(
+     file(id,"voice"),audioFile(id,"reference"),timing,part,
+     if(neural) correctionPack.verifiedFolder() else null,onProgress
+    )
     check(part.renameTo(destination)) { "修音结果保存失败" }
     return destination.lastModified()
    } finally { part.delete() }

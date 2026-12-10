@@ -1,5 +1,6 @@
 """同一套正式前端的手机外壳浏览入口；只监听本机，不提供任意文件读取。"""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import hashlib
@@ -16,10 +17,10 @@ import shutil
 import math
 if __name__ == '__main__':
     from pitch_reference import reference
-    from diff_pitcher import REVISION as PITCHER_REVISION
+    from diff_pitcher import RATE as PITCHER_RATE, REVISION as PITCHER_REVISION
 else:
     from tools.pitch_reference import reference
-    from tools.diff_pitcher import REVISION as PITCHER_REVISION
+    from tools.diff_pitcher import RATE as PITCHER_RATE, REVISION as PITCHER_REVISION
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -33,6 +34,39 @@ QINGTIAN_AUDIO = r'/dev-local/qingtian-stems/(?:' + '|'.join(QINGTIAN_MODELS) + 
 _sample_checks = {}
 _lyrics_lock = threading.Lock()
 _pitcher_lock = threading.Lock()
+_pitcher_jobs_lock = threading.Lock()
+_pitcher_jobs = {}
+_PITCHER_JOB_ID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+
+
+@contextmanager
+def track_pitcher_progress(job_id, folder):
+    if job_id is None:
+        yield None
+        return
+    path = folder / 'progress'
+    path.touch()
+    with _pitcher_jobs_lock:
+        _pitcher_jobs[job_id] = path
+    try:
+        yield path
+    finally:
+        # End all reads before the enclosing temporary directory is removed.
+        with _pitcher_jobs_lock:
+            _pitcher_jobs.pop(job_id, None)
+
+
+def pitcher_progress(job_id):
+    with _pitcher_jobs_lock:
+        path = _pitcher_jobs.get(job_id)
+        if path is None:
+            return None
+        lines = path.read_text(encoding='ascii').split('\n')
+    # Ignore an unfinished line while the worker is publishing its latest block.
+    if len(lines) == 1:
+        return {'processed': 0, 'total': None}
+    processed, total = map(int, lines[-2].split('/'))
+    return {'processed': processed / PITCHER_RATE, 'total': total / PITCHER_RATE}
 
 
 def pitcher_runtime():
@@ -213,6 +247,9 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('Content-Length', 0))
             offset = float(self.headers.get('X-Karaoke-Offset', 0))
             rate = float(self.headers.get('X-Karaoke-Rate', 1))
+            job_id = self.headers.get('X-Karaoke-Job')
+            if job_id is not None and not re.fullmatch(_PITCHER_JOB_ID, job_id):
+                raise ValueError()
             if not 0 < length <= 32 * 1024 * 1024 or not math.isfinite(offset) or not 0 <= offset < 7200 or not 0.5 <= rate <= 2:
                 raise ValueError()
             stem = pitcher_reference(self.headers.get('X-Karaoke-Reference', ''))
@@ -224,8 +261,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             python, checkout, weights = pitcher_runtime()
-            with tempfile.TemporaryDirectory(prefix='karaoke-diff-pitcher-') as tmp:
-                voice, output = Path(tmp) / 'voice', Path(tmp) / 'corrected.wav'
+            with (tempfile.TemporaryDirectory(prefix='karaoke-diff-pitcher-') as tmp,
+                  track_pitcher_progress(job_id, Path(tmp)) as progress):
+                folder = Path(tmp)
+                voice, output = folder / 'voice', folder / 'corrected.wav'
+                command = [str(python), '-X', 'utf8', str(ROOT / 'tools/diff_pitcher.py'),
+                           str(voice), str(stem), str(output), str(checkout),
+                           str(weights), '--offset', str(offset), '--rate', str(rate)]
+                if progress is not None:
+                    command += ['--progress-file', str(progress)]
                 with voice.open('wb') as target:
                     remaining = length
                     while remaining:
@@ -234,10 +278,7 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError('录音上传不完整')
                         target.write(chunk)
                         remaining -= len(chunk)
-                result = subprocess.run([str(python), '-X', 'utf8', str(ROOT / 'tools/diff_pitcher.py'),
-                                         str(voice), str(stem), str(output), str(checkout),
-                                         str(weights), '--offset', str(offset), '--rate', str(rate)],
-                                        capture_output=True, timeout=3600)
+                result = subprocess.run(command, capture_output=True, timeout=3600)
                 if result.returncode:
                     logging.error('Diff-Pitcher 运行失败：%s',
                                   result.stderr.decode('utf-8', errors='replace')[-5000:])
@@ -271,6 +312,12 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if route in ("/preview-archive", "/打开预览.html"):
                 data, mime = shell(), "text/html"
+            elif match := re.fullmatch(r'/dev-local/diff-pitcher/progress/(' + _PITCHER_JOB_ID + r')', route):
+                progress = pitcher_progress(match[1])
+                if progress is None:
+                    self.send_error(404)
+                    return
+                data, mime = json.dumps(progress).encode('utf-8'), 'application/json'
             elif route == '/dev-local/separation-comparison.html':
                 data, mime = (ROOT / 'tools/separation-comparison.html').read_bytes(), 'text/html'
             elif re.fullmatch(r'/dev-local/separation-comparison/(?:original|(?:spleeter|uvr|demucs)-(?:vocals|accompaniment))[.]wav', route):

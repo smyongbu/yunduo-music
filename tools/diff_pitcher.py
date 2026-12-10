@@ -11,7 +11,7 @@ HOP = 256
 REVISION = '704569e1c55d472c0c2e2410c916dcabae278b9c'
 
 
-def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0):
+def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0, progress_file=None):
     import librosa
     import numpy as np
     import pyworld
@@ -53,6 +53,16 @@ def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0):
     singing = decode(voice, duration=601, audio_format=audio_format)
     if not RATE // 2 <= len(singing) <= 600 * RATE or not np.isfinite(singing).all():
         raise ValueError('录音时长须在 0.5 秒到 10 分钟之间')
+
+    def report_progress(written):
+        line = f'{written}/{len(singing)}'
+        if progress_file is not None:
+            with progress_file.open('a', encoding='ascii') as progress:
+                progress.write(line + '\n')
+        print(line, flush=True)
+
+    if progress_file is not None:
+        report_progress(0)
     guide = decode(reference, offset, len(singing) / RATE, rate)
     if len(guide) < RATE // 2 or not np.isfinite(guide).all():
         raise ValueError('本次演唱缺少可用的参考人声')
@@ -124,7 +134,7 @@ def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0):
                 raise ValueError('修音结果无效')
             target.write(np.clip(clip, -1, 1))
             written += len(clip)
-            print(f'{written}/{len(singing)}', flush=True)
+            report_progress(written)
 
 
 if __name__ == '__main__':
@@ -133,4 +143,5 @@ if __name__ == '__main__':
         parser.add_argument(name, type=Path)
     parser.add_argument('--offset', type=float, default=0)
     parser.add_argument('--rate', type=float, default=1)
+    parser.add_argument('--progress-file', type=Path)
     correct(**vars(parser.parse_args()))
