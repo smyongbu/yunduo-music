@@ -3259,7 +3259,7 @@
   }
   const settingsCategories=[
     ['common','常规','常规功能与语言','tune'],['play','播放','播放方式与音频焦点','play'],
-    ['remote','播放远程音乐','连接 Navidrome、WebDAV 或 SMB','server'],['library','曲库','曲库展示与排序方式','library'],
+    ['remote','播放远程音乐','连接 Navidrome','server'],['library','曲库','曲库展示与排序方式','library'],
     ['playing','播放界面','播放界面布局、封面显示与下载','screen'],
     ['lyric','歌词','桌面歌词、状态栏歌词与歌词来源','lyric'],
     ['notification','通知栏','媒体通知样式与背景','notification'],
@@ -3646,28 +3646,7 @@
   }
   function showRemote(){
     const body=settingsPage('播放远程音乐',appSettings);
-    const url=input(body,'WebDAV HTTPS 地址','','url'),user=input(body,'账号'),password=input(body,'密码','','password');
-    async function browse(target,accountId){
-      const args={url:target,user:user.value,password:password.value};
-      const rows=await perform(accountId?'remoteBrowseSaved':'remoteList',accountId?{id:accountId,url:target}:args);if(!rows)return;
-      const b=settingsPage('远程目录',showRemote,'返回远程音乐');
-      const origin = new URL(target).origin;
-      const items=rows.flatMap(row=>{
-        try {
-          const path=new URL(row.path,target);
-          if(path.origin!==origin || (!row.directory && !/\.(?:mp3|flac|wav|m4a|aac|ogg|oga|opus|wma|aiff?|ape|alac|amr|wv|dsf|dff|mka)$/i.test(row.name))) return [];
-          return [{row,path:path.href}];
-        } catch { return []; }
-      });
-      if (!items.length) info(b,'这个文件夹没有可播放的音频。');
-      items.forEach(({row,path})=>action(b,(row.directory?'文件夹：':'音频：')+row.name,()=>
-        row.directory ? browse(path,accountId) :
-          playRemoteTrack(accountId?'remotePlaySaved':'remotePlay',accountId?{id:accountId,url:path,title:row.name}:{...args,url:path,title:row.name})
-      ));
-    }
-    action(body,'连接并列出文件',()=>browse(url.value));action(body,'连接 SMB 共享',smbSheet);action(body,'连接 Navidrome',navidromeEntry);
-    action(body,'保存连接',async()=>{const b=settingsPage('保存连接',showRemote,'返回远程音乐');const name=input(b,'连接名称','我的网盘');action(b,'保存',async()=>{if(name.value.trim()&&await perform('remoteSave',{name:name.value.trim(),url:url.value,user:user.value,password:password.value})!==null){sheet.close();toast('已保存连接')}})});
-    if(native)perform('remoteAccounts').then(accounts=>{if(accounts&&body.contains(url))accounts.forEach(a=>action(body,a.name,()=>browse(a.url,a.id)))});
+    action(body,'连接 Navidrome',navidromeEntry);
   }
 
 
@@ -3759,15 +3738,6 @@
     }
   }
 
-  function smbSheet(){
-    const b=settingsPage('SMB 网络共享',showRemote,'返回远程音乐'),server=input(b,'服务器','smb://'),share=input(b,'共享名'),domain=input(b,'域（可留空）'),user=input(b,'账号'),password=input(b,'密码','','password');
-    async function browse(path){const args={server:server.value,share:share.value,domain:domain.value,user:user.value,password:password.value};if(path)args.path=path;const rows=await perform('smbList',args);if(!rows)return;const pane=settingsPage('共享目录',smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browse(row.path):playRemoteTrack('smbPlay',{...args,path:row.path,title:row.name})))}
-    action(b,'连接',()=>browse());
-    action(b,'保存连接',()=>{const form=settingsPage('保存共享连接',smbSheet,'返回 SMB 连接页');const name=input(form,'连接名称','我的共享');action(form,'保存',()=>perform('smbSave',{name:name.value,server:server.value,share:share.value,domain:domain.value,user:user.value,password:password.value}))});
-    if(native)perform('smbAccounts').then(accounts=>{if(accounts&&b.contains(server))accounts.forEach(account=>action(b,account.name,()=>browseSaved(account,account.root)))});
-    async function browseSaved(account,path){const rows=await perform('smbSavedList',{id:account.id,path});if(!rows)return;const pane=settingsPage(account.name,smbSheet,'返回 SMB 连接页');rows.forEach(row=>action(pane,(row.directory?'文件夹：':'音频：')+row.name,()=>row.directory?browseSaved(account,row.path):playRemoteTrack('smbSavedPlay',{id:account.id,path:row.path,title:row.name})))}
-
-  }
   function pickFiles(accept,callback,multiple=false){if(native){perform('importText').then(text=>{if(text!==null)Promise.resolve(callback([{name:accept.includes('lrc')?'歌词.lrc':'导入歌单.m3u',text:async()=>text}])).catch(e=>toast(e.message))});return}const picker=document.createElement('input');picker.type='file';picker.accept=accept;picker.multiple=multiple;picker.hidden=true;appRoot.append(picker);picker.onchange=()=>{Promise.resolve(callback(Array.from(picker.files||[]))).catch(e=>toast(e.message)).finally(()=>picker.remove())};picker.addEventListener('cancel',()=>picker.remove(),{once:true});picker.click();}
   async function importFiles(files) {
     const {fileTags}=await import('./song-file-tags.js');
