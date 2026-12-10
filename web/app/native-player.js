@@ -2379,14 +2379,13 @@
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           ready:row.example ? '示例试听已就绪，真实录音可使用修音模型。' : '修音已完成，可以切换原声和修音版试听。',
-          available:native ? '在手机上按原唱音高修正录音，处理后可对比原声和修音版。' :
-            row.example ? '此示例演示修音操作。要听模型效果，请打开自己的录音。' : '跟着原唱自动调准音高，完成后可以对比试听。',
           running:native ? '正在手机上修音，可返回列表。请保持应用运行。' :
             row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
           failed:row.correctionError || '上次修音未完成，可以重试。',
           unavailable:'录制时缺少参考人声。'
         };
-        message.textContent = descriptions[state];
+        message.textContent = descriptions[state] ?? '';
+        message.hidden = !message.textContent;
         if (neuralRun) neuralRun.hidden = !canCorrect(row) || state === 'running';
         run.hidden = !canCorrect(row) || !['available','failed','ready'].includes(state);
         if (state === 'running' && correctionDialog.open && startFocused) closeButton.focus();
