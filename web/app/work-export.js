@@ -1,4 +1,6 @@
 // 作品使用 PCM WAV，LIST 兼容普通播放器，ID3 保存 Unicode 标签和封面。
+import { recordingTiming } from './recording-timing.js';
+
 const utf8 = new TextEncoder();
 function bytes(...parts) {
   const out = new Uint8Array(parts.reduce((n,p) => n + p.length,0));
@@ -70,7 +72,8 @@ export async function renderWave(voice,backingUrl,row,tags,trim) {
       if (offset<buffer.duration) node.start(Math.max(0,-offset/speed),Math.max(0,offset));
     }
     add(audio,begin,1,.85);
-    add(backing,(row.offset || 0)+(begin-delay)*(row.rate || 1),row.rate || 1,.45);
+    const timeline = recordingTiming({...row,delay});
+    add(backing,timeline.songTime(begin),timeline.rate,.45);
     audio=await ctx.startRendering();
     startFrame=0;
     frameCount=audio.length;

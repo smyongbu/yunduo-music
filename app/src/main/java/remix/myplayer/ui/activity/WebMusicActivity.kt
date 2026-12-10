@@ -42,6 +42,7 @@ import remix.myplayer.lyric.provider.EmbeddedProvider
 import remix.myplayer.helper.EQHelper
 import remix.myplayer.helper.SleepTimer
 import remix.myplayer.lyric.LyricManager
+import remix.myplayer.lyric.LyricLine
 import remix.myplayer.karaoke.KaraokeTakePreview
 import remix.myplayer.lyric.PerWordLyricLine
 import remix.myplayer.lyric.provider.ILyricsProvider
@@ -496,13 +497,16 @@ class ComposeActivity : BaseMusicActivity() {
             put("karaokePreview",takePreview.snapshot())
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
             put("lyricOffset", lyrics.offset / 1000.0)
-            put("lyric", JSONArray(lyrics.lyrics.orEmpty().map {
-                val line = JSONObject().put("time", it.time / 1000.0).put("text", it.content).put("translation", it.translation)
-                if (it is PerWordLyricLine) line.put("words", JSONArray(it.words.map { word -> JSONObject().put("time", word.time / 1000.0).put("text", word.content) }))
-                line
-            }))
+            put("lyric", lyricJson(lyrics.lyrics.orEmpty()))
         }
     }
+    private fun lyricJson(lines: List<LyricLine>) = JSONArray(lines.map { cue ->
+        JSONObject().put("time", cue.time / 1000.0).put("text", cue.content).put("translation", cue.translation).apply {
+            if (cue is PerWordLyricLine) put("words", JSONArray(cue.words.map { word ->
+                JSONObject().put("time", word.time / 1000.0).put("text", word.content)
+            }))
+        }
+    })
     private fun restoreKaraokeTrack(track:Song) {
         if (track.id==restoringKaraokeId || track.id in karaokeTracks || !track.data.endsWith("/accompaniment.wav")) return
         restoringKaraokeId=track.id
@@ -535,7 +539,7 @@ class ComposeActivity : BaseMusicActivity() {
         }
         emit("library", data); return data
     }
-    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original)){
+    private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original),autoplay:Boolean = true){
         require(kind in setOf("original","accompaniment")){"音轨类型无效"}
         val service=MusicServiceRemote.service?:error("播放服务尚未就绪")
         val guideFiles = mutableMapOf<String, File>()
@@ -555,8 +559,12 @@ class ComposeActivity : BaseMusicActivity() {
         karaokeVocalFiles=guideFiles.mapKeys{it.key.toLong()}
         analyzedSongId=null
         service.playback.setKaraokeGuideFiles(guideFiles, karaokeGuideGain)
-        service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
-        if(position>0)service.playback.seek(position)
+        if (autoplay) {
+            service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
+            if(position>0)service.playback.seek(position)
+        } else {
+            service.setPlayQueue(items)
+        }
     }
     private fun startLiveFeedback(songId:Long) {
         check(MusicStateSource.currentPlaybackUiState.song.id==songId && generatedSources.containsKey(songId)){"请先开始演唱"}
@@ -575,21 +583,28 @@ class ComposeActivity : BaseMusicActivity() {
         livePermissionSong=null
         karaoke.stopLive()?.join()
         check(!karaoke.isRecording()){"已有录音任务"}
-        val position=MusicStateSource.currentProgressState.position
+        val playback=MusicServiceRemote.service?.playback ?: error("播放服务尚未就绪")
+        val current=playback.currentSong ?: error("尚未选择录音曲目")
         val file=withContext(Dispatchers.IO){separation.accompaniment(original)}
-        if(karaokeTracks[MusicStateSource.currentPlaybackUiState.song.id]!="accompaniment") {
-            playKaraoke(original,"accompaniment",position)
+        check(playback.currentSong?.id==current.id){"录音曲目已切换，请重试"}
+        playback.pause()
+        val position=playback.position
+        val lyricSnapshot=lyrics.lyrics.orEmpty()
+        val lyricOffset=lyrics.offset
+        if(karaokeTracks[current.id]!="accompaniment") {
+            playKaraoke(original,"accompaniment",position,autoplay=false)
         }
-        MusicServiceRemote.service?.playback?.pause()
-        val lyricTimes=lyrics.lyrics.orEmpty().map{(it.time-lyrics.offset)/1000.0}
+        val recordingTrack=playback.currentSong ?: error("录音伴奏不可用")
+        check(karaokeTracks[recordingTrack.id]=="accompaniment"){"录音伴奏不可用"}
+        val lyricTimes=lyricSnapshot.map{(it.time-lyricOffset)/1000.0}
         val source=JSONObject().put("artist",original.artist).put("album",original.album).put("genre",original.genre)
-            .put("sourceLyrics",JSONArray(lyrics.lyrics.orEmpty().zip(lyricTimes).map { (line,time) ->
-                JSONObject().put("time",time).put("text",line.content).put("translation",line.translation)
-            }))
+            .put("sourceLyrics",lyricJson(lyricSnapshot)).put("sourceLyricOffset",-lyricOffset/1000.0)
         if(original.isLocal()) source.put("sourceCover","$origin/cover/${original.id}")
-        val speed=MusicStateSource.currentPlaybackUiState.speed.toDouble()
+        val speed=playback.speed.toDouble()
         val id=karaoke.reserve(original.id.toString(),original.title,file,position/1000.0,lyricTimes,source,speed)
-        try{androidx.core.content.ContextCompat.startForegroundService(this,Intent(this,remix.myplayer.karaoke.RecordingService::class.java).putExtra("id",id).putExtra("position",position))}catch(e:Throwable){karaoke.failStart(e.message?:"录音服务启动失败");throw e}
+        val request=Intent(this,remix.myplayer.karaoke.RecordingService::class.java)
+            .putExtra("id",id).putExtra("position",position).putExtra("trackId",recordingTrack.id)
+        try{androidx.core.content.ContextCompat.startForegroundService(this,request)}catch(e:Throwable){karaoke.failStart(e.message?:"录音服务启动失败");throw e}
     }
     private suspend fun lyricOriginal():Song {
         val song=MusicStateSource.currentPlaybackUiState.song

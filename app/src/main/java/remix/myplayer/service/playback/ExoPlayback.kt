@@ -425,6 +425,24 @@ class ExoPlayback(
     player.setPauseAtEndOfMediaItems(enabled)
   }
 
+  internal fun onRecordingPlaybackInterrupted(stop: () -> Unit): () -> Unit {
+    val listener = object : Player.Listener {
+      override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying) stop()
+      }
+
+      override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int
+      ) = stop()
+
+      override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = stop()
+    }
+    player.addListener(listener)
+    return { player.removeListener(listener) }
+  }
+
   override fun release() {
     karaokeGuide.release()
     player.release()

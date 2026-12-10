@@ -1009,6 +1009,7 @@
   color:transparent;background:linear-gradient(to right,var(--lyric-blue) var(--lyric-fill),var(--lyric-active,#f5f7fb) var(--lyric-fill));
   background-clip:text;-webkit-background-clip:text;transition:--lyric-fill .16s linear;
 }
+#phoneApp .take-listen-lyrics .current span{transition:none}
 #phoneApp #musicPage .music-transport {
   grid-area: 6/1;
   translate: 0 -22px;

@@ -107,8 +107,9 @@ export function setupComparison(settings, audio, notify, effects) {
     if (!window.MediaRecorder) { notify('当前浏览器不支持录后试听'); return; }
     try {
       const recorder = new MediaRecorder(stream);
-      const session = {recorder, chunks:[], url:audio.currentSrc, position:audio.currentTime,
-        rate:audio.playbackRate, delay:Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0)/1000,
+      const timing = {position:audio.currentTime, rate:audio.playbackRate,
+        delay:Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0))/1000};
+      const session = {recorder, chunks:[], url:audio.currentSrc, ...timing,
         version, keep:false};
       recorder.ondataavailable = ({data}) => { if (data.size) session.chunks.push(data); };
       const created = Date.now();
@@ -133,6 +134,7 @@ export function setupComparison(settings, audio, notify, effects) {
       };
       recorder.start(1000);
       capture = session;
+      return timing;
     } catch { notify('无法录制试听音频'); }
   }
   function finish(keep) {
@@ -209,9 +211,13 @@ export function setupComparison(settings, audio, notify, effects) {
   enhanced.onclick = () => play(1);
   stopButton.onclick = stopPlayback;
   audio.addEventListener('play',stopPlayback);
-  audio.addEventListener('pause',()=>{if(capture?.recorder.state==='recording')capture.recorder.pause();});
-  audio.addEventListener('playing',()=>{if(capture?.recorder.state==='paused')capture.recorder.resume();});
-  audio.addEventListener('seeking',()=>{if(capture){finish(false);notify('跳转后本段试听已重置');}});
-  audio.addEventListener('ratechange',()=>{if(capture){finish(false);notify('变速后本段试听已重置');}});
+  function holdCapture() {
+    if (capture?.recorder.state === 'recording') capture.recorder.pause();
+  }
+  audio.addEventListener('pause',holdCapture);
+  audio.addEventListener('waiting',holdCapture);
+  audio.addEventListener('playing',()=>{
+    if (capture?.recorder.state === 'paused' && !audio.paused && !audio.seeking) capture.recorder.resume();
+  });
   return {start,finish,clear,refresh};
 }

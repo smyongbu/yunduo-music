@@ -38,6 +38,22 @@ class RecordingWorkAudioTest {
         assertArrayEquals(shortArrayOf(3550,4450,850,850,850,850),ShortArray(6) { data.getShort(44+2*it) })
     }
 
+    @Test fun discardsMicrophoneFramesCapturedBeforeTheAccompanimentStarts() {
+        val clock = RecordingWorkAudio.PlaybackClock(12.1125, 1.5, 1_000_000_000)
+        assertEquals(2205, clock.startOfCapture(12.0, 800_000_000, 2205).skip)
+
+        val first = clock.startOfCapture(12.0, 900_000_000, 2205)
+        assertEquals(1103, first.skip)
+        assertEquals(12.0 + 0.5 * 1.5 / 44100, first.position, 1e-9)
+    }
+
+    @Test fun preservesTheActualPlaybackPositionWhenRecordingBeginsAfterTheSeek() {
+        val clock = RecordingWorkAudio.PlaybackClock(12.1125, 1.5, 1_000_000_000)
+        val first = clock.startOfCapture(12.0, 950_000_000, 2205)
+        assertEquals(0, first.skip)
+        assertEquals(12.0375, first.position, 1e-9)
+    }
+
     private fun wave(name:String, pcm:ShortArray):File = folder.newFile(name).apply {
         RandomAccessFile(this,"rw").use { file ->
             AudioFiles.wavHeader(file,pcm.size.toLong()/2)

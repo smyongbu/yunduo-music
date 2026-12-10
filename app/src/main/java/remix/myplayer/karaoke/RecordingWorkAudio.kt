@@ -4,6 +4,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
@@ -16,6 +17,16 @@ internal object RecordingWorkAudio {
 
     data class Timing(val offset:Double, val rate:Double, val delay:Double)
     data class Trim(val start:Double, val end:Double)
+
+    data class PlaybackClock(val position: Double, val rate: Double, val nanoTime: Long) {
+        fun startOfCapture(start: Double, firstSampleNanos: Long, count: Int): CaptureStart {
+            val firstPosition = position + (firstSampleNanos - nanoTime) / 1e9 * rate
+            val skip = ceil((start - firstPosition) * sampleRate / rate).toInt().coerceIn(0, count)
+            return CaptureStart(skip, firstPosition + skip.toDouble() / sampleRate * rate)
+        }
+    }
+
+    data class CaptureStart(val skip: Int, val position: Double)
 
     fun write(voice: File, backing: File?, timing: Timing, trim: Trim?, tags: ByteArray, target: File): Long {
         val voiceFrames = (voice.length() - headerBytes) / frameBytes

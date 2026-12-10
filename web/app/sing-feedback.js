@@ -42,7 +42,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
   room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
   const comparison=setupComparison(settings,audio,showRecordingNotice,()=>({tone,reverb:Number(room.value)/100}));
-  let monitor, warmth, clarity, compressor, wet, delayMs=0;
+  let monitor, warmth, clarity, compressor, wet;
   function updateEffects(){
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
     settings.querySelector('output').textContent=room.value+'%';
@@ -226,7 +226,6 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }
     const id=++take;
     attempts.clear();
-    cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
     if(test)test.disabled=true;
     recording=saveRecording;
     starting=true;microphone.disabled=true;showStageScore(null);
@@ -264,19 +263,26 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       updateEffects();
       await context.resume();if(id!==take)return;
       await audio.play();if(id!==take)return;
-      if(saveRecording)comparison.start(mic, {...songInfo(), title:page.querySelector('#singTitle').textContent, referenceUrl:url});
+      const capturedLyrics = saveRecording ? structuredClone(lyrics()) : null;
+      const capturedLyricOffset = offset();
+      cues=(capturedLyrics ?? lyrics()).map(row=>Math.round((Number(row.time)+capturedLyricOffset)/step))
+        .filter(Number.isFinite).sort((a,b)=>a-b);
+      const timing = saveRecording ? comparison.start(mic, {
+        ...songInfo(),title:page.querySelector('#singTitle').textContent,referenceUrl:url,
+        sourceLyrics:capturedLyrics,sourceLyricOffset:capturedLyricOffset
+      }) : null;
+      if (saveRecording && !timing) { stop(); return; }
       const samples=new Float32Array(analyser.fftSize), detector=PitchDetector.forFloat32Array(samples.length);
       starting=false;
-      const startedAt=performance.now();
       if(saveRecording)setRecordingControl('recording',0);
       status.textContent='跟唱中';
       voice=[]; last=-1; line=-1;
       function tick(){
         if(id!==take)return;
-        if(saveRecording)setRecordingControl('recording',(performance.now()-startedAt)/1000);
-        if(!audio.paused && !audio.seeking){
-          delayMs=Number(localStorage.getItem('sing-delay-ms'))||0;
-          const t=audio.currentTime-(delayMs/1000+samples.length/(2*context.sampleRate))*audio.playbackRate;
+        if(timing)setRecordingControl('recording',(audio.currentTime-timing.position)/timing.rate);
+        if(!audio.paused && !audio.seeking && audio.readyState>=3){
+          const delay=timing?.delay ?? (Number(localStorage.getItem('sing-delay-ms'))||0)/1000;
+          const t=audio.currentTime-(delay+samples.length/(2*context.sampleRate))*audio.playbackRate;
           const i=Math.round(t/step);
           if(i>=0 && i!==last){
             analyser.getFloatTimeDomainData(samples);
@@ -285,7 +291,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
               for(let j=last+1;j<i;j++)if(!attempts.has(j))attempts.set(j,0);
             }
             if(!attempts.has(i))attempts.set(i,voice[i][0]);
-            const idx=lyrics().findLastIndex(row=>Number(row.time)+offset()<=t);
+            const lyricOffset=timing ? capturedLyricOffset : offset();
+            const idx=(capturedLyrics ?? lyrics()).findLastIndex(row=>Number(row.time)+lyricOffset<=t);
             if(idx!==line||i%20===0){line=idx;showScore();}
             last=i;
           }
@@ -296,7 +303,17 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       tick();
     }catch(error){if(id===take){stop();status.textContent='等待跟唱';showRecordingNotice(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
-  audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
+  function resetRecording(message) {
+    if (!recording || starting) return;
+    stop();
+    status.textContent='等待跟唱';
+    showRecordingNotice(message);
+  }
+  audio.addEventListener('seeking',()=>{
+    resetRecording('跳转后本段录音已重置');
+    if(stream){voice=[];line=-1;last=-1;}
+  });
+  audio.addEventListener('ratechange',()=>resetRecording('变速后本段录音已重置'));
   function syncLiveCapture(){
     const eligible=url && !page.hidden && !document.hidden && !audio.paused && !audio.ended;
     if(!eligible){
@@ -316,7 +333,12 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   };
   audio.addEventListener('playing',syncLiveCapture);
   audio.addEventListener('pause',syncLiveCapture);
-  audio.addEventListener('ended',()=>{if(stream)stop(recording);});
+  function finishAtEnd() {
+    if (!recording || !stream || starting) return false;
+    stop(true);
+    return true;
+  }
+  audio.addEventListener('ended',()=>{if(stream)stop();});
   let renderFrame = 0;
   function renderTimeline() {
     cancelAnimationFrame(renderFrame);
@@ -333,5 +355,5 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   document.addEventListener('visibilitychange',syncLiveCapture);
   stop();
   setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
-  return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist};
+  return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist,finishAtEnd};
 }

@@ -1,7 +1,12 @@
 import { vocalEnvelope } from './sing-rhythm.js';
+import { recordingTiming } from './recording-timing.js';
 
 // 原声提供录音的时间轴。参考人声和伴奏用录制时的原曲位置、速度与延迟对齐。
 export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay, notify, openCorrection, openClipEditor, getLyrics, populateLyricRow, paintLyricProgress, reference, backing, trim, initialPosition = 0, offset = 0, rate = 1, delay = 0}) {
+  const timeline = recordingTiming({offset, rate, delay});
+  const lyricTimeAt = (seconds, lyrics) => lyrics.recordingTime ? seconds : timeline.songTime(seconds) - lyrics.shift;
+  // 音频定位会将小数时间舍入到媒体时基。在句首允许 1 毫秒的舍入误差。
+  const lyricTolerance = .001;
   root.className = 'take-player';
   root.innerHTML = `
     <section class="take-listen-lyrics" aria-label="试听歌词"><div></div></section>
@@ -53,7 +58,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const lyricResize = new ResizeObserver(() => alignListeningLine('instant'));
   lyricResize.observe(lyricPanel);
   function refreshLyrics() {
-    listenLyrics = getLyrics(true);
+    listenLyrics = getLyrics();
     const {lines,plain} = listenLyrics;
     shownLine = null;
     lyricPanel.replaceChildren();
@@ -74,8 +79,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function showListeningLine(cursor = master.currentTime) {
     if (!listenLyrics?.lines.length) return;
     const {lines, recordingTime, shift, songDuration} = listenLyrics;
-    const position = recordingTime ? cursor : offset + (cursor-delay)*rate - shift;
-    const index = lines.findLastIndex(line => line.time <= position);
+    const position = lyricTimeAt(cursor,listenLyrics);
+    const index = lines.findLastIndex(line => line.time <= position + lyricTolerance);
     const row = lyricPanel.children[index];
     if (row !== shownLine) {
       shownLine?.classList.remove('current');
@@ -87,7 +92,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       else lyricPanel.scrollTop = 0;
     }
     if (row) paintLyricProgress(row,position,lines[index+1]?.time ??
-      (recordingTime ? duration : songDuration ?? offset+(duration-delay)*rate-shift));
+      (recordingTime || songDuration == null ? lyricTimeAt(duration,listenLyrics) : songDuration-shift));
   }
   const clip = find('.take-clip');
   const preview = clip.querySelector('button');
@@ -109,23 +114,19 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const [startLabel,endLabel] = editor.querySelectorAll('output');
   const slider = editor.querySelector('.clip-slider'), rail = slider.firstElementChild;
   const lyricView = editor.querySelector('.clip-lyrics');
-  let cues = [], currentLine, lyricShift = 0, songDuration;
+  let cues = [], currentLine, clipLyrics, lastLyricEnd;
   const selectedLyrics = editor.querySelector('.clip-selected-lyrics');
   const [startLyricTime,endLyricTime] = selectedLyrics.querySelectorAll('.clip-boundary-time');
   const boundaryTexts = selectedLyrics.querySelectorAll('strong');
-  let recordingLyrics = false;
-  function lyricTime(seconds) {
-    return recordingLyrics ? seconds : offset + (seconds-delay)*rate - lyricShift;
-  }
   function toRecording(time) {
-    return recordingLyrics ? time : (time+lyricShift-offset)/rate+delay;
+    return clipLyrics.recordingTime ? time : timeline.recordingTime(time+clipLyrics.shift);
   }
   function followLyrics(seconds, scroll = true, followEnd = false) {
     if (!cues.length) return;
     const first = selection?.start ?? 0;
     const last = selection?.end ?? Number(endControl.max);
-    const boundaryIndices = [cues.findLastIndex(line => toRecording(line.time) <= first),
-      cues.findLastIndex(line => toRecording(line.time) < last)];
+    const boundaryIndices = [cues.findLastIndex(line => toRecording(line.time) <= first + lyricTolerance),
+      cues.findLastIndex(line => toRecording(line.time) < last - lyricTolerance)];
     boundaryIndices.forEach((index,i) => {
       const text = cues[index]?.text || '尚未开始';
       if (boundaryTexts[i].textContent !== text) boundaryTexts[i].textContent = text;
@@ -136,7 +137,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       line.classList.toggle('clip-in-range', i >= boundaryIndices[0] && i <= boundaryIndices[1]);
       line.setAttribute('aria-pressed',String(i >= boundaryIndices[0] && i <= boundaryIndices[1]));
     });
-    const songTime = lyricTime(seconds);
+    const songTime = lyricTimeAt(seconds,clipLyrics);
     const index = boundaryIndices[followEnd ? 1 : 0];
     const active = lyricView.children[index];
     if (active !== currentLine) {
@@ -146,7 +147,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       active?.classList.add('current');
       currentLine = active;
     }
-    if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? songDuration ?? offset+(duration-delay)*rate-lyricShift);
+    if (active) paintLyricProgress(active,songTime,cues[index+1]?.time ?? lastLyricEnd);
     const anchor = active || lyricView.firstElementChild;
     if (scroll) lyricView.scrollTop = anchor.offsetTop + anchor.offsetHeight/2 - lyricView.clientHeight/2;
   }
@@ -182,15 +183,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   };
   preview.onclick = () => {
     master.pause();
-    const lyrics = getLyrics();
-    lyricShift = lyrics.shift;
-    recordingLyrics = lyrics.recordingTime;
-    const clipEnd = lyricTime(Number(endControl.max));
-    const clipStart = lyricTime(0);
-    const lines = lyrics.lines;
+    clipLyrics = getLyrics();
+    const clipEnd = lyricTimeAt(Number(endControl.max),clipLyrics);
+    const clipStart = lyricTimeAt(0,clipLyrics);
+    const {lines,plain,recordingTime,shift,songDuration} = clipLyrics;
     // Keep a line already in progress at the start, and its original end for word fill.
     cues = lines.filter((line,i) => line.time < clipEnd && (lines[i+1]?.time ?? Infinity) > clipStart);
-    songDuration = lines.find(line => line.time > clipEnd)?.time ?? (recordingLyrics ? duration : lyrics.songDuration);
+    lastLyricEnd = lines.find(line => line.time >= clipEnd)?.time ??
+      (recordingTime || songDuration == null ? clipEnd : songDuration-shift);
     currentLine = null;
     lyricView.replaceChildren();
     for (const cue of cues) {
@@ -201,7 +201,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       lyricView.append(line);
     }
     selectedLyrics.hidden = !cues.length;
-    if (!cues.length) lyricView.textContent = lyrics.plain || '暂无歌词';
+    if (!cues.length) lyricView.textContent = plain || '暂无歌词';
     const before = bounds(previewParts);
     openClipEditor(editor,preview,returnToDetails => {
       const from = bounds(editorParts);
@@ -294,8 +294,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function snapClipToLyrics(control) {
     if (!selection || !cues.length) return;
     const max = Number(endControl.max);
-    const first = cues.findLast(line => toRecording(line.time) <= selection.start);
-    const next = cues.find(line => toRecording(line.time) >= selection.end);
+    const first = cues.findLast(line => toRecording(line.time) <= selection.start + lyricTolerance);
+    const next = cues.find(line => toRecording(line.time) >= selection.end - lyricTolerance);
     selection = {
       start:first ? Math.max(0,toRecording(first.time)) : 0,
       end:next ? Math.min(max,toRecording(next.time)) : max
@@ -349,7 +349,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     audio.preload = 'metadata';
     t.objectUrl = source instanceof Blob ? URL.createObjectURL(source) : null;
     audio.src = t.objectUrl || source;
-    audio.playbackRate = songTrack(key) ? rate : 1;
+    audio.defaultPlaybackRate = audio.playbackRate = songTrack(key) ? timeline.rate : 1;
     audio.onerror = () => {
       if (disposed || t.audio !== audio) return;
       t.missing = '读取失败';
@@ -395,16 +395,17 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     mix();
     return context?.resume();
   }
-  function sync(force = false) {
+  function sync(force = false, cursor = master.currentTime) {
     if (disposed) return;
     mix();
     for (const [key,t] of tracks) {
       if (key === 'raw' || !t.audio) continue;
       const a = t.audio;
-      const at = songTrack(key) ? offset + (master.currentTime - delay) * rate : master.currentTime;
+      const at = songTrack(key) ? timeline.songTime(cursor) : cursor;
       if (!isOn(key) || a.error || at < 0 || at >= a.duration) { a.pause(); continue; }
       if (a.readyState < 1) continue;
-      if (Math.abs(a.currentTime - at) > (force ? .025 : .12)) a.currentTime = at;
+      const drift = Math.abs(a.currentTime - at) / a.defaultPlaybackRate;
+      if (drift > (force ? .01 : .06)) a.currentTime = at;
       if (master.paused || master.ended || master.seeking || master.readyState < 3) a.pause();
       else if (a.paused) a.play().catch(e => {
         if (!disposed && t.audio === a && e.name !== 'AbortError' && isOn(key)) {
@@ -414,8 +415,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       });
     }
   }
-  function updateWavePosition() {
-    const left = master.currentTime-waveWindow/2;
+  function updateWavePosition(cursor = master.currentTime) {
+    const left = cursor-waveWindow/2;
     const first = Math.floor(left/waveStep);
     const last = Math.ceil((left+waveWindow)/waveStep);
     for (const {context, color, fill, values} of waves) {
@@ -454,20 +455,39 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function animate() {
     frame = 0;
     if (disposed || master.paused) return;
-    if (selection && master.currentTime >= selection.end) {
+    const cursor = master.currentTime;
+    if (selection && cursor >= selection.end) {
       master.pause();
       master.currentTime=selection.end;
       return;
     }
-    updateWavePosition();
+    sync(false,cursor);
+    const {from,to} = playbackBounds();
+    renderCursor(from,to,cursor);
     frame = requestAnimationFrame(animate);
   }
-  function render() {
-    if (disposed) return;
+  function playbackBounds() {
     const end = Number.isFinite(master.duration) && master.duration > 0 ? master.duration : duration || 0;
     const from = Math.max(0,Math.min(selection?.start || 0,end));
     const to = Math.min(selection?.end ?? end,end);
-    updateWavePosition();
+    return {end,from,to};
+  }
+  function renderCursor(from,to,cursor) {
+    const position = Math.max(from,Math.min(cursor,to));
+    updateWavePosition(position);
+    showListeningLine(position);
+    range.value = position;
+    const length = Math.max(0,to-from);
+    range.style.setProperty('--played',(length ? 100*(position-from)/length : 0)+'%');
+    const displayPosition = (selection ? clipTime : clock)(position);
+    if (elapsed.textContent !== displayPosition) {
+      elapsed.textContent = displayPosition;
+      range.setAttribute('aria-valuetext',displayPosition+' / '+total.textContent);
+    }
+  }
+  function render() {
+    if (disposed) return;
+    const {end,from,to} = playbackBounds();
     resetClip.disabled = from === 0 && to === end;
     startControl.max=endControl.max=end;
     startControl.value=from;
@@ -485,17 +505,12 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     preview.setAttribute('aria-label', '编辑剪辑片段，起点 '+startLabel.value+'，终点 '+endLabel.value);
     startControl.setAttribute('aria-valuetext',startLabel.value);
     endControl.setAttribute('aria-valuetext',endLabel.value);
-    const length = Math.max(0,to-from);
-    const position = Math.max(from,Math.min(master.currentTime,to));
-    showListeningLine(position);
     range.min = from;
     range.max = to;
-    range.value = position;
-    range.style.setProperty('--played',(length ? 100*(position-from)/length : 0)+'%');
-    range.disabled = !length;
-    const formatTime = selection ? clipTime : clock;
-    range.setAttribute('aria-valuetext',formatTime(position)+' / '+formatTime(to));
-    elapsed.textContent = formatTime(position); total.textContent = formatTime(to);
+    range.disabled = to <= from;
+    total.textContent = (selection ? clipTime : clock)(to);
+    renderCursor(from,to,master.currentTime);
+    range.setAttribute('aria-valuetext',elapsed.textContent+' / '+total.textContent);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
@@ -568,8 +583,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }).catch(()=>{});
   if (reference) {
     referenceStatus.textContent='加载中…';
-    const referenceWave = reference === voice && !offset && !delay && rate === 1
-      ? rawWave : readWave(reference,offset-delay*rate,rate);
+    const referenceStart = timeline.songTime(0);
+    const referenceWave = reference === voice && !referenceStart && timeline.rate === 1
+      ? rawWave : readWave(reference,referenceStart,timeline.rate);
     referenceWave.then(values=>{
       if (disposed) return;
       waves[1].values = values;

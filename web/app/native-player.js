@@ -359,7 +359,7 @@
     if (!stems) return null;
     return {
       id:'preview-correction-qingtian', title:song.title, artist:song.artist, album:song.album,
-      sourceCover:song.cover, songId:song.id, sourceLyrics:song.lyric, duration:song.duration,
+      sourceCover:song.cover, songId:song.id, sourceLyrics:song.lyric, sourceLyricOffset:song.lyricOffset, duration:song.duration,
       referenceUrl:stems.vocalsUrl, backingUrl:stems.url, useRealStems:true,
       offset:0, example:'available', index:0, created
     };
@@ -1526,8 +1526,18 @@
     return details;
   }
   function recordingSourceLyrics(row) {
-    const song = row.example && !row.useRealStems ? null : sourceSong(row);
-    return {song, lines:song?.lyric?.length ? song.lyric : row.sourceLyrics || []};
+    if (row.example && !row.useRealStems) {
+      const duration = Math.min(8,row.duration);
+      const lines = Array.from({length:Math.ceil(duration/previewBeatSeconds)},(_,i) =>
+        ({time:i*previewBeatSeconds,text:'第 '+(i+1)+' 拍'}));
+      return {duration,lines,shift:0};
+    }
+    const song = sourceSong(row);
+    // 旧安卓录音的歌词快照已包含录制时的偏移。
+    if (row.sourceLyrics?.length && (!row.example || !song.lyric?.length)) {
+      return {duration:song.duration,lines:row.sourceLyrics,shift:Number(row.sourceLyricOffset) || 0};
+    }
+    return {duration:song.duration,lines:song.lyric || [],shift:Number(song.lyricOffset) || 0};
   }
   function takeMetadataFields(container,row,coverEditor,isSong=false) {
     const body = takeElement('section','take-work-form');
@@ -1546,7 +1556,7 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource) {
+  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource,timeline) {
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
@@ -1581,11 +1591,9 @@
       if (lyricsTrim === undefined ? Boolean(editedLyrics) : sameRange) {
         return editedLyrics;
       }
-      const {song,lines} = recordingSourceLyrics(row);
-      const rate = row.rate ?? 1;
-      const offset = (row.offset ?? 0) - (row.delay ?? 0)*rate - (Number(song?.lyricOffset) || 0);
-      const start = offset + (trim?.start ?? 0)*rate;
-      const end = offset + (trim?.end ?? recordingDuration)*rate;
+      const {lines,shift} = recordingSourceLyrics(row);
+      const start = timeline.songTime(trim?.start ?? 0)-shift;
+      const end = timeline.songTime(trim?.end ?? recordingDuration)-shift;
       const cues = lines.filter(line => line.text && Number.isFinite(Number(line.time)))
         .sort((a,b) => a.time-b.time);
       return cues.filter((cue,i) => cue.time < end && (cues[i+1]?.time ?? Infinity) > start)
@@ -2104,7 +2112,9 @@
       if (id === row.id) { Object.assign(row,changes); if (result) newCorrection = result; }
     };
     try {
-      const [store, {recordingPlayer}] = await Promise.all([import('./recorded-songs.js'), import('./recording-player.js')]);
+      const [store, {recordingPlayer}, {recordingTiming}] = await Promise.all([
+        import('./recorded-songs.js'), import('./recording-player.js'), import('./recording-timing.js')
+      ]);
       let voice, savedCorrection, editorPlayer;
       if (native) {
         voice = recordingAudio(row,'voice');
@@ -2112,7 +2122,10 @@
         const source = sourceSong(row);
         const current = player.song?.sourceSongId || player.song?.id;
         if (!source.lyric?.length && !row.sourceLyrics?.length && source.id) {
-          if (current===source.id && player.lyric?.length) row.sourceLyrics=player.lyric;
+          if (current===source.id && player.lyric?.length) {
+            row.sourceLyrics=player.lyric;
+            row.sourceLyricOffset=lyricOffset;
+          }
           else void request('tagRead',{id:source.id}).then(data=>{
             row.sourceLyrics=parseSongLyrics(data.lyrics || '');
             editorPlayer?.refreshLyrics();
@@ -2173,20 +2186,15 @@
       editorPlayer = recordingPlayer(playerBox, voice, duration, {
         trim:row.work?.trim, initialPosition:row.useRealStems ? qingtianVocalStart : 0,
         populateLyricRow, paintLyricProgress,
-        getLyrics:(listening = false) => {
-          const {song,lines:originalLines} = recordingSourceLyrics(row);
-          const demoSong = listening && demoStems ? sourceSong(row) : null;
+        getLyrics:() => {
+          const {duration:songDuration,lines:originalLines,shift} = recordingSourceLyrics(row);
           const plain = row.work?.lyrics?.trim() || '';
-          const timed = plain.split(/\r?\n/).flatMap(line => {
-            const text = line.replace(/\[[^\]]*\]/g,'').trim();
-            return [...line.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map(m => ({time:Number(m[1])*60+Number(m[2]),text}));
-          });
-          const source = timed.length ? timed : demoSong?.lyric || originalLines;
-          const shift = timed.length ? 0 : Number((demoSong || song)?.lyricOffset || 0);
+          const timed = parseSongLyrics(plain).filter(line => line.text);
+          const source = timed.length ? timed : originalLines;
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
             .map(line => ({...line,time:Number(line.time),
               translation:playbackPrefs['显示歌词翻译']===false ? '' : line.translation})).sort((a,b)=>a.time-b.time);
-          return {lines,plain,shift,recordingTime:timed.length>0,songDuration:song?.duration};
+          return {lines,plain,shift:timed.length ? 0 : shift,recordingTime:timed.length>0,songDuration};
         },
         openClipEditor:(page,trigger,animateReturn) => {
           const close = $('#toolClose'), title = $('#toolTitle');
@@ -2252,7 +2260,7 @@
         ...(row.mixed ? [{key:'mix',label:'已生成的混音'}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox);
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox,recordingTiming(row));
       details.insertBefore(more,details.querySelector('.take-export-format'));
       const exportVoice = action(more,'导出原声',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});
@@ -3807,6 +3815,7 @@
     }catch{}
     browserSpeed=saved.speed||1;browserMode=saved.mode||0;fileAudio.playbackRate=browserSpeed;queue=(saved.queue||[]).map(id=>tracks.find(t=>t.id===id)).filter(Boolean);const current=tracks.find(t=>t.id===saved.current);if(current){activeId=current.id;fileAudio._lyric=current.lyric||[];lyricOffset=current.lyricOffset||0;fileAudio.src=current.url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(saved.position||0,fileAudio.duration||0);browserState()},{once:true})}renderLibrary()
   }
+  const previewBeatSeconds = .5;
   function previewAudioBlob(index, seconds){
     const rate=16000, frames=rate*seconds;
     const buffer=new ArrayBuffer(44+frames*2);
@@ -3819,10 +3828,11 @@
     header.setUint16(22,1,true);header.setUint32(24,rate,true);header.setUint32(28,rate*2,true);
     header.setUint16(32,2,true);header.setUint16(34,16,true);label(36,'data');header.setUint32(40,frames*2,true);
     const notes=[0,4,7,12,9,7,4,2];
+    const beatFrames=rate*previewBeatSeconds;
     for(let frame=0;frame<frames;frame++){
-      const beat=Math.floor(frame/(rate/2)), t=(frame%(rate/2))/rate;
+      const beat=Math.floor(frame/beatFrames), t=(frame%beatFrames)/rate;
       const pitch=220*2**((index+notes[beat%notes.length])/12);
-      const envelope=Math.min(1,t*80,(0.5-t)*40)*Math.exp(-4*t);
+      const envelope=Math.min(1,t*80,(previewBeatSeconds-t)*40)*Math.exp(-4*t);
       header.setInt16(44+frame*2,6000*envelope*Math.sin(2*Math.PI*pitch*t),true);
     }
     return new Blob([buffer],{type:'audio/wav'});
@@ -3830,7 +3840,12 @@
   function browserState(){const song=(playingWork?.id===activeId?playingWork:tracks.find(t=>t.id===activeId))||{};if(Number.isFinite(fileAudio.duration))song.duration=fileAudio.duration;applyState({song:{...song,sourceSongId:fileAudio._sourceSongId||null},position:fileAudio.currentTime,duration:fileAudio.duration||0,playing:!fileAudio.paused,mode:browserMode,favorite:listRows.find(l=>l.id==='1')?.songs.includes(activeId),lyric:fileAudio._lyric||[]})}
   ['play','pause','timeupdate','loadedmetadata','seeked','ratechange'].forEach(event=>fileAudio.addEventListener(event,browserState));
   fileAudio.addEventListener('error',()=>toast('音频读取失败：文件格式不支持或文件已不可用'));
-  fileAudio.addEventListener('ended',()=>browserMode===2?(fileAudio.currentTime=0,fileAudio.play()):playingWork?browserState():perform('next'));
+  fileAudio.addEventListener('ended',()=>{
+    if (practice?.finishAtEnd()) return;
+    if (browserMode===2) { fileAudio.currentTime=0; void fileAudio.play(); }
+    else if (playingWork) browserState();
+    else void perform('next');
+  });
   window.addEventListener('beforeunload',save);
   if('mediaSession' in navigator){['play','pause','previoustrack','nexttrack'].forEach((key,i)=>{try{navigator.mediaSession.setActionHandler(key,()=>perform(['toggle','pause','previous','next'][i]))}catch{}})}
   installControls();

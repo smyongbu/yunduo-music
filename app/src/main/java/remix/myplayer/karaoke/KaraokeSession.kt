@@ -5,6 +5,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioTimestamp
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
@@ -165,7 +166,6 @@ class KaraokeSession private constructor(private val context:Context){
  private var referenceJob:Job?=null
  private val pitches=ArrayDeque<Triple<Double,Double,Double>>()
  var onDone:(()->Unit)?=null
- var onCaptureStarted:(()->Unit)?=null
  init {
   // 进程被系统终止后，恢复已经写入磁盘的完整PCM帧。
   root.listFiles().orEmpty().filter{it.isDirectory}.forEach{dir->runCatching{
@@ -254,13 +254,14 @@ class KaraokeSession private constructor(private val context:Context){
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
  }
  fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
- fun start(id:String){
+ internal fun start(id:String, startPlayback:suspend ()->Unit, playbackClock:suspend ()->RecordingWorkAudio.PlaybackClock?){
   if(job?.isActive==true)return
   stopping.set(false);synchronized(pitches){pitches.clear()}
   job=scope.launch {
    val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());var frames=0L
-   val position=meta.getDouble("offset")
-   val speed=meta.optDouble("rate",1.0)
+   val requestedStart=meta.getDouble("offset")
+   var position=requestedStart
+   var speed=meta.optDouble("rate",1.0)
    val delay=meta.optInt("delayMs")/1000.0
    val cues=meta.getJSONArray("lyricTimes")
    val scoring=KaraokeNoteScore(reference,(0 until cues.length()).map{cues.getDouble(it)})
@@ -280,6 +281,7 @@ class KaraokeSession private constructor(private val context:Context){
     recorder.startRecording()
     check(recorder.recordingState==AudioRecord.RECORDSTATE_RECORDING){"麦克风不可用"}
     var actual:AudioDeviceInfo?=null
+    var capturedFrames=0L
     if(Build.VERSION.SDK_INT>=23 && input!=null){
      val warmup=ShortArray(2205)
      for(attempt in 1..12){
@@ -288,18 +290,44 @@ class KaraokeSession private constructor(private val context:Context){
        state=JSONObject().put("status","discarded").put("id",id)
        return@launch
       }
-      check(recorder.read(warmup,0,warmup.size)>0){"无法读取所选麦克风"}
+      val count=recorder.read(warmup,0,warmup.size)
+      check(count>0){"无法读取所选麦克风"}
+      capturedFrames+=count
       actual=recorder.routedDevice
       if(matchesMicrophone(actual,input))break
      }
      check(matchesMicrophone(actual,input)){"系统未使用所选麦克风，请重新选择"}
     }
-    onCaptureStarted?.invoke()
+    if(!stopping.get())startPlayback()
+    val playbackDeadline=SystemClock.elapsedRealtime()+8000
+    val stamp=AudioTimestamp()
     val maxFrames=44100L*3600
     val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
      while(!stopping.get()&&frames<maxFrames){
       val remaining=minOf(input.size.toLong(),maxFrames-frames).toInt()
-      val n=recorder.read(input,0,remaining);if(n<=0){if(stopping.get())break;error("录音读取失败")}
+      var n=recorder.read(input,0,remaining)
+      if(stopping.get())break
+      check(n>0){"录音读取失败"}
+      if(frames==0L){
+       // 播放器和麦克风使用同一单调时钟，丢弃伴奏开始前的预热采样。
+       val completedAt=System.nanoTime()
+       val firstFrame=capturedFrames
+       capturedFrames+=n
+       val firstSampleTime=if(Build.VERSION.SDK_INT>=24 &&
+        recorder.getTimestamp(stamp,AudioTimestamp.TIMEBASE_MONOTONIC)==AudioRecord.SUCCESS)
+        stamp.nanoTime+((firstFrame-stamp.framePosition)*1e9/44100).roundToLong()
+       else completedAt-(n*1e9/44100).roundToLong()
+       check(SystemClock.elapsedRealtime()<playbackDeadline){"伴奏没有开始播放，请重试"}
+       val clock=playbackClock() ?: continue
+       val begin=clock.startOfCapture(requestedStart,firstSampleTime,n)
+       if(begin.skip==n)continue
+       if(begin.skip>0)input.copyInto(input,0,begin.skip,n)
+       n-=begin.skip
+       position=begin.position.coerceAtLeast(requestedStart)
+       speed=clock.rate
+       atomicMeta(dir,meta.put("offset",position).put("rate",speed))
+      }
+      if(stopping.get())break
       runCatching{monitor.write(input,n,monitorSettings)}.onFailure{monitor.close()}
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
