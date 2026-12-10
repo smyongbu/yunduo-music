@@ -515,6 +515,15 @@
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
   const lyricControl=$('.lyric-style-control');
   let lyricDisplay=localStorage.getItem('karaoke-lyric-display')==='line'?'line':'word';
+  const lyricCharacters=typeof Intl.Segmenter==='function' ? new Intl.Segmenter(undefined,{granularity:'grapheme'}) : null;
+  function estimateLyricWords(line,end){
+    const start=Number(line.time);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||!line.text)return [];
+    const characters=lyricCharacters
+      ? Array.from(lyricCharacters.segment(line.text),item=>item.segment)
+      : Array.from(line.text);
+    return characters.map((text,i)=>({text,time:start+(end-start)*i/characters.length}));
+  }
   const lyricButtons=lyricControl.querySelectorAll('[data-lyric-style]');
   const stageSettings=document.createElement('button');
   stageSettings.className='icon-button';stageSettings.setAttribute('aria-label','演唱设置');
@@ -799,7 +808,8 @@
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=activeId?[kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
-    const root=$('.lyrics'),lines=data.lyric||[],key=JSON.stringify([lyricDisplay,lines]);
+    const root=$('.lyrics'),lines=data.lyric||[],duration=Number(data.duration)||0;
+    const key=JSON.stringify([lyricDisplay,lyricDisplay==='word'?duration:0,lines]);
     if(root.dataset.lines!==key || root.dataset.layout!==root.dataset.style){
       if (selectedLyric?.parentElement === root) clearLyricPreview();
       root.dataset.lines=key;
@@ -807,11 +817,13 @@
       delete root.dataset.current;
       root.replaceChildren();
       if(!lines.length)root.textContent='暂无歌词';
-      for(const line of lines){
+      for(const [index,line] of lines.entries()){
         const row=document.createElement('p');
         row.dataset.time=line.time;
-        if(lyricDisplay==='word'&&line.words?.length){
-          for(const word of line.words){
+        const words=lyricDisplay==='word' ? (line.words?.length ? line.words
+          : estimateLyricWords(line,Number(lines[index+1]?.time??duration))) : [];
+        if(words.length){
+          for(const word of words){
             const span=document.createElement('span');
             span.textContent=word.text;
             span.dataset.time=word.time;
