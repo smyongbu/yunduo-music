@@ -2038,6 +2038,11 @@
     }
   }
   async function openRecording(row, back = recordingsSheet) {
+    if (native) {
+      if (player.playing) void perform('pause');
+    } else {
+      fileAudio.pause();
+    }
     if (row.example) {
       const key=row.draftId || row.id;
       try {
