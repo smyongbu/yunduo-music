@@ -9,7 +9,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
-  const {tune,retry,settings,microphone,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,microphone,closeTune,showRecordingNotice}=mountStageControls(page);
   const listen=settings.querySelector('[type=checkbox]');
   const micStatus=settings.querySelector('.microphone-status');
   let microphonePending=false;
@@ -55,10 +55,6 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     settings.querySelector('output').textContent=room.value+'%';
     void perform('karaokeMonitor',{preset:tone,reverb:Number(room.value)/100,enabled:listen.checked});
   }
-  function closeTune() {
-    settings.hidden=true;
-    tune.setAttribute('aria-expanded','false');
-  }
   async function setLiveCapture(start){
     if(livePending)return;
     livePending=true;
@@ -90,7 +86,6 @@ export function setupNativeFeedback({page, panel, request, perform}) {
       void refreshMicrophones('karaokeMicrophones');
     }
   };
-  page.querySelector('[data-mode="原唱"]').addEventListener('click',closeTune);
   retry.onclick=()=>perform('karaokeRestart');
   for(const preset of presets)preset.onclick=()=>{
     tone=preset.dataset.preset;

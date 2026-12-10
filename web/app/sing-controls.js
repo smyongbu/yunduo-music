@@ -23,6 +23,13 @@ export function mountStageControls(page) {
     options.hidden=true;
     microphone.setAttribute('aria-expanded','false');
   }
+  function closeTune() {
+    settings.hidden=true;
+    tune.setAttribute('aria-expanded','false');
+  }
+  document.addEventListener('click',event=>{
+    if(!settings.hidden && !settings.contains(event.target) && !tune.contains(event.target))closeTune();
+  },true);
   microphone.onclick=()=>{
     options.hidden=!options.hidden;
     microphone.setAttribute('aria-expanded',String(!options.hidden));
@@ -61,14 +68,18 @@ export function mountStageControls(page) {
     noticeTimer=setTimeout(()=>{recordingNotice.textContent='';},3500);
   }
   new MutationObserver(()=>{
-    if(page.hidden){clearTimeout(noticeTimer);recordingNotice.textContent='';}
+    if(page.hidden){
+      closeTune();
+      clearTimeout(noticeTimer);
+      recordingNotice.textContent='';
+    }
   }).observe(page,{attributes:true,attributeFilter:['hidden']});
   listen.addEventListener('change',()=>{monitorHint.hidden=!listen.checked;});
   tune.addEventListener('click',()=>{
     bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
   });
   bar.append(tune,retry,settings);
-  return {tune,retry,settings,microphone,showRecordingNotice};
+  return {tune,retry,settings,microphone,closeTune,showRecordingNotice};
 }
 
 export function showMicrophones(button, devices, selected) {

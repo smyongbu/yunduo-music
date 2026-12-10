@@ -7,7 +7,7 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings,microphone,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,microphone,closeTune,showRecordingNotice}=mountStageControls(page);
   const micStatus=settings.querySelector('.microphone-status');
   let microphoneId='';
   async function refreshMicrophones() {
@@ -26,9 +26,6 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     tune.setAttribute('aria-expanded',String(!settings.hidden));
     if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();void refreshMicrophones();}
   };
-  page.querySelector('[data-mode="原唱"]').addEventListener('click',()=>{
-    settings.hidden=true;tune.setAttribute('aria-expanded','false');
-  });
   retry.onclick=()=>{audio.currentTime=0;attempts.clear();showStageScore(null);status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas');
   const status = view.querySelector('output');
@@ -142,8 +139,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     url = next;
     view.hidden = !url;
     tune.hidden=retry.hidden=!url;
-    settings.hidden=true;
-    tune.setAttribute('aria-expanded','false');
+    closeTune();
     loadReference();
     syncLiveCapture();
   }
@@ -200,7 +196,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     const test=document.getElementById('previewRecordTest');
     if(simulation!==null){endSimulation();showRecordingNotice('模拟录音结束，未保存音频');return;}
     if(saveRecording && test?.getAttribute('aria-pressed')==='true'){
-      settings.hidden=true;tune.setAttribute('aria-expanded','false');
+      closeTune();
       microphone.disabled=true;
       live.disabled=true;
       setRecordingControl('recording');
