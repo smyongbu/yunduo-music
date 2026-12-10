@@ -742,7 +742,7 @@
   justify-content:stretch;gap:12px;width:100%;margin:0;padding:7px 0;
   font-size:14px;color:inherit;line-height:1.4
 }
-#musicTools[data-title="演唱设置"] #toolBody>.lyric-style-control+label{border-top:1px solid #8883}
+#musicTools[data-title="演唱设置"] #toolBody>.lyric-style-control+.lyric-style-control{border-top:1px solid #8883}
 #musicTools[data-title="演唱设置"] input[role=switch]{justify-self:end}
 #musicTools[data-title="演唱设置"] select{min-height:48px;padding:0 10px;border:1px solid #8885;border-radius:9px;background:transparent;color:inherit;font:inherit}
 #musicTools[data-title="演唱设置"] .delay-value{

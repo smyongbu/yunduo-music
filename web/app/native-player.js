@@ -549,18 +549,26 @@
       localStorage.setItem('karaoke-show-score',scoreSwitch.checked?'on':'off');
     };
     body.append(lyricControl);
-    const displayLabel=document.createElement('label');
-    const displaySelect=document.createElement('select');
-    displaySelect.add(new Option('逐字高亮','word'));
-    displaySelect.add(new Option('逐行高亮','line'));
-    displaySelect.value=lyricDisplay;
-    displaySelect.onchange=()=>{
-      lyricDisplay=displaySelect.value;
-      localStorage.setItem('karaoke-lyric-display',lyricDisplay);
-      renderKaraoke(player,Number(player.position)||0);
-    };
-    displayLabel.append('歌词显示',displaySelect);
-    body.append(displayLabel);
+    const displayControl=document.createElement('div');
+    displayControl.className='lyric-style-control';
+    displayControl.setAttribute('role','group');
+    displayControl.setAttribute('aria-label','歌词显示');
+    const displayLabel=document.createElement('span');
+    displayLabel.textContent='歌词显示';
+    const displayOptions=document.createElement('div');
+    for(const [value,label] of [['word','逐字高亮'],['line','逐行高亮']]){
+      const choice=button(label,()=>{
+        if(lyricDisplay===value)return;
+        lyricDisplay=value;
+        for(const option of displayOptions.children)option.setAttribute('aria-pressed',String(option===choice));
+        localStorage.setItem('karaoke-lyric-display',lyricDisplay);
+        renderKaraoke(player,Number(player.position)||0);
+      });
+      choice.setAttribute('aria-pressed',String(lyricDisplay===value));
+      displayOptions.append(choice);
+    }
+    displayControl.append(displayLabel,displayOptions);
+    body.append(displayControl);
     {
       const pitchStyle=document.createElement('label');
       const pitchStyleSelect=document.createElement('select');
