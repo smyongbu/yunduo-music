@@ -57,7 +57,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     compressor.threshold.setTargetAtTime(preset.threshold,now,.025);
     compressor.ratio.setTargetAtTime(preset.ratio,now,.025);
     wet.gain.setTargetAtTime(Number(room.value)/100*.65,now,.025);
-    monitor.gain.setTargetAtTime(listen.checked ? .65 : 0,now,.025);
+    monitor.gain.setTargetAtTime(recording && listen.checked ? .65 : 0,now,.025);
   }
   for(const preset of presets)preset.onclick=()=>{
     tone=preset.dataset.preset;
@@ -80,6 +80,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     draw();
   }
   let stream, context, controller, starting = false, recording = false, last = -1, line = -1;
+  let liveEnabled = true, triedLive = false;
   const cache = new Map();
   const attempts = new Map();
   let cues = [];
@@ -130,10 +131,12 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   function source(next) {
     comparison.clear();
     stop();
+    triedLive=false;
     voice=[]; line=-1; attempts.clear(); showStageScore(null);
     if (next === url && (reference || controller)) {
       if (reference) status.textContent = '等待跟唱';
       draw();
+      syncLiveCapture();
       return;
     }
     url = next;
@@ -142,6 +145,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     settings.hidden=true;
     tune.setAttribute('aria-expanded','false');
     loadReference();
+    syncLiveCapture();
   }
   async function loadReference() {
     const id = ++generation;
@@ -174,10 +178,10 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       rhythm = vocalEnvelope(data.rms, step, data);
       notes = referenceNotes(data.samples, data.hop);
       ref = data.rms.map((level,i) => [data.samples[Math.round(i*step/data.hop)] || 0,level]);
-      status.textContent = '等待跟唱';
+      if(!stream)status.textContent = '等待跟唱';
       draw();
     } catch {
-      if (generation === id) status.textContent = 'RMVPE 音准线加载失败';
+      if (generation === id && !stream) status.textContent = 'RMVPE 音准线加载失败';
     } finally {
       if (generation === id) controller = null;
     }
@@ -212,7 +216,11 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       showRecordingNotice('模拟录音中，不采集声音');
       return;
     }
-    if(!ref.length){if(url && !controller)loadReference();showRecordingNotice(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');return;}
+    if(!url || (saveRecording && !ref.length)){
+      if(url && !controller)loadReference();
+      showRecordingNotice(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');
+      return;
+    }
     const id=++take;
     attempts.clear();
     cues=lyrics().map(row=>Math.round((Number(row.time)+offset())/step)).filter(Number.isFinite).sort((a,b)=>a-b);
@@ -286,7 +294,25 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }catch(error){if(id===take){stop();status.textContent='等待跟唱';showRecordingNotice(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   audio.addEventListener('seeking',()=>{if(stream){voice=[];line=-1;last=-1;}});
-  live.onclick=()=>toggle(false);
+  function syncLiveCapture(){
+    const eligible=url && !page.hidden && !document.hidden && !audio.paused && !audio.ended;
+    if(!eligible){
+      triedLive=false;
+      if(!recording && (starting || stream))stop();
+      return;
+    }
+    if(!liveEnabled || triedLive || recording || starting || stream || simulation!==null)return;
+    triedLive=true;
+    void toggle(false);
+  }
+  live.onclick=()=>{
+    const active=(starting || stream) && !recording;
+    liveEnabled=!active;
+    triedLive=true;
+    void toggle(false);
+  };
+  audio.addEventListener('playing',syncLiveCapture);
+  audio.addEventListener('pause',syncLiveCapture);
   audio.addEventListener('ended',()=>{if(stream)stop(recording);});
   let renderFrame = 0;
   function renderTimeline() {
@@ -299,11 +325,9 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     audio.addEventListener(event,renderTimeline);
   new ResizeObserver(renderTimeline).observe(canvas);
   window.addEventListener('pagehide',()=>cancelAnimationFrame(renderFrame));
-  new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
+  new MutationObserver(()=>{if(page.hidden){comparison.clear();stop();}syncLiveCapture();renderTimeline();}).observe(page,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{comparison.clear();stop();});
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden && !recording && (starting || stream))stop();
-  });
+  document.addEventListener('visibilitychange',syncLiveCapture);
   stop();
   setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
   return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist};

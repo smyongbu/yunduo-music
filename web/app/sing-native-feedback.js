@@ -17,6 +17,9 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   let recording = false;
   let liveActive = false;
   let livePending = false;
+  let liveEnabled = true;
+  let triedLive = false;
+  let liveSongId;
   function showMicrophoneState(data) {
     if(!data)return;
     microphoneSelection=data.selected ? String(data.selected) : '';
@@ -56,16 +59,26 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     settings.hidden=true;
     tune.setAttribute('aria-expanded','false');
   }
-  live.onclick=async()=>{
+  async function setLiveCapture(start){
     if(livePending)return;
     livePending=true;
     live.disabled=true;
     try {
-      await perform(liveActive?'karaokeLiveStop':'karaokeLiveStart');
-      if(page.hidden)await perform('karaokeLiveStop');
+      await perform(start?'karaokeLiveStart':'karaokeLiveStop');
     } finally {
       livePending=false;
       live.disabled=recording;
+    }
+  }
+  live.onclick=()=>{
+    liveEnabled=!liveActive;
+    if(!liveEnabled){
+      void setLiveCapture(false);
+    } else if(!playing){
+      void perform('toggle');
+    } else {
+      triedLive=true;
+      void setLiveCapture(true);
     }
   };
   tune.onclick=()=>{
@@ -149,14 +162,26 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     draw(at);
     if (playing && !page.hidden && !view.hidden) renderFrame=requestAnimationFrame(animate);
   }
+  function syncLiveCapture(){
+    if(view.hidden || page.hidden || document.hidden || !playing){
+      if(!livePending && (liveActive || triedLive)){
+        triedLive=false;
+        void setLiveCapture(false);
+      }
+      return;
+    }
+    if(liveEnabled && !triedLive && !liveActive && !livePending && !recording){
+      triedLive=true;
+      void setLiveCapture(true);
+    }
+  }
   new ResizeObserver(()=>draw()).observe(canvas);
   new MutationObserver(()=>{
-    if(page.hidden){
-      void stopPreview();
-      if(liveActive||livePending)void perform('karaokeLiveStop');
-    }
+    if(page.hidden)void stopPreview();
+    syncLiveCapture();
     animate();
   }).observe(page,{attributes:true,attributeFilter:['hidden']});
+  document.addEventListener('visibilitychange',syncLiveCapture);
 
   async function loadAnalysis(nextRevision) {
     revision = nextRevision;
@@ -182,24 +207,28 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     const session = data.karaoke || {};
     const liveData = data.karaokeLive || {};
     const active = Boolean(data.song?.sourceSongId) && !data.song?.recordingId;
+    if(liveSongId!==data.song?.id){
+      liveSongId=data.song?.id;
+      triedLive=false;
+    }
     view.hidden = tune.hidden = retry.hidden = !active;
     panel.hidden = true;
     const sameSong=String(session.songId)===String(data.song?.sourceSongId);
     takeId=active && sameSong && session.status==='complete' ? session.id : null;
     renderComparison(data.karaokePreview);
-    if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     recording = ['starting','recording'].includes(session.status);
     liveActive=String(data.song?.id)===liveData.songId;
+    playing=Boolean(data.playing);
+    syncLiveCapture();
+    if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     live.setAttribute('aria-pressed',String(liveActive));
     live.disabled=recording||livePending;
-    if(page.hidden && liveActive)void perform('karaokeLiveStop');
     microphone.disabled=recording||liveActive||microphonePending;
     const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;
     retry.disabled = recording;
     position = playPosition;
-    playing = Boolean(data.playing);
     duration = Number(data.duration)||0;
     speed = Number(data.speed)||1;
     receivedAt = performance.now();
