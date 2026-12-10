@@ -3647,12 +3647,8 @@
   }
   async function navidromeEntry(){
     const body=settingsPage('连接 Navidrome',appSettings);
-    if(!native){
-      info(body,'连接和播放由 Android 应用处理。');
-      return;
-    }
-    const status=info(body,'正在读取连接…');
-    const current=await perform('navidromeState');
+    const status=info(body,native?'正在读取连接…':'电脑预览可查看连接表单，实际连接请在安卓版操作。');
+    const current=native ? await perform('navidromeState') : null;
     if(!status.isConnected || !sheet.open) return;
     if(current?.address){
       status.textContent=current.address;
@@ -3662,7 +3658,7 @@
       });
       return;
     }
-    status.textContent='输入 Navidrome 服务器地址和账号。局域网可用 HTTP，异地请用 HTTPS。';
+    if(native) status.textContent='输入 Navidrome 服务器地址和账号。局域网可用 HTTP，异地请用 HTTPS。';
     const address=input(body,'服务器地址','','url');
     address.placeholder='http://路由器地址:4533';
     const user=input(body,'账号');
@@ -3671,6 +3667,10 @@
     password.autocomplete='current-password';
     const remember=input(body,'在手机上记住连接','','checkbox');
     const connect=action(body,'连接 Navidrome',async()=>{
+      if(!native){
+        toast('请在安卓版连接 Navidrome');
+        return;
+      }
       if(!address.value.trim() || !user.value.trim() || !password.value){
         toast('请填写服务器地址、账号和密码');
         return;
