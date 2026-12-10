@@ -1338,7 +1338,8 @@
   #toolBody {margin-top:10px;color:var(--take-ink)}
   #toolBody [hidden] {display:none}
   :is(button,input,summary):focus-visible {outline:2px solid var(--take-peach);outline-offset:2px}
-  .take-filters {display:flex;gap:8px;margin-bottom:11px}
+  .take-filters {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:11px}
+  .take-filters .take-multi {margin-inline-start:auto}
   .take-filters button {
     display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:48px;min-height:48px;
     border:0;padding:0 13px;border-radius:0;background:transparent;color:var(--take-muted);
@@ -1349,6 +1350,17 @@
   }
   .take-filters button[aria-pressed=true] {color:var(--take-peach-ink)}
   .take-filters button[aria-pressed=true]::before {background:var(--take-peach)}
+  .take-batch {
+    position:sticky;top:var(--nav-height);z-index:2;display:flex;flex-wrap:wrap;
+    align-items:center;gap:8px;padding:4px 0;background:var(--take-bg);color:var(--take-ink);
+  }
+  .take-batch-count {flex:1;min-width:8ch;font-size:.9rem}
+  .take-batch button {
+    min-height:48px;padding:0 12px;border:0;border-radius:12px;
+    background:var(--take-surface);color:var(--take-ink);
+  }
+  .take-batch .take-batch-delete {background:var(--take-repair-surface)}
+  .take-batch button:disabled,.take-multi:disabled {opacity:.55}
   .take-count {font-size:.75rem;font-weight:400;font-variant-numeric:tabular-nums}
   .take-vinyl {
     position:absolute;width:94%;height:94%;top:3%;left:28%;border-radius:50%;
@@ -1377,6 +1389,15 @@
     min-height:78px;padding:10px 0;background:transparent;border:0;border-radius:8px;text-align:left;color:var(--take-ink);
   }
   .take-row:active {background:var(--take-surface)}
+  .take-selectable[aria-pressed=true] {background:var(--take-surface)}
+  .take-selection-mark {
+    display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;
+    margin-inline-end:4px;border:1px solid var(--take-muted);border-radius:6px;
+  }
+  .take-selectable[aria-pressed=true] .take-selection-mark {
+    border-color:var(--take-peach);background:var(--take-peach);color:var(--take-peach-ink);
+  }
+  .take-selectable[aria-pressed=true] .take-selection-mark::before {content:"✓"}
   .take-copy {min-width:0;display:grid;gap:5px}
   .take-name {
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;

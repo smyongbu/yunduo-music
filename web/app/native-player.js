@@ -1012,6 +1012,16 @@
   function storedRecordings() {
     return native ? request('recordings') : import('./recorded-songs.js').then(store => store.listTakes());
   }
+  async function deleteRecording(row) {
+    if (correctionJobs.has(row.id)) throw Error('请等修音结束后再删除');
+    if (row.example) {
+      const index = recordingExamples.findIndex(example => example.id === row.id);
+      if (index >= 0) recordingExamples.splice(index, 1);
+      return;
+    }
+    if (native) await request('recordDelete',{id:row.id});
+    else await (await import('./recorded-songs.js')).deleteTake(row.id);
+  }
   function recordingAudio(row, kind) {
     const path = '/recording-audio/' + encodeURIComponent(row.id) + '/' + kind;
     return kind === 'tuned' ? path + '?v=' + encodeURIComponent(row.correctionVersion) : path;
@@ -1043,26 +1053,97 @@
     body.append(layouts,filters,list);
     filters.hidden = Boolean(view.playlist);
     let storedRows = [];
+    let selecting = false, confirming = false, deleting = false;
+    const selected = new Map();
     let activeFilter = view.playlist || view.filter === 'ready' ? 'ready' : 'pending';
     const groups = [['pending','未修音'],['ready','已完成作品']];
     const buttons = groups.map(([key,label]) => {
-      const control = button(label, () => { activeFilter = key; renderRows(); });
+      const control = button(label, () => {
+        if (activeFilter !== key) selected.clear();
+        activeFilter = key;
+        renderRows();
+      });
       control.append(takeElement('span','take-count'));
       filters.append(control);
       return control;
     });
+    const multi = button('多选', () => {
+      selecting = !selecting;
+      selected.clear();
+      renderRows();
+    });
+    multi.className = 'take-multi';
+    multi.disabled = true;
+    filters.append(multi);
+    const batch = takeElement('div','take-batch');
+    batch.hidden = true;
+    const count = takeElement('span','take-batch-count');
+    count.setAttribute('role','status');
+    const cancel = button('取消', () => {
+      confirming = false;
+      renderRows();
+      remove.focus({preventScroll:true});
+    });
+    const remove = button('删除所选', async () => {
+      if (!selected.size || deleting) return;
+      if (!confirming) {
+        confirming = true;
+        renderRows();
+        cancel.focus({preventScroll:true});
+        return;
+      }
+      deleting = true;
+      renderRows();
+      let removed = 0;
+      for (const row of selected.values()) {
+        try {
+          await deleteRecording(row);
+          storedRows = storedRows.filter(item => item.id !== row.id);
+          selected.delete(row.id);
+          removed++;
+        } catch {
+          // 保留失败项的选中状态，允许重试。
+        }
+      }
+      deleting = confirming = false;
+      if (!selected.size) selecting = false;
+      if (list.isConnected && sheet.open) {
+        renderRows();
+        (selecting ? remove : multi).focus({preventScroll:true});
+      }
+      toast(selected.size ? '已删除 '+removed+' 条，'+selected.size+' 条删除失败' : '已删除 '+removed+' 条');
+    });
+    remove.className = 'take-batch-delete';
+    batch.append(count,cancel,remove);
+    list.before(batch);
+    function updateSelection() {
+      batch.hidden = !selecting;
+      count.textContent = deleting ? '正在删除录音…' : confirming ? '删除所选 '+selected.size+' 条？' : '已选 '+selected.size+' 条';
+      cancel.hidden = !confirming;
+      cancel.disabled = deleting;
+      remove.disabled = !selected.size || deleting;
+      remove.textContent = confirming ? '确认删除' : '删除所选';
+    }
     function renderRows() {
       list.replaceChildren();
       const examples = previewRecordingRows();
       const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
       const subsets = {pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
-      const latest = !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
+      const latest = !selecting && !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
       groups.forEach(([key], i) => {
         buttons[i].setAttribute('aria-pressed', String(key === activeFilter));
         buttons[i].lastChild.textContent = subsets[key].length;
+        buttons[i].disabled = confirming;
       });
-      layoutButtons.forEach((control,i) => control.setAttribute('aria-pressed',String(i === Number(bySong))));
+      layoutButtons.forEach((control,i) => {
+        control.setAttribute('aria-pressed',String(i === Number(bySong)));
+        control.disabled = confirming;
+      });
+      multi.textContent = selecting ? '完成' : '多选';
+      multi.setAttribute('aria-pressed',String(selecting));
+      multi.disabled = confirming || (!selecting && !filtered.length);
+      updateSelection();
       const songGroups = new Map();
       let day;
       const visible = latest ? [latest, ...filtered.filter(row => row !== latest)] : filtered;
@@ -1103,6 +1184,13 @@
           return () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll, id:row.id});
         };
         const item = button('', async () => {
+          if (selecting) {
+            if (selected.has(row.id)) selected.delete(row.id);
+            else selected.set(row.id,row);
+            item.setAttribute('aria-pressed',String(selected.has(row.id)));
+            updateSelection();
+            return;
+          }
           const back = returnToList();
           if (row.completedFile) {
             try {
@@ -1139,13 +1227,21 @@
           item.append(backdrop,copy,takeArtwork(row,true));
         } else {
           item.append(takeArtwork(row),copy);
-          if (!row.completedFile) item.append(cue);
+          if (!row.completedFile && !selecting) item.append(cue);
         }
-        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],row.completedFile ? '播放' : takeActions[state]].filter(Boolean).join('，'));
+        item.setAttribute('aria-label',[featured ? '最新录音' : '',row.work?.title || row.title,grouped && !row.work?.title ? label + ' ' + takeTime(row.created) : '',meta.textContent,recordingLabels[state],selecting ? '' : row.completedFile ? '播放' : takeActions[state]].filter(Boolean).join('，'));
+        if (selecting) {
+          item.classList.add('take-selectable');
+          item.setAttribute('aria-pressed',String(selected.has(row.id)));
+          item.disabled = confirming || state === 'running';
+          const check = takeElement('span','take-selection-mark');
+          check.setAttribute('aria-hidden','true');
+          item.append(check);
+        }
         if (['completed','ready','running','failed','unavailable','mixed'].includes(state)) {
           meta.append(takeElement('span','take-meta-state',recordingLabels[state]));
         }
-        if (row.completedFile) {
+        if (row.completedFile && !selecting) {
           const entry = takeElement('div','take-completed-row');
           const more = songMoreButton((row.work?.title || row.title)+'作品操作',
             event => completedRecording(row,event.currentTarget,returnToList()));
@@ -2135,12 +2231,7 @@
         info(confirm, '删除这次录制的《'+row.title+'》？');
         action(confirm,'确认删除',async () => {
           try {
-            if (row.example) {
-              const index = recordingExamples.indexOf(row);
-              if (index >= 0) recordingExamples.splice(index,1);
-            }
-            else if (native) await request('recordDelete',{id:row.id});
-            else await store.deleteTake(row.id);
+            await deleteRecording(row);
             back();
           } catch { toast('删除录音失败'); }
         });
