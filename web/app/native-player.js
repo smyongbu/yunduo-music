@@ -642,11 +642,11 @@
     song.lyric=lines;
     if(activeId===song.id){fileAudio._lyric=lines;browserState()}
   }
-  async function prepareKaraokeLyrics(song){
+  async function prepareKaraokeLyrics(song,{regenerate=false}={}){
     const stem=song.accompaniment?.vocalsUrl;
     const lines=song.lyric;
     if(songInformation(song.id).lyric)return;
-    if(!hasPlayableAccompaniment(song)||!stem?.startsWith('/dev-local/')||lines?.some(line=>line.words?.length))return;
+    if(!hasPlayableAccompaniment(song)||!stem?.startsWith('/dev-local/')||(!regenerate&&lines?.some(line=>line.words?.length)))return;
     if([...lyricJobs.values()].some(track=>track.id===song.id))return;
     const text=(lines||[]).map(line=>line.text).join('');
     const language=!text?null:/[\u3040-\u30ff]/.test(text)?'ja':/[\uac00-\ud7af]/.test(text)?'ko':/\p{Script=Han}/u.test(text)?'zh':'en';
@@ -2828,6 +2828,10 @@
       if(await startKaraoke(current.id))sheet.close();
     });
     if(!listenOnly)body.prepend(karaokeAction);
+    if(hasPlayableAccompaniment(song))karaokeAction.after(action(body,'重新生成K歌素材',()=>{
+      sheet.close();
+      requestPreparation(track(song.id)||song,null,{regenerate:true});
+    }));
     positionSongDropdown(anchor.getBoundingClientRect());
     body.querySelector('button').focus({preventScroll:true});
   }
@@ -3092,17 +3096,17 @@
     syncMiniMode();
     if (!listenOnly) for (const song of tracks) void prepareKaraokeLyrics(song);
   }
-  function requestPreparation(song,source){
+  function requestPreparation(song,source,{regenerate=false}={}){
     if(!song?.id)return toast('请先选择歌曲');
-    if(hasPlayableAccompaniment(song))return startKaraoke(song.id);
+    if(!regenerate&&hasPlayableAccompaniment(song))return startKaraoke(song.id);
     if(!native){
-      if(song.accompanimentByModel)return toast('当前模型的音轨尚未准备好');
-      if(song===previewActive||previewQueue.includes(song))return;
+      if(!regenerate&&song.accompanimentByModel)return toast('当前模型的音轨尚未准备好');
+      if(previewActive?.id===song.id||previewQueue.some(item=>item.id===song.id))return;
       if(song.accompaniment?.status==='ready'&&song.accompaniment.simulated)return;
     }
     void animatePreparationShortcut(song.id,source);
-    if(native)return perform('separationStart',{id:song.id});
-    enqueuePreview(song);
+    if(native)return perform('separationStart',{id:song.id,regenerate});
+    enqueuePreview(regenerate?{...song,regenerationSource:song}:song);
   }
   const previewQueue=[];
   let previewActive=null;
@@ -3113,6 +3117,7 @@
     if(state.progress>=1){
       state.status='ready';
       state.simulated=true;
+      if(previewActive.regenerationSource)void prepareKaraokeLyrics(previewActive.regenerationSource,{regenerate:true});
       previewActive=null;
       advancePreviewQueue();
     }

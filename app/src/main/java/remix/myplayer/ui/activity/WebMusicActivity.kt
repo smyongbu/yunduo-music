@@ -598,7 +598,8 @@ class ComposeActivity : BaseMusicActivity() {
                         "separationStatus" -> separation.snapshot()
                         "separationStart" -> {
                             val song=resolve(args.getString("id"))
-                            if(args.optBoolean("lyricsOnly"))separation.enqueueExistingLyrics(song,retry=true) else separation.enqueue(song)
+                            if(args.optBoolean("lyricsOnly"))separation.enqueueExistingLyrics(song,retry=true)
+                            else separation.enqueue(song,regenerate=args.optBoolean("regenerate"))
                             true
                         }
                         "separationPause" -> {
