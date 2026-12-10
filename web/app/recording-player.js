@@ -19,7 +19,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       </section>
       <div class="take-transport">
         <button class="take-play" type="button" aria-label="播放试听"></button>
-        <div class="take-position"><input type="range" min="0" step=".01" value="0" aria-label="试听进度">
+        <div class="take-position"><input type="range" min="0" step="any" value="0" aria-label="试听进度">
         <div class="take-clocks"><b></b><span></span></div></div>
       </div>
       <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>
@@ -71,10 +71,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     lyricPanel.append(rows);
     showListeningLine();
   }
-  function showListeningLine() {
+  function showListeningLine(cursor = master.currentTime) {
     if (!listenLyrics?.lines.length) return;
     const {lines, recordingTime, shift, songDuration} = listenLyrics;
-    const position = recordingTime ? master.currentTime : offset + (master.currentTime-delay)*rate - shift;
+    const position = recordingTime ? cursor : offset + (cursor-delay)*rate - shift;
     const index = lines.findLastIndex(line => line.time <= position);
     const row = lyricPanel.children[index];
     if (row !== shownLine) {
@@ -365,7 +365,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const songTrack = key => key === 'reference' || key === 'backing';
   attach('raw',voice);
   const master = tracks.get('raw').audio;
-  if (initialPosition) {
+  if (selection || initialPosition) {
     master.addEventListener('loadedmetadata', () => {
       master.currentTime = Math.min(master.duration,selection?.start ?? initialPosition);
     }, {once:true});
@@ -468,7 +468,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const from = Math.max(0,Math.min(selection?.start || 0,end));
     const to = Math.min(selection?.end ?? end,end);
     updateWavePosition();
-    showListeningLine();
     resetClip.disabled = from === 0 && to === end;
     startControl.max=endControl.max=end;
     startControl.value=from;
@@ -487,14 +486,16 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     startControl.setAttribute('aria-valuetext',startLabel.value);
     endControl.setAttribute('aria-valuetext',endLabel.value);
     const length = Math.max(0,to-from);
-    const position = Math.max(0,Math.min(master.currentTime-from,length));
-    range.max = length;
+    const position = Math.max(from,Math.min(master.currentTime,to));
+    showListeningLine(position);
+    range.min = from;
+    range.max = to;
     range.value = position;
-    range.style.setProperty('--played',(length ? 100*position/length : 0)+'%');
+    range.style.setProperty('--played',(length ? 100*(position-from)/length : 0)+'%');
     range.disabled = !length;
     const formatTime = selection ? clipTime : clock;
-    range.setAttribute('aria-valuetext',formatTime(position)+' / '+formatTime(length));
-    elapsed.textContent = formatTime(position); total.textContent = formatTime(length);
+    range.setAttribute('aria-valuetext',formatTime(position)+' / '+formatTime(to));
+    elapsed.textContent = formatTime(position); total.textContent = formatTime(to);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
@@ -530,7 +531,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
       if (!disposed && e.name !== 'AbortError') { master.pause(); notify('这段录音暂时无法播放'); }
     });
   };
-  range.oninput = () => { master.currentTime = (selection?.start || 0) + Number(range.value); sync(true); render(); };
+  range.oninput = () => { master.currentTime = range.valueAsNumber; sync(true); render(); };
   function release(t) {
     t.audio.onerror = null;
     t.audio.pause(); t.node?.disconnect(); t.gain?.disconnect();
