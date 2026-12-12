@@ -2531,7 +2531,10 @@
     const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
     if(song.downloadKey)parts.unshift(song.bitRate?song.bitRate+' kbps':'原始音质');
     if(playbackPrefs['显示专辑名']!==false&&album&&!unknown.test(album))parts.push(album);
-    if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
+    const duration=Number(song.duration);
+    if(playbackPrefs['显示歌曲时长']!==false&&Number.isFinite(duration)&&duration>0){
+      parts.push(time(duration));
+    }
     // 仅以手机校验过的实际成品判断伴奏状态。
     if(showAccompaniment){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(state==='lyrics')parts.unshift('正在识别歌词');else if(!['ready','complete','lyricsFailed'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
     return parts.join(' · ');
@@ -3417,6 +3420,14 @@
     };
     const albumName=input(body,'显示专辑名','','checkbox');albumName.checked=playbackPrefs['显示专辑名']!==false;
     albumName.onchange=()=>{playbackPrefs['显示专辑名']=albumName.checked;save();renderLibrary()};
+    const duration=input(body,'显示歌曲时长','','checkbox');
+    duration.setAttribute('role','switch');
+    duration.checked=playbackPrefs['显示歌曲时长']!==false;
+    duration.onchange=()=>{
+      playbackPrefs['显示歌曲时长']=duration.checked;
+      save();
+      renderLibrary();
+    };
 
   }
   function addSongs(){
