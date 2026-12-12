@@ -11,6 +11,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const live = view.querySelector('.live-sing');
   const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphonePending=false;
+  let microphoneSwitching=false;
   let microphoneSelection='';
   let recording = false;
   let liveActive = false;
@@ -26,13 +27,17 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   async function refreshMicrophones(action,args) {
     if(microphonePending)return;
     microphonePending=true;
+    microphoneSwitching=action==='karaokeSelectMicrophone';
     micOptions.disabled=true;
+    if(microphoneSwitching)live.disabled=true;
     try {
       const selection=await perform(action,args);
       if(selection)showMicrophoneState(selection);
     } finally {
       microphonePending=false;
-      micOptions.disabled=recording||liveActive;
+      microphoneSwitching=false;
+      micOptions.disabled=recording||livePending;
+      live.disabled=recording||livePending;
     }
   }
   micOptions.addEventListener('microphone-select',event=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(event.detail)}));
@@ -69,7 +74,8 @@ export function setupNativeFeedback({page, panel, request, perform}) {
       await perform(start?'karaokeLiveStart':'karaokeLiveStop');
     } finally {
       livePending=false;
-      live.disabled=recording;
+      live.disabled=recording||microphoneSwitching;
+      micOptions.disabled=recording||microphonePending;
     }
   }
   live.onclick=()=>{
@@ -171,7 +177,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
       }
       return;
     }
-    if(liveEnabled && !triedLive && !liveActive && !livePending && !recording){
+    if(liveEnabled && !triedLive && !liveActive && !livePending && !recording && !microphoneSwitching){
       triedLive=true;
       void setLiveCapture(true);
     }
@@ -223,8 +229,8 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     syncLiveCapture();
     if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     live.setAttribute('aria-pressed',String(liveActive));
-    live.disabled=recording||livePending;
-    micOptions.disabled=recording||liveActive||microphonePending;
+    live.disabled=recording||livePending||microphoneSwitching;
+    micOptions.disabled=recording||livePending||microphonePending;
     const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;

@@ -722,7 +722,24 @@ class ComposeActivity : BaseMusicActivity() {
                             true
                         }
                         "karaokeMicrophones" -> karaoke.microphones()
-                        "karaokeSelectMicrophone" -> karaoke.selectMicrophone(args.getInt("id"))
+                        "karaokeSelectMicrophone" -> {
+                            check(!karaoke.isRecording()){"请先结束录音"}
+                            val previous = MusicStateSource.currentPlaybackUiState.song.id
+                                .takeIf { karaoke.isLive() }
+                            karaoke.stopLive()?.join()
+                            try {
+                                karaoke.selectMicrophone(args.getInt("id"))
+                            } finally {
+                                val playback = MusicServiceRemote.service?.playback
+                                if (previous != null && isForeground && playback?.isPlaying == true &&
+                                    playback.currentSong?.id == previous && !karaoke.isRecording()
+                                ) {
+                                    runCatching { startLiveFeedback(previous) }
+                                        .onFailure { emit("notice", it.message ?: "无法恢复实时跟唱") }
+                                }
+                                emit("state", state())
+                            }
+                        }
                         "karaokeMonitor" -> {
                             karaoke.setMonitor(args.getString("preset"),args.getDouble("reverb"),args.getBoolean("enabled"),args.optBoolean("denoise"))
                             takePreview.configure(karaoke.monitorSettings())
