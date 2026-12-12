@@ -12,12 +12,15 @@ export function mountStageControls(page) {
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
-    <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
     <div class="microphone-section">
-      <strong id="microphoneHeading">麦克风</strong>
-      <fieldset class="microphone-options" aria-labelledby="microphoneHeading"></fieldset>
+      <div class="microphone-header">
+        <h3 id="microphoneHeading">麦克风</h3>
+        <small id="microphoneHint" hidden></small>
+      </div>
+      <fieldset class="microphone-options" aria-labelledby="microphoneHeading" aria-describedby="microphoneHint"></fieldset>
       <small class="microphone-status" aria-live="polite" hidden></small>
     </div>
+    <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
     <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint" data-monitor></label>`;
   const listen=settings.querySelector('[data-monitor]');
   const micStatus=settings.querySelector('.microphone-status');
@@ -66,6 +69,9 @@ export function mountStageControls(page) {
 }
 
 export function showMicrophones(list, devices, selected, emptyMessage='未检测到麦克风') {
+  const hint=list.parentElement.querySelector('#microphoneHint');
+  hint.textContent=devices.find(device=>device.hint)?.hint||'';
+  hint.hidden=!hint.textContent;
   if(!devices.length){
     const status=document.createElement('small');
     status.className='microphone-empty';
@@ -75,20 +81,13 @@ export function showMicrophones(list, devices, selected, emptyMessage='未检测
     return;
   }
   const focusedId=document.activeElement?.dataset.microphoneId;
-  const buttons=devices.map(({id,label,hint})=>{
-    id=String(id);
+  const buttons=devices.map(device=>{
+    const id=String(device.id);
     const option=document.createElement('button');
     option.type='button';
     option.dataset.microphoneId=id;
     option.setAttribute('aria-pressed',String(id===selected));
-    const name=document.createElement('span');
-    name.textContent=label;
-    if(hint){
-      const detail=document.createElement('small');
-      detail.textContent=hint;
-      name.append(detail);
-    }
-    option.append(name);
+    option.textContent=device.label;
     option.onclick=()=>{
       if(!list.disabled && id!==selected){
         list.dispatchEvent(new CustomEvent('microphone-select',{detail:id}));
