@@ -107,12 +107,15 @@ internal object Navidrome {
         private fun values(array: JSONArray?): List<JSONObject> =
             if (array == null) emptyList() else List(array.length()) { array.getJSONObject(it) }
 
+        private fun coverPath(row: JSONObject) = row.optString("coverArt").takeIf { it.isNotBlank() }
+            ?.let { "/navidrome-cover/$key/${Uri.encode(it)}" }.orEmpty()
+
         fun albums(offset: Int): JSONArray {
             require(offset in 0..1_000_000)
             return JSONArray(values(api("getAlbumList2","type" to "newest","size" to "40","offset" to "$offset")
                 .getJSONObject("albumList2").optJSONArray("album")).map { album ->
                 JSONObject().put("id",album.getString("id")).put("name",album.optString("name"))
-                    .put("artist",album.optString("artist"))
+                    .put("artist",album.optString("artist")).put("cover", coverPath(album))
             })
         }
 
@@ -142,8 +145,7 @@ internal object Navidrome {
             tracks[id] = row
             JSONObject().put("id", id).put("title", row.optString("title")).put("artist", row.optString("artist"))
                 .put("album", row.optString("album")).put("duration", row.optLong("duration"))
-                .put("cover", row.optString("coverArt").takeIf { it.isNotBlank() }
-                    ?.let { "/navidrome-cover/$key/${Uri.encode(it)}" }.orEmpty())
+                .put("cover", coverPath(row))
         })
 
         @Synchronized fun queue(ids: List<String>): List<Song> = ids.mapNotNull { id ->
