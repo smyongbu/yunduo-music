@@ -3423,6 +3423,14 @@
       save();
       renderLibrary();
     };
+    const downloadedBadge=input(body,'显示已下载标记','','checkbox');
+    downloadedBadge.setAttribute('role','switch');
+    downloadedBadge.checked=playbackPrefs['显示已下载标记']!==false;
+    downloadedBadge.onchange=()=>{
+      playbackPrefs['显示已下载标记']=downloadedBadge.checked;
+      save();
+      paintCloudDownloadBadges();
+    };
     const albumName=input(body,'显示专辑名','','checkbox');albumName.checked=playbackPrefs['显示专辑名']!==false;
     albumName.onchange=()=>{playbackPrefs['显示专辑名']=albumName.checked;save();renderLibrary()};
     const duration=input(body,'显示歌曲时长','','checkbox');
@@ -3789,7 +3797,7 @@
   let onlineSongsQuery=null, onlineSongsTimer, cloudSongs=[], cloudSongStarting=false;
   let downloadedCloudIds=new Set(), cloudBadgeRequest=0, cloudBadgeCheckedAt=0;
   function cloudSongBadge(id){
-    return downloadedCloudIds.has(String(id))?'已下载':'云端';
+    return playbackPrefs['显示已下载标记']!==false&&downloadedCloudIds.has(String(id))?'已下载':'云端';
   }
   function paintCloudDownloadBadges(){
     for(const row of appRoot.querySelectorAll('#libraryList [data-cloud-song]')){
