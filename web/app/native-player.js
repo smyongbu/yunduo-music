@@ -2673,7 +2673,20 @@
         return;
       }
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
-      if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
+      if(editMode){
+        const target=takeElement('label','song-check-target');
+        const check=takeElement('input','song-check');
+        check.type='checkbox';
+        check.checked=checkedSongs.has(song.id);
+        check.setAttribute('aria-label','选择 '+song.title);
+        check.onchange=()=>{
+          if(check.checked)checkedSongs.add(song.id);
+          else checkedSongs.delete(song.id);
+          updateBatchToolbar();
+        };
+        target.append(check);
+        row.append(target);
+      }
       row.append(librarySongHead(song,()=>play(song.id,false)));
       row.append(songMoreButton('歌曲操作 '+song.title,event => songActions(song,event.currentTarget)));
       $('#libraryList').append(row);
