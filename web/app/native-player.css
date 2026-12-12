@@ -386,7 +386,7 @@
   border:1px solid color-mix(in srgb,var(--player-text) 16%,transparent);
   border-radius:12px;
 }
-#phoneApp #musicTools.nav-library {
+#phoneApp :is(#musicTools.nav-library,#onlineSongs) {
   --nav-secondary:color-mix(in srgb,var(--player-text) 64%,var(--player-page));
   --nav-action:var(--player-accent,#00e887);
   --nav-fill:color-mix(in srgb,var(--player-text) 8%,var(--player-page));
@@ -415,6 +415,7 @@
 #phoneApp .nav-sleeve[data-sleeve="city"] {background-position:100% 0}
 #phoneApp .nav-sleeve[data-sleeve="sea"] {background-position:100% 100%}
 #phoneApp .nav-sleeve[data-sleeve="night"] {background-position:0 100%}
+#phoneApp #onlineSongs {margin-top:16px;border-top:1px solid var(--nav-fill)}
 #phoneApp .nav-browser {
   & [hidden] {display:none}
   & :is(.nav-heading,.nav-pages) button, & .nav-status + button {
@@ -444,7 +445,7 @@
     min-height:52px;
     gap:9px;
   }
-  & .nav-heading h3 {margin:0;font-size:1.1rem;font-weight:650;line-height:1.35}
+  & .nav-heading :is(h2,h3) {margin:0;font-size:1.1rem;font-weight:650;line-height:1.35}
   & .nav-heading button, & .nav-pages button, & .nav-status + button {
     color:var(--nav-action);
     margin-left:auto;
