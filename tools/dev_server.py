@@ -26,6 +26,14 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 PREVIEW = ROOT.parent / "UI预览"
 
+DEEP_FILTER_ROOT = ROOT.parents[2] / "共享模型仓库" / "deepfilternet3-web" / "workadventure-0.2.0"
+DEEP_FILTER_ASSETS = {
+    "deepfilternet.js": (3735, "text/javascript"),
+    "assets/deepfilternet-worklet-processor.js": (21759, "text/javascript"),
+    "assets/deepfilternet/df_bg.wasm": (14643565, "application/wasm"),
+    "assets/deepfilternet/DeepFilterNet3_onnx.tar.gz": (7983136, "application/octet-stream"),
+}
+
 DEV_MEDIA = ROOT / "tools/dev-media/completed"
 PITCH_COMPARISON = ROOT / "tools/dev-media/local/pitch-comparison.json"
 LOCAL_MEDIA = ROOT / "tools/dev-media/local"
@@ -318,6 +326,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_error(404)
                     return
                 data, mime = json.dumps(progress).encode('utf-8'), 'application/json'
+            elif route.startswith('/dev-local/deep-filter/'):
+                asset = route.removeprefix('/dev-local/deep-filter/')
+                if asset not in DEEP_FILTER_ASSETS:
+                    self.send_error(404)
+                    return
+                size, mime = DEEP_FILTER_ASSETS[asset]
+                path = DEEP_FILTER_ROOT / asset
+                if path.stat().st_size != size:
+                    self.send_error(404)
+                    return
+                data = path.read_bytes()
             elif route == '/dev-local/separation-comparison.html':
                 data, mime = (ROOT / 'tools/separation-comparison.html').read_bytes(), 'text/html'
             elif re.fullmatch(r'/dev-local/separation-comparison/(?:original|(?:spleeter|uvr|demucs)-(?:vocals|accompaniment))[.]wav', route):

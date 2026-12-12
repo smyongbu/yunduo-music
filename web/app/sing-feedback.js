@@ -77,6 +77,15 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     draw();
   }
   let stream, context, controller, starting = false, recording = false, last = -1, line = -1;
+  const denoiseSwitch=settings.querySelector('[data-deep-filter]');
+  denoiseSwitch.closest('label').hidden=false;
+  denoiseSwitch.checked=localStorage.getItem('sing-deep-filter')==='1';
+  let updateDenoise;
+  let disposeDenoise;
+  denoiseSwitch.onchange=()=>{
+    localStorage.setItem('sing-deep-filter',denoiseSwitch.checked?'1':'0');
+    void updateDenoise?.();
+  };
   let liveEnabled = true, triedLive = false;
   const cache = new Map();
   const attempts = new Map();
@@ -121,6 +130,9 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     stream = null;
     microphone.disabled=false;
     micStatus.hidden=true;
+    updateDenoise=null;
+    disposeDenoise?.();
+    disposeDenoise=null;
     context?.close().catch(() => {});
     monitor=null;
     context = null;
@@ -233,11 +245,11 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     live.setAttribute('aria-pressed',String(!saveRecording));
     if(saveRecording)setRecordingControl('starting');
     try {
-      const audioOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:false};
+      const audioOptions={echoCancellation:true,noiseSuppression:!denoiseSwitch.checked,autoGainControl:false};
       if(microphoneId)audioOptions.deviceId={exact:microphoneId};
       const mic=await navigator.mediaDevices.getUserMedia({audio:audioOptions});
       if(id!==take){mic.getTracks().forEach(t=>t.stop());return;}
-      stream=mic; context=new AudioContext();
+      stream=mic; context=new AudioContext({sampleRate:48000});
       const label=mic.getAudioTracks()[0].label;
       micStatus.textContent=label?'正在使用：'+label:'';
       micStatus.hidden=!label;
@@ -258,10 +270,58 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       compressor=context.createDynamicsCompressor();
       compressor.knee.value=16; compressor.attack.value=.012; compressor.release.value=.16;
       source.connect(warmth).connect(clarity).connect(compressor).connect(monitor);
+      let filter, request=0;
+      const captureContext=context;
+      const bypass=()=>{
+        if(!filter)return;
+        source.disconnect(filter.node);
+        filter.dispose();
+        filter=null;
+        source.connect(warmth);
+      };
+      disposeDenoise=()=>{
+        request++;
+        bypass();
+      };
+      updateDenoise=async()=>{
+        const ticket=++request;
+        if(!denoiseSwitch.checked){bypass();return;}
+        if(filter)return;
+        try {
+          const {createDeepFilterNetAudioWorklet}=await import('/dev-local/deep-filter/deepfilternet.js');
+          if(id!==take || ticket!==request)return;
+          const candidate=await createDeepFilterNetAudioWorklet(captureContext,{
+            speechAttenuationDb:15,pauseAttenuationDb:15
+          });
+          try {
+            await candidate.ready;
+          } catch(error) {
+            candidate.dispose();
+            throw error;
+          }
+          if(id!==take || ticket!==request){candidate.dispose();return;}
+          filter=candidate;
+          source.disconnect(warmth);
+          source.connect(filter.node).connect(warmth);
+          filter.node.addEventListener('processorerror',()=>{
+            if(filter!==candidate)return;
+            bypass();
+            denoiseSwitch.checked=false;
+            localStorage.setItem('sing-deep-filter','0');
+            showRecordingNotice('AI 降噪中断，已恢复原声耳返');
+          });
+        } catch {
+          if(id!==take || ticket!==request)return;
+          denoiseSwitch.checked=false;
+          localStorage.setItem('sing-deep-filter','0');
+          showRecordingNotice('AI 降噪加载失败，继续使用原声耳返');
+        }
+      };
       compressor.connect(reverb).connect(wet).connect(monitor);
       monitor.connect(context.destination);
       updateEffects();
       await context.resume();if(id!==take)return;
+      void updateDenoise();
       await audio.play();if(id!==take)return;
       const capturedLyrics = saveRecording ? structuredClone(lyrics()) : null;
       const capturedLyricOffset = offset();

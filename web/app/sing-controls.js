@@ -13,6 +13,7 @@ export function mountStageControls(page) {
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint"></label>
+    <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
     <div class="microphone-field"><span>麦克风</span><button type="button" class="microphone-picker" aria-label="麦克风：自动" aria-expanded="false" aria-controls="microphoneOptions"><span>自动</span></button></div>
     <div id="microphoneOptions" class="microphone-options" role="group" aria-label="麦克风选项" hidden></div>
     <small class="microphone-status" aria-live="polite" hidden></small>`;
