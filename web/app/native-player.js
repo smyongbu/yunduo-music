@@ -3056,16 +3056,17 @@
       panel.append(actions);
       const cancel=button('取消',()=>sheet.close());
       cancel.setAttribute('aria-describedby','toolTitle removalSong removalHint');
-      actions.append(cancel,button('确认移除',async()=>{
+      const remove=button('确认移除',async()=>{
         if(await saveWebSetting('hiddenIds',[...new Set([...webSettings.hiddenIds,song.id])])){
           sheet.close();renderLibrary();toast('已从曲库移除');
         }
-      }));
-      cancel.focus({preventScroll:true});
-      action(panel,'删除原文件',()=>{
+      });
+      remove.className='removal-confirm';
+      const deleteFile=button('删除原文件',()=>{
         if(!native){
           if(!panel.querySelector('[role="status"]')){
-            const hint=info(panel,'请在安卓版操作，预览不会删除文件。');
+            const hint=takeElement('p','','请在安卓版操作，预览不会删除文件。');
+            cancel.before(hint);
             hint.setAttribute('role','status');
             hint.scrollIntoView({block:'nearest'});
           }
@@ -3078,6 +3079,9 @@
           if(result?.message)toast(result.message);
         });
       });
+      deleteFile.className='removal-delete';
+      actions.append(remove,deleteFile,cancel);
+      cancel.focus({preventScroll:true});
     });
     const label=hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
     const karaokeAction=action(body,label,async()=>{
