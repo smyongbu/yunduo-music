@@ -2909,8 +2909,7 @@
       const input=event.currentTarget;
       if(stageRecording){
         input.value=Number(player.position)||0;
-        const notice=id==='#seek' ? (nativeFeedback ?? practice)?.showRecordingNotice : null;
-        (notice ?? toast)('请先停止并保存录音');
+        toast('请先停止并保存录音');
         return;
       }
       perform('seek',{seconds:Number(input.value)});
