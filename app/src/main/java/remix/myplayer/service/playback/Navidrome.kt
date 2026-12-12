@@ -110,10 +110,9 @@ internal object Navidrome {
         private fun coverPath(row: JSONObject) = row.optString("coverArt").takeIf { it.isNotBlank() }
             ?.let { "/navidrome-cover/$key/${Uri.encode(it)}" }.orEmpty()
 
-        fun albums(offset: Int, order: String): JSONObject {
-            require(order in setOf("newest", "alphabeticalByName", "alphabeticalByArtist"))
+        fun albums(offset: Int): JSONObject {
             require(offset in 0..1_000_000)
-            val rows = values(api("getAlbumList2", "type" to order, "size" to "41", "offset" to "$offset")
+            val rows = values(api("getAlbumList2", "type" to "newest", "size" to "41", "offset" to "$offset")
                 .getJSONObject("albumList2").optJSONArray("album"))
             return browsePage("albums", rows, offset, 40, ::albumCard)
         }
@@ -184,11 +183,10 @@ internal object Navidrome {
                 .put("cover", coverPath(row))
         })
 
-        @Synchronized fun queue(ids: List<String>, bitRate: Int): List<Song> = ids.mapNotNull { id ->
+        @Synchronized fun queue(ids: List<String>): List<Song> = ids.mapNotNull { id ->
             val row = tracks[id] ?: return@mapNotNull null
             val uri = Uri.Builder().scheme(scheme).authority(key).appendPath(id)
-                .appendQueryParameter("cover",row.optString("coverArt"))
-                .apply { if (bitRate > 0) appendQueryParameter("bitRate", bitRate.toString()) }.build()
+                .appendQueryParameter("cover",row.optString("coverArt")).build()
             Song.Remote(row.optString("title","未命名歌曲"),row.optString("album"),row.optString("artist"),
                 row.optLong("duration").coerceIn(0,86_400_000L)*1000,uri.toString(),row.optLong("size"),
                 row.optString("year"),row.optString("genre"),row.optString("track"),0,"","")
@@ -197,6 +195,7 @@ internal object Navidrome {
         fun stream(uri: Uri): Uri {
             if (!owns(uri) || uri.pathSegments.size != 1) throw IOException("请重新连接 Navidrome")
             val id = "id" to uri.pathSegments.single()
+            // 兼容旧版播放队列及已有的转码下载。
             val target = when (val limit = uri.getQueryParameter("bitRate")) {
                 "128", "192", "320" -> request("stream", id, "format" to "mp3", "maxBitRate" to limit)
                 else -> request("stream", id, "format" to "raw")

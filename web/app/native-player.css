@@ -357,9 +357,6 @@
   margin:0;
   color:var(--player-text);
 }
-#phoneApp #musicTools .nav-options .tool-field+.tool-field {
-  border-top:1px solid color-mix(in srgb,var(--player-text) 9%,transparent);
-}
 #phoneApp #musicTools .nav-options input {justify-self:end}
 #phoneApp #musicTools .nav-options .nav-downloads {
   display:flex;
@@ -374,22 +371,12 @@
 }
 #phoneApp .nav-downloads span {color:var(--player-muted);font-size:14px}
 #phoneApp .nav-downloads span::after {content:'›';margin-left:8px;font-size:20px}
-#phoneApp #musicTools .nav-options select {
-  min-width:0;
-  border:0;
-  padding:0 2px;
-  background:transparent;
-  text-align:end;
-  color:var(--player-muted);
-  color-scheme:dark;
-}
-#phoneApp #toolBody .nav-account .nav-option-note,#phoneApp .nav-test-result {
+#phoneApp .nav-test-result {
   font-size:13px;
   line-height:1.5;
   color:var(--player-muted);
 }
 #phoneApp .nav-test-result {max-width:68%;text-align:right}
-#phoneApp #toolBody .nav-account .nav-option-note {margin:8px 4px 10px}
 #phoneApp #toolBody .nav-account .primary:disabled {opacity:.52;text-align:center}
 #phoneApp #toolBody .nav-account .nav-account-feedback {color:#fa817e;margin-bottom:0}
 #phoneApp[data-ui-theme="light"] #toolBody .nav-account .nav-account-feedback {color:#a52228}

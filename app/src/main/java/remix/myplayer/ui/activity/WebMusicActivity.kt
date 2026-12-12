@@ -928,7 +928,7 @@ class ComposeActivity : BaseMusicActivity() {
                             navidrome().songPage(args.optString("query").trim(), args.optInt("offset"))
                         }
                         "navidromeAlbums" -> withContext(Dispatchers.IO) {
-                            navidrome().albums(args.optInt("offset"), args.optString("order", "newest"))
+                            navidrome().albums(args.optInt("offset"))
                         }
                         "navidromeArtists" -> withContext(Dispatchers.IO) {
                             navidrome().artists(args.optInt("offset"))
@@ -953,7 +953,7 @@ class ComposeActivity : BaseMusicActivity() {
                             val songs=withContext(Dispatchers.IO) {
                                 val ids=List(items.length()) { items.getString(it) }
                                 if (offline) NavidromeDownloads.queue(this@ComposeActivity, navidrome(), ids)
-                                else navidrome().queue(ids, args.optInt("bitRate"))
+                                else navidrome().queue(ids)
                             }
                             val position=songs.indexOfFirst {
                                 (if (offline) it.data else it.contentUri.lastPathSegment)==args.getString("id")
