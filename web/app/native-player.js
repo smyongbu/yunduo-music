@@ -321,7 +321,7 @@
       host.request(JSON.stringify({id,action,args}));
     });
   }
-  async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){if ((action==='recordStart'||action==='recordStop') && nativeFeedback) nativeFeedback.showRecordingNotice(e.message);else toast(e.message);return null}}
+  async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){toast(e.message);return null}}
   window.NativeMusic = {
     receive(event,data){
       if(event==='notice'){toast(String(data));return}
@@ -881,9 +881,9 @@
       setRecordingControl(session.status,session.seconds);
       record.disabled=!recording&&(!activeId||/^(正在|下载|RMVPE 音高分析)/.test(session.referenceStatus||''));
     }
-    if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;(nativeFeedback?.showRecordingNotice||toast)(session.error||'录音失败')}
-    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;(nativeFeedback?.showRecordingNotice||toast)(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
-    if(session.status==='discarded'&&renderKaraoke.discarded!==session.id){renderKaraoke.discarded=session.id;(nativeFeedback?.showRecordingNotice||toast)('录音不足 3 秒，未保存')}
+    if(session.status==='failed'&&renderKaraoke.error!==session.error){renderKaraoke.error=session.error;toast(session.error||'录音失败')}
+    if(session.status==='complete'&&renderKaraoke.completed!==session.id){renderKaraoke.completed=session.id;toast(session.noteScore?'跟唱得分 '+session.noteScore.score+' / 10000 · 已保存录音':'已保存录音，本次没有可评分的参考音符')}
+    if(session.status==='discarded'&&renderKaraoke.discarded!==session.id){renderKaraoke.discarded=session.id;toast('录音不足 3 秒，未保存')}
     const kind=data.song?.karaokeTrack||fileAudio._karaokeTrack||'accompaniment';
     appRoot.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='原唱'?'original':'accompaniment')===kind)));
     $('.now-song-info p').textContent=activeId?[kind==='original'?'原唱':'',recording?'录音中 '+time(session.seconds):''].filter(Boolean).join(' · '):'';
@@ -4868,7 +4868,7 @@
       practice=setup({audio:fileAudio,page:$('#homePage'),panel:$('.pitch-panel'),showStageScore,setRecordingControl,
         songInfo:()=>{const s=track(fileAudio._sourceSongId || activeId) || {};
           return {songId:s.id,title:s.title,artist:s.artist,album:s.album,genre:s.genre,sourceCover:s.cover || '',backingUrl:fileAudio._karaokeBackingUrl || s.accompaniment?.url};},
-        lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast});
+        lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast,setNoticeHint:setStageNoticeHint});
       practice.source(guideUrl);
       practice.setReferenceArtist(player.song?.artist);
       button.onclick=practice.toggle;
@@ -4876,7 +4876,7 @@
   } else {
     $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
     import('./sing-native-feedback.js').then(({setupNativeFeedback})=>{
-      nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform});
+      nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform,notify:toast,setNoticeHint:setStageNoticeHint});
       if(player.song)renderKaraoke(player,Number(player.position)||0);
     }).catch(()=>toast('音准与节奏界面加载失败'));
     const delay=Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0));

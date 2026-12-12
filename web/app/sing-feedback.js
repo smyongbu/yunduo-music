@@ -5,9 +5,9 @@ import { vocalEnvelope } from './sing-rhythm.js';
 
 import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-chart.js';
 
-export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
+export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, setNoticeHint, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,micOptions,micStatus,listen,closeTune}=mountStageControls(page,setNoticeHint);
   let microphoneId='';
   const simulatedMicrophones=[
     {id:'phone',label:'手机麦克风',hint:'模拟设备'}
@@ -64,7 +64,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const savedTone=localStorage.getItem('sing-tone');
   let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
   room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
-  const comparison=setupComparison(settings,audio,showRecordingNotice,()=>({tone,reverb:Number(room.value)/100}));
+  const comparison=setupComparison(settings,audio,notify,()=>({tone,reverb:Number(room.value)/100}));
   let monitor, warmth, clarity, compressor, wet;
   function updateEffects(){
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
@@ -134,7 +134,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if(event.target.id==='previewRecordTest'){
       endSimulation();
       if(!settings.hidden)void refreshMicrophones();
-      showRecordingNotice(simulatesRecording()?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
+      notify(simulatesRecording()?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
     }
   });
   function stop(savePreview=false) {
@@ -234,7 +234,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if(simulation!==null){
       const tooShort=performance.now()-simulationStartedAt<3000;
       endSimulation();
-      showRecordingNotice(tooShort?'模拟录音不足 3 秒':'模拟录音结束，未保存音频');
+      notify(tooShort?'模拟录音不足 3 秒':'模拟录音结束，未保存音频');
       return;
     }
     if(saveRecording && simulatesRecording()){
@@ -252,12 +252,12 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
         status.textContent='模拟录音 '+time;
       };
       tick();simulation=setInterval(tick,500);
-      showRecordingNotice('模拟录音中，不采集声音');
+      notify('模拟录音中，不采集声音');
       return;
     }
     if(!url || (saveRecording && !ref.length)){
       if(url && !controller)loadReference();
-      showRecordingNotice(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');
+      notify(url?'原唱旋律尚未就绪':'请选择已分离原唱人声的歌曲');
       return;
     }
     const id=++take;
@@ -332,13 +332,13 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
             bypass();
             denoiseSwitch.checked=false;
             localStorage.setItem('sing-deep-filter','0');
-            showRecordingNotice('AI 降噪中断，已恢复原声耳返');
+            notify('AI 降噪中断，已恢复原声耳返');
           });
         } catch {
           if(id!==take || ticket!==request)return;
           denoiseSwitch.checked=false;
           localStorage.setItem('sing-deep-filter','0');
-          showRecordingNotice('AI 降噪加载失败，继续使用原声耳返');
+          notify('AI 降噪加载失败，继续使用原声耳返');
         }
       };
       compressor.connect(reverb).connect(wet).connect(monitor);
@@ -385,13 +385,13 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       }
       mic.getAudioTracks()[0].onended=()=>{if(id===take){stop();status.textContent='麦克风已断开';}};
       tick();
-    }catch(error){if(id===take){stop();status.textContent='等待跟唱';showRecordingNotice(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
+    }catch(error){if(id===take){stop();status.textContent='等待跟唱';notify(error.name==='NotAllowedError'?'需要允许麦克风才能跟唱':microphoneId&&['NotFoundError','OverconstrainedError'].includes(error.name)?'所选麦克风不可用，请重新选择':'无法开始跟唱，请检查麦克风和播放设备');}}
   }
   function resetRecording(message) {
     if (!recording || starting) return;
     stop();
     status.textContent='等待跟唱';
-    showRecordingNotice(message);
+    notify(message);
   }
   audio.addEventListener('seeking',()=>{
     resetRecording('跳转后本段录音已重置');

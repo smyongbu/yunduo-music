@@ -1,6 +1,6 @@
 import { vocalPresets } from './sing-comparison.js';
 
-export function mountStageControls(page) {
+export function mountStageControls(page, setNoticeHint, monitorHelp='戴上耳机，录音时可听到处理后的人声') {
   const bar=page.querySelector('.playback-bar');
   const tune=document.createElement('button'), retry=document.createElement('button');
   tune.className='stage-tool tune'; tune.textContent='调音'; tune.setAttribute('aria-expanded','false');
@@ -52,37 +52,22 @@ export function mountStageControls(page) {
   showMicrophones(micOptions,[],'','正在读取麦克风设备…');
   const monitorHint=document.createElement('small');
   monitorHint.id='monitorHint';
-  monitorHint.className='monitor-hint';
-  monitorHint.hidden=true;
-  monitorHint.textContent='戴上耳机，录音时可听到处理后的人声';
-  const notices=document.createElement('div');
-  notices.className='stage-notices';
-  const recordingNotice=document.createElement('small');
-  recordingNotice.setAttribute('role','status');
-  notices.append(monitorHint,recordingNotice);
-  const noticeAnchor=document.createElement('div');
-  noticeAnchor.className='stage-notice-anchor';
-  noticeAnchor.append(notices);
-  page.querySelector('.lyrics').before(noticeAnchor);
-  let noticeTimer;
-  function showRecordingNotice(message) {
-    clearTimeout(noticeTimer);
-    recordingNotice.textContent=message;
-    noticeTimer=setTimeout(()=>{recordingNotice.textContent='';},3500);
+  monitorHint.className='sr-only';
+  monitorHint.textContent=monitorHelp;
+  settings.append(monitorHint);
+  function syncMonitorHint() {
+    setNoticeHint(!page.hidden && !settings.hidden && listen.checked ? monitorHelp : '');
   }
   new MutationObserver(()=>{
-    if(page.hidden){
-      closeTune();
-      clearTimeout(noticeTimer);
-      recordingNotice.textContent='';
-    }
+    if(page.hidden)closeTune();
   }).observe(page,{attributes:true,attributeFilter:['hidden']});
-  listen.addEventListener('change',()=>{monitorHint.hidden=!listen.checked;});
+  new MutationObserver(syncMonitorHint).observe(settings,{attributes:true,attributeFilter:['hidden']});
+  listen.addEventListener('change',syncMonitorHint);
   tune.addEventListener('click',()=>{
     bar.querySelector('[data-mode="原唱"]').setAttribute('aria-expanded','false');
   });
   bar.append(tune,retry,settings);
-  return {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice};
+  return {tune,retry,settings,micOptions,micStatus,listen,closeTune};
 }
 
 export function showMicrophones(list, devices, selected, emptyMessage='未检测到麦克风') {

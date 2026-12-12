@@ -3,13 +3,15 @@ import { vocalEnvelope } from './sing-rhythm.js';
 import { mountStageControls, showMicrophones } from './sing-controls.js';
 import { mountVocalComparison, vocalPresets } from './sing-comparison.js';
 
-export function setupNativeFeedback({page, panel, request, perform}) {
+export function setupNativeFeedback({page, panel, request, perform, notify, setNoticeHint}) {
   const view = mountKaraokeFeedback(panel);
   const canvas = view.querySelector('canvas');
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
-  const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,micOptions,micStatus,listen,closeTune}=mountStageControls(
+    page,setNoticeHint,'请佩戴耳机，跟唱和录音时可听到处理后的人声'
+  );
   let microphonePending=false;
   let microphoneSwitching=false;
   let microphoneSelection='';
@@ -48,9 +50,8 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   denoise.onchange=()=>{
     localStorage.setItem('sing-monitor-denoise',denoise.checked?'1':'0');
     sendMonitorSettings();
-    if(denoise.checked&&!listen.checked)showRecordingNotice('开启实时耳返后生效，请佩戴耳机');
+    if(denoise.checked&&!listen.checked)notify('开启实时耳返后生效，请佩戴耳机');
   };
-  page.querySelector('#monitorHint').textContent='请佩戴耳机，跟唱和录音时可听到处理后的人声';
   const presets=[...settings.querySelectorAll('[data-preset]')];
   const {raw,enhanced,stopButton}=mountVocalComparison(settings);
   const volumePopover=page.querySelector('#volumePopover');
@@ -253,5 +254,5 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     animate();
   }
 
-  return {update,showRecordingNotice,setPitchStyle(value){pitchStyle=value;draw()}};
+  return {update,setPitchStyle(value){pitchStyle=value;draw()}};
 }

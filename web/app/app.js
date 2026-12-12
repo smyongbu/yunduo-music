@@ -30,7 +30,44 @@ const deletedSongs=new Set(),checkedSongs=new Set();
 let visibleSongNames=[];
 const trackVolumes={'伴奏':80,'原唱':80,'原曲':80};
 const readySongs=new Set(['晚风经过']);
+const stagePage=$('#homePage');
+const stageNotice=document.createElement('div');
+stageNotice.className='stage-notices';
+stageNotice.setAttribute('role','status');
+const stageNoticeAnchor=document.createElement('div');
+stageNoticeAnchor.className='stage-notice-anchor';
+stageNoticeAnchor.append(stageNotice);
+stagePage.querySelector('.lyrics').before(stageNoticeAnchor);
+let stageNoticeTimer,stageNoticeMessage='',stageNoticeHint='';
+function renderStageNotice(){
+ const text=stageNoticeMessage||stageNoticeHint;
+ if(stageNotice.textContent!==text)stageNotice.textContent=text;
+}
+function setStageNoticeHint(text){
+ stageNoticeHint=text;
+ renderStageNotice();
+}
+new MutationObserver(()=>{
+ if(!stagePage.hidden){
+  $('#toast').hidden=true;
+  return;
+ }
+ clearTimeout(stageNoticeTimer);
+ stageNoticeMessage=stageNoticeHint='';
+ renderStageNotice();
+}).observe(stagePage,{attributes:true,attributeFilter:['hidden']});
+
 function toast(text, kind){
+ if(!stagePage.hidden){
+  clearTimeout(stageNoticeTimer);
+  stageNoticeMessage=text;
+  renderStageNotice();
+  stageNoticeTimer=setTimeout(()=>{
+   stageNoticeMessage='';
+   renderStageNotice();
+  },3500);
+  return;
+ }
  const notice=$('#toast');
  const saved=kind==='recording-saved';
  notice.classList.toggle('recording-saved',saved);
