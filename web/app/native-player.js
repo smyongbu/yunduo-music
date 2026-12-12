@@ -2945,12 +2945,15 @@
     const inside=(value,size)=>Math.max(19,Math.min(size-19,value));
     const x=inside((source.left+source.width/2-bounds.left)/scaleX,width);
     const y=inside((source.top+source.height/2-bounds.top)/scaleY,height);
-    // 曲库顶栏滚出屏幕后，仍飞向菜单在列表未滚动时的位置。
-    const targetOriginY=!library.hidden&&target.top<bounds.top?library.getBoundingClientRect().top:bounds.top;
-    const dx=inside((target.left+target.width/2-bounds.left)/scaleX,width)-x;
-    const dy=inside((target.top+target.height/2-targetOriginY)/scaleY,height)-y;
+    // 菜单图标滚出屏幕时，让缩小后的音符刚好越过左上角，由手机边界自然裁掉。
+    const menuIcon=targetButton.querySelector('svg');
+    const flyOut=!library.hidden&&(menuIcon||targetButton).getBoundingClientRect().bottom<=bounds.top;
+    const endScale=.42;
+    const outside=-19*endScale;
+    const dx=(flyOut?outside:inside((target.left+target.width/2-bounds.left)/scaleX,width))-x;
+    const dy=(flyOut?outside:inside((target.top+target.height/2-bounds.top)/scaleY,height))-y;
     const bendX=inside(x+dx*.14+Math.min(116,Math.abs(dy)*.52),width)-x;
-    const bendY=inside(y+dy*.82-18,height)-y;
+    const bendY=inside(flyOut?Math.min(y*.5,x+bendX):y+dy*.82-18,height)-y;
 
     const cue=document.createElement('div');
     cue.className='preparation-flight';
@@ -2989,12 +2992,13 @@
         const left=dx*along+bendX*bend;
         const top=dy*along+bendY*bend;
         return {
-          transform:`translate(-50%, -50%) translate(${left}px,${top}px) scale(${1-.58*along})`,
-          opacity:Math.min(1,(1-t)*10)
+          transform:`translate(-50%, -50%) translate(${left}px,${top}px) scale(${1-(1-endScale)*along})`,
+          opacity:flyOut?1:Math.min(1,(1-t)*10)
         };
       });
       await cue.animate(frames,{duration:640,easing:'cubic-bezier(.28,.06,.38,1)',fill:'forwards'}).finished;
-      targetButton.querySelector('svg')?.animate([
+      if(flyOut)return;
+      menuIcon?.animate([
         {transform:'scale(1)',color:'inherit'},
         {transform:'scale(1.2)',color:'var(--player-accent,#00e887)',offset:.35},
         {transform:'scale(1)',color:'inherit'}
