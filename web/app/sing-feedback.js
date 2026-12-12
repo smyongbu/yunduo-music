@@ -7,7 +7,7 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphoneId='';
   let enumeration=0;
   async function refreshMicrophones(requestAccess=false) {
@@ -24,19 +24,18 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       }
       if(revision!==enumeration)return;
       const inputs=devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['default','communications'].includes(d.deviceId));
-      showMicrophones(microphone,micOptions,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
+      showMicrophones(micOptions,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
     } catch(error) {
       if(revision!==enumeration)return;
-      showMicrophones(microphone,micOptions,[],microphoneId,error.name==='NotAllowedError'?'请允许麦克风权限以查看设备':'未能读取麦克风设备');
+      showMicrophones(micOptions,[],microphoneId,error.name==='NotAllowedError'?'请允许麦克风权限以查看设备':'未能读取麦克风设备');
     }
   }
-  microphone.addEventListener('click',()=>void refreshMicrophones(true));
-  microphone.onchange=()=>{microphoneId=microphone.value;void refreshMicrophones();};
+  micOptions.addEventListener('microphone-select',event=>{microphoneId=event.detail;void refreshMicrophones();});
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
     tune.setAttribute('aria-expanded',String(!settings.hidden));
-    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();void refreshMicrophones();}
+    if(!settings.hidden){page.querySelector('#volumePopover').hidden=true;settings.querySelector('[aria-pressed=true]').focus();void refreshMicrophones(true);}
   };
   retry.onclick=()=>{audio.currentTime=0;attempts.clear();showStageScore(null);status.textContent=stream?'跟唱中':'等待跟唱';audio.play().catch(()=>notify('无法播放伴奏'));};
   const canvas = view.querySelector('canvas');

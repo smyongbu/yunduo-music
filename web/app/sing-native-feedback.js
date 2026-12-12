@@ -9,7 +9,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
-  const {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
+  const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphonePending=false;
   let microphoneSelection='';
   let recording = false;
@@ -21,7 +21,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   function showMicrophoneState(data) {
     if(!data)return;
     microphoneSelection=data.selected ? String(data.selected) : '';
-    showMicrophones(microphone,micOptions,data.devices,microphoneSelection);
+    showMicrophones(micOptions,data.devices,microphoneSelection);
   }
   async function refreshMicrophones(action,args) {
     if(microphonePending)return;
@@ -30,14 +30,12 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     try {
       const selection=await perform(action,args);
       if(selection)showMicrophoneState(selection);
-      else microphone.value=microphoneSelection;
     } finally {
       microphonePending=false;
       micOptions.disabled=recording||liveActive;
     }
   }
-  microphone.addEventListener('click',()=>void refreshMicrophones('karaokeMicrophones'));
-  microphone.onchange=()=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(microphone.value)});
+  micOptions.addEventListener('microphone-select',event=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(event.detail)}));
   const room=settings.querySelector('[type=range]');
   const presets=[...settings.querySelectorAll('[data-preset]')];
   const {raw,enhanced,stopButton}=mountVocalComparison(settings);
