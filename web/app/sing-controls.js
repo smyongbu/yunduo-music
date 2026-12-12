@@ -20,8 +20,25 @@ export function mountStageControls(page) {
       <fieldset class="microphone-options" aria-labelledby="microphoneHeading" aria-describedby="microphoneHint"></fieldset>
       <small class="microphone-status" aria-live="polite" hidden></small>
     </div>
-    <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
-    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint" data-monitor></label>`;
+    <div class="monitor-controls">
+      <label class="monitor-switch" hidden>
+        <input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 11v3m4-7v11m4-14v17m4-10v6m4-5v2"/>
+          <path d="M18.5 2c.3 2.6 1.1 3.5 3.5 4-2.4.5-3.2 1.4-3.5 4-.4-2.6-1.1-3.5-3.5-4 2.4-.5 3.1-1.4 3.5-4Z" fill="currentColor" stroke-width="1"/>
+        </svg>
+        AI 降噪
+      </label>
+      <label class="monitor-switch">
+        <input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint" data-monitor>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 15v-3a9 9 0 0 1 18 0v3"/>
+          <rect x="3" y="12" width="5" height="9" rx="2.2"/>
+          <rect x="16" y="12" width="5" height="9" rx="2.2"/>
+        </svg>
+        实时耳返
+      </label>
+    </div>`;
   const listen=settings.querySelector('[data-monitor]');
   const micStatus=settings.querySelector('.microphone-status');
   const micOptions=settings.querySelector('.microphone-options');

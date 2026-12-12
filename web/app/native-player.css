@@ -771,12 +771,13 @@
   position:absolute;
   z-index:4;
   bottom:calc(100% + 12px);
-  left:0;
+  left:8%;
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  width:100%;
+  width:min(260px,92%);
+  container:tuning / inline-size;
   box-sizing:border-box;
-  padding:14px 16px 8px;
+  padding:14px;
   gap:4px;
   max-height:60dvh;
   overflow-y:auto;
@@ -827,15 +828,13 @@
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#f4f1ff}
 #phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
 
-#phoneApp .latency-popover label {
+#phoneApp .latency-popover > label {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:12px;
   min-height:48px;
 }
-#phoneApp .latency-popover .monitor-switch[hidden]{display:none}
-#phoneApp .latency-popover .monitor-switch{cursor:pointer}
 #phoneApp .latency-popover::-webkit-scrollbar{display:none}
 /* 面板底部渐变到指示角的填色，描边沿弧线延续。 */
 #phoneApp #homePage.scoring-stage :is(.latency-popover,.volume-popover):not([hidden]){
@@ -897,7 +896,7 @@
   padding:0;
   border:0;
 }
-#phoneApp .vocal-presets {grid-template-columns:repeat(4,minmax(0,1fr))}
+#phoneApp .vocal-presets {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #phoneApp .microphone-options {grid-template-columns:repeat(2,minmax(0,1fr))}
 #phoneApp .microphone-options > :last-child:nth-child(odd) {grid-column:1/-1}
 #phoneApp .latency-popover :is(.vocal-presets,.microphone-options,.vocal-comparison) button {
@@ -919,20 +918,59 @@
 }
 #phoneApp .latency-popover button:enabled:active {background:#a89aff80;color:#fff}
 #phoneApp .latency-popover button:focus-visible {outline:2px solid #e1dcff;outline-offset:2px}
-@container phone (max-width:300px) {
+@container tuning (max-width:209px) {
   #phoneApp .vocal-presets {grid-template-columns:repeat(2,minmax(0,1fr))}
   #phoneApp .microphone-options {grid-template-columns:minmax(0,1fr)}
 }
-#phoneApp .monitor-switch input[role=switch]{
-  appearance:none;display:grid;align-items:center;width:44px;height:26px;min-height:0;
-  margin:0;padding:3px;border:1px solid #fff4;border-radius:999px;background:#ffffff18;cursor:pointer
+#phoneApp .monitor-controls {
+  display:flex;
+  gap:8px;
+  margin-top:8px;
 }
-#phoneApp .monitor-switch input[role=switch]::before{
-  content:"";width:18px;height:18px;border-radius:50%;background:#fff;transform:translateX(0)
+#phoneApp .monitor-switch:not([hidden]) {
+  position:relative;
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:0;
+  min-height:76px;
+  padding:10px 4px;
+  border-radius:18px;
+  border:1px solid #ffffff29;
+  background:#ffffff12;
+  color:#f1eeff;
+  font-size:14px;
+  cursor:pointer;
+  touch-action:manipulation;
 }
-#phoneApp .monitor-switch input[role=switch]:checked{background:#675ca6;border-color:#c0b5ff}
-#phoneApp .monitor-switch input[role=switch]:checked::before{transform:translateX(18px)}
-#phoneApp .monitor-switch input[role=switch]:focus-visible{outline:2px solid #ddd5ff;outline-offset:3px}
+#phoneApp .monitor-switch svg {
+  width:24px;
+  height:24px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#phoneApp .monitor-switch input[role=switch] {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  margin:0;
+  opacity:0;
+  cursor:inherit;
+}
+#phoneApp .monitor-switch:has(:checked) {
+  border-color:#cdc6ff;
+  background:#c2baff;
+  color:#211d39;
+}
+#phoneApp .monitor-switch:has(:focus-visible) {outline:2px solid #e1dcff;outline-offset:2px}
+#phoneApp .monitor-switch:active {filter:brightness(.85)}
 #musicTools[data-title="演唱设置"] #toolBody{display:grid;gap:0}
 #musicTools[data-title="演唱设置"] #toolBody>:is(label,.lyric-style-control){
   display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;
