@@ -2611,7 +2611,36 @@
     else {const groups=new Map();available.forEach(t=>{const key=t[category()]||'未知';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t)});entries=Array.from(groups,([id,songs])=>({id,title:category()==='folder'?id.split(/[\\/]/).pop():id,songs}));}
     if (category()==='playlist') entries.unshift({title:'已完成作品',songs:[],completedWorks:true});
     entries=entries.filter(e=>e.title.toLowerCase().includes(query));$('#collectionHeading').textContent=entries.length+' 项';$('#collectionList').className='collection-list '+collectionView;
-    entries.forEach(e=>{const tile=button('',()=>e.completedWorks ? recordingsSheet({playlist:true}) : openSource(e));tile.className='collection-tile';tile.setAttribute('aria-label','打开 '+e.title);const art=document.createElement('span');art.className='collection-art';cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);const caption=document.createElement('span');caption.className='collection-caption';const title=document.createElement('strong');title.textContent=e.title;const small=document.createElement('small');small.textContent=e.songs.length+' 首';caption.append(title,small);tile.append(art,caption);$('#collectionList').append(tile);
+    entries.forEach(e=>{
+      const isAlbum=category()==='album';
+      const albumTitle=isAlbum&&e.id==='本地导入'?'未知专辑':e.title;
+      const tile=button('',()=>e.completedWorks ? recordingsSheet({playlist:true}) : openSource(e));
+      tile.className='collection-tile';
+      const art=document.createElement('span');
+      art.className='collection-art';
+      cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);
+      const caption=document.createElement('span');
+      caption.className='collection-caption';
+      const title=document.createElement('strong');
+      title.textContent=albumTitle;
+      const small=document.createElement('small');
+      const count=e.songs.length+' 首';
+      small.textContent=count;
+      if(isAlbum){
+        const artists=new Set(e.songs.map(song=>String(song.artist||'').trim())
+          .filter(name=>name&&!/^(?:<unknown>|unknown|未知歌手)$/i.test(name)));
+        const artist=document.createElement('span');
+        artist.textContent=artists.size>1?'群星':artists.values().next().value||'未知歌手';
+        artist.title=artist.textContent;
+        const songCount=document.createElement('span');
+        songCount.textContent=count;
+        small.className='album-caption-meta';
+        small.replaceChildren(artist,songCount);
+      }
+      tile.setAttribute('aria-label',isAlbum?'打开 '+albumTitle+'，'+small.firstChild.textContent+'，'+count:'打开 '+albumTitle);
+      caption.append(title,small);
+      tile.append(art,caption);
+      $('#collectionList').append(tile);
       if (e.completedWorks) {
         const previewCount = previewRecordingRows().filter(row => row.completedFile).length;
         small.textContent = previewCount+' 首';

@@ -219,6 +219,9 @@ body:has(>#phoneApp){margin:0;height:100dvh}
  .collection-caption small{display:block;font-size:11px;color:#a4a4aa;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .collection-list.list{display:flex;flex-direction:column;gap:0}
  .collection-list.list .collection-tile{flex-direction:row;background:transparent;align-items:center;padding:10px 0;border-bottom:1px solid #28282b}
+ .collection-caption .album-caption-meta{display:flex;align-items:baseline;gap:6px}
+ .album-caption-meta span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .album-caption-meta span:last-child{flex:0 0 auto}
  .collection-list.list .collection-caption{padding-left:14px}.collection-list.list .collection-art{width:56px;height:56px;flex-shrink:0}
  .collection-list.list .flat-record{border-width:6px}
  .add-playlist{position:absolute;bottom:94px;right:22px;width:48px;height:48px;min-height:48px;background:var(--player-accent, #00e887);color:#062719;border-radius:50%;font-size:30px;z-index:2}
