@@ -2818,16 +2818,13 @@
     $('#librarySelect').onclick=()=>{editMode=!editMode;appRoot.classList.toggle('edit-mode',editMode);checkedSongs.clear();$('#librarySelect').setAttribute('aria-pressed',String(editMode));renderLibrary()};
     $('#librarySettingsButton').onclick=quickSettings;
     const settingsItem=appRoot.querySelector('[data-drawer="settings"]');settingsItem.onclick=()=>{closeLibraryDrawer();appSettings()};
-    const navidromeItem=button('Navidrome',()=>{
+    appRoot.querySelector('[data-drawer="navidrome"]').onclick=()=>{
       closeLibraryDrawer();
       return navidromeEntry({openConnected:true,back:()=>sheet.close(),backLabel:'返回曲库'});
-    });
-    navidromeItem.prepend(uiIcon('server'));
-    appRoot.querySelector('[data-drawer="recent"]').after(navidromeItem);
+    };
     const recordings=button('我的录音',()=>{closeLibraryDrawer();recordingsSheet()});recordings.prepend(uiIcon('recordings'));settingsItem.before(recordings);
     const exitItem=appRoot.querySelector('[data-drawer="exit"]');exitItem.onclick=()=>{closeLibraryDrawer();perform(native?'exit':'pause')};
     $('#drawerImport').onclick=()=>{closeLibraryDrawer();addSongs()};
-    appRoot.querySelector('[data-drawer="recent"]').onclick=()=>{closeLibraryDrawer();libraryScope='recent';libraryCategory='songs';filter=null;navigate('library')};
     appRoot.querySelector('[data-drawer="preparation-queue"]').onclick=()=>{
       closeLibraryDrawer();
       settingsPage('排队列表',()=>sheet.close(),'返回曲库');
