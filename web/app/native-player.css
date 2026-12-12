@@ -897,8 +897,15 @@
   border:0;
 }
 #phoneApp .vocal-presets {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-#phoneApp .microphone-options {grid-template-columns:repeat(2,minmax(0,1fr))}
-#phoneApp .microphone-options > :last-child:nth-child(odd) {grid-column:1/-1}
+#phoneApp .microphone-options {
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(48px,1fr);
+  overflow-x:auto;
+}
+#phoneApp .microphone-options:has(> button:nth-child(4):last-child) {
+  grid-auto-flow:row;
+  grid-template-columns:repeat(2,minmax(48px,1fr));
+}
 #phoneApp .latency-popover :is(.vocal-presets,.microphone-options,.vocal-comparison) button {
   min-width:0;
   min-height:48px;
@@ -920,7 +927,6 @@
 #phoneApp .latency-popover button:focus-visible {outline:2px solid #e1dcff;outline-offset:2px}
 @container tuning (max-width:209px) {
   #phoneApp .vocal-presets {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #phoneApp .microphone-options {grid-template-columns:minmax(0,1fr)}
 }
 #phoneApp .monitor-controls {
   display:flex;
