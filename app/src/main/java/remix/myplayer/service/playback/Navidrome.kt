@@ -58,12 +58,12 @@ internal object Navidrome {
         return url
     }
 
-    internal class Session(val url: HttpUrl, val user: String, val password: String, val remember: Boolean) {
+    internal class Session(val url: HttpUrl, val user: String, val password: String) {
         private val key = digest("SHA-256", url.toString() + "\n" + user).take(24)
         private val tracks = object : LinkedHashMap<String, JSONObject>(128, .75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, JSONObject>?) = size > 1200
         }
-        fun info() = JSONObject().put("address",url.toString()).put("user",user).put("remember",remember)
+        fun info() = JSONObject().put("address",url.toString()).put("user",user)
         fun owns(uri: Uri): Boolean = uri.host == key
 
         private fun request(method: String, vararg args: Pair<String, String>): HttpUrl {
@@ -218,20 +218,18 @@ internal object Navidrome {
         }
     }
 
-    @Synchronized fun connect(context: Context, address: String, user: String, password: String, remember: Boolean): JSONObject {
+    @Synchronized fun connect(context: Context, address: String, user: String, password: String): JSONObject {
         require(user.isNotBlank() && user.length <= 200 && password.isNotEmpty() && password.length <= 1000) {
             "请填写 Navidrome 账号和密码"
         }
-        val next = Session(base(address),user.trim(),password,remember)
+        val next = Session(base(address),user.trim(),password)
         next.api("ping")
         val prefs = context.getSharedPreferences(storage,Context.MODE_PRIVATE)
-        if (remember) {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-            val data = next.info().put("password",password).toString().toByteArray(Charsets.UTF_8)
-            val payload = Base64.encodeToString(cipher.iv + cipher.doFinal(data),Base64.NO_WRAP)
-            check(prefs.edit().putString("login",payload).commit()) { "无法保存 Navidrome 连接" }
-        } else prefs.edit().remove("login").apply()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        val data = next.info().put("password",password).toString().toByteArray(Charsets.UTF_8)
+        val payload = Base64.encodeToString(cipher.iv + cipher.doFinal(data),Base64.NO_WRAP)
+        check(prefs.edit().putString("login",payload).commit()) { "无法保存 Navidrome 连接" }
         session = next
         return next.info()
     }
@@ -244,19 +242,20 @@ internal object Navidrome {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE,secretKey(),GCMParameterSpec(128,data.copyOfRange(0,12)))
             val row = JSONObject(cipher.doFinal(data.copyOfRange(12,data.size)).toString(Charsets.UTF_8))
-            Session(base(row.getString("address")),row.getString("user"),row.getString("password"),true).also { session=it }
+            Session(base(row.getString("address")),row.getString("user"),row.getString("password")).also { session=it }
         }.getOrNull()
     }
 
     @Synchronized fun disconnect(context: Context) {
-        context.getSharedPreferences(storage,Context.MODE_PRIVATE).edit().remove("login").apply()
+        val prefs = context.getSharedPreferences(storage,Context.MODE_PRIVATE)
+        check(prefs.edit().remove("login").commit()) { "无法清除 Navidrome 登录信息" }
         session = null
     }
 
     fun isConnectedTo(uri: Uri): Boolean = session?.owns(uri) == true
 
     private fun secretKey(): SecretKey {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "此系统版本无法加密保存连接，请取消记住连接" }
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "Navidrome 登录需要 Android 6.0 或更新版本以加密保存连接" }
         val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keys.getKey(keyAlias,null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").run {

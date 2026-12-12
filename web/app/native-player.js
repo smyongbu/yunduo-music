@@ -4019,7 +4019,7 @@
     status.setAttribute('role','status');
     panel.append(status);
     const isCurrent=()=>panel.isConnected&&sheet.open;
-    const demoAccount={user:'本机用户',address:'本机曲库',remember:false};
+    const demoAccount={user:'本机用户',address:'本机曲库'};
     let current=demoNavidromeConnected?demoAccount:null;
     if(native){
       try{
@@ -4039,7 +4039,6 @@
       status.prepend(uiIcon('server'));
       const details=takeElement('dl','nav-account-details');
       const fields=[['账号',current.user],['服务器',current.address]];
-      if(native)fields.push(['记住登录',current.remember?'已开启':'仅本次使用']);
       for(const [label,value] of fields){
         details.append(takeElement('dt','',label),takeElement('dd','',value));
       }
@@ -4076,7 +4075,6 @@
     user.autocomplete='username';
     const password=input(form,'密码','','password');
     password.autocomplete='current-password';
-    const remember=input(form,'在手机上记住登录','','checkbox');
     address.required=user.required=password.required=true;
     const login=button('登录');
     login.className='tool-action primary';
@@ -4093,7 +4091,7 @@
       feedback.hidden=true;
       try{
         await request('navidromeConnect',{
-          address:address.value.trim(),user:user.value.trim(),password:password.value,remember:remember.checked
+          address:address.value.trim(),user:user.value.trim(),password:password.value
         });
         password.value='';
         refreshOnlineSongs();

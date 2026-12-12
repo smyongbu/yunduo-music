@@ -916,7 +916,7 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "navidromeConnect" -> withContext(Dispatchers.IO) {
                             Navidrome.connect(this@ComposeActivity,args.getString("address"),args.getString("user"),
-                                args.getString("password"),args.optBoolean("remember"))
+                                args.getString("password"))
                         }
                         "navidromeDisconnect" -> {
                             if (MusicStateSource.currentPlaybackUiState.song.contentUri.scheme==Navidrome.scheme) {
