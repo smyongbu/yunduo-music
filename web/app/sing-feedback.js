@@ -10,16 +10,14 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphoneId='';
   const simulatedMicrophones=[
-    {id:'auto',label:'自动'},
     {id:'phone',label:'手机麦克风',hint:'模拟设备'}
   ];
-  let simulatedMicrophoneId='phone';
   const simulatesRecording=()=>document.getElementById('previewRecordTest')?.getAttribute('aria-pressed')==='true';
   let enumeration=0;
   async function refreshMicrophones(requestAccess=false) {
     const revision=++enumeration;
     if(simulatesRecording()){
-      showMicrophones(micOptions,simulatedMicrophones,simulatedMicrophoneId);
+      showMicrophones(micOptions,simulatedMicrophones,simulatedMicrophones[0].id);
       return;
     }
     try {
@@ -41,8 +39,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }
   }
   micOptions.addEventListener('microphone-select',event=>{
-    if(simulatesRecording())simulatedMicrophoneId=event.detail;
-    else microphoneId=event.detail;
+    if(simulatesRecording())return;
+    microphoneId=event.detail;
     void refreshMicrophones();
   });
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
