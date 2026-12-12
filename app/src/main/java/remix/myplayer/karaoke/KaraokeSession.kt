@@ -47,6 +47,7 @@ class KaraokeSession private constructor(private val context:Context){
   livePitch=0.0
   liveSong=songId
   liveJob=scope.launch {
+   val monitor=KaraokeMonitor()
    var recorder:AudioRecord?=null
    try {
     val minimum=AudioRecord.getMinBufferSize(44100,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
@@ -75,6 +76,7 @@ class KaraokeSession private constructor(private val context:Context){
       check(routeReady || ++routeAttempts<12){"系统未使用所选麦克风，请重新选择"}
       if(!routeReady)continue
      }
+     runCatching{monitor.write(samples,count,monitorSettings)}.onFailure{monitor.close()}
      val time=position()-microphoneDelayMs/1000.0-count/(2.0*44100)
      if(time<0){livePitch=0.0;continue}
      val hz=AudioMath.pitch(samples,count).hz
@@ -92,6 +94,7 @@ class KaraokeSession private constructor(private val context:Context){
    } catch(e:CancellationException){throw e}
    catch(e:Exception){onError(e.message?:"无法开始实时跟唱")}
    finally {
+    monitor.close()
     runCatching{recorder?.stop()}
     recorder?.release()
     livePitch=0.0
@@ -145,7 +148,7 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile var microphoneDelayMs=0
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
  internal fun monitorSettings() = monitorSettings
- fun setMonitor(preset:String,reverb:Double,enabled:Boolean) {
+ fun setMonitor(preset:String,reverb:Double,enabled:Boolean,denoise:Boolean) {
   val tone=when(preset) {
    "natural" -> KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0)
    "warm" -> KaraokeMonitor.Tone(3.0,-1.5,-22.0,2.4)
@@ -154,7 +157,7 @@ class KaraokeSession private constructor(private val context:Context){
    else -> error("未知调音预设")
   }
   require(reverb in 0.0..1.0){"混响强度无效"}
-  monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled)
+  monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled,denoise)
  }
  @Volatile private var state=JSONObject().put("status","idle")
  @Volatile private var reference=emptyList<Pair<Double,Double>>()

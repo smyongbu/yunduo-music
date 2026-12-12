@@ -7,6 +7,21 @@ import kotlin.math.*
 import kotlin.random.Random
 
 class AudioMathTest {
+ @Test fun monitorLearnsQuietNoiseAndKeepsVoiceAndDryInput() {
+  val filter=MonitorDenoiser()
+  val random=Random(42)
+  val samples=ShortArray(2205){ random.nextInt(-160,161).toShort() }
+  val original=samples.copyOf()
+  repeat(20){filter.filter(samples,samples.size)}
+  val output=filter.filter(samples,samples.size)
+  assertTrue(output.sumOf{it*it} < .3*samples.sumOf{(it/32768.0).pow(2)})
+  assertArrayEquals(original,samples)
+  val singing=tone(440.0)
+  val voice=filter.filter(singing,singing.size).take(singing.size)
+  assertTrue(voice.sumOf{it*it} > .8*singing.sumOf{(it/32768.0).pow(2)})
+  assertTrue(filter.filter(shortArrayOf(0),1)[0].isFinite())
+ }
+
  @Test fun guideClockCatchesUpWithoutOscillatingNearTheThreshold() {
   val clock=KaraokeGuideClock()
   assertEquals(1f,clock.update(42),0f)

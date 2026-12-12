@@ -37,6 +37,15 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   }
   micOptions.addEventListener('microphone-select',event=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(event.detail)}));
   const room=settings.querySelector('[type=range]');
+  const denoise=settings.querySelector('[data-deep-filter]');
+  denoise.closest('label').hidden=false;
+  denoise.checked=localStorage.getItem('sing-monitor-denoise')==='1';
+  denoise.onchange=()=>{
+    localStorage.setItem('sing-monitor-denoise',denoise.checked?'1':'0');
+    sendMonitorSettings();
+    if(denoise.checked&&!listen.checked)showRecordingNotice('开启实时耳返后生效，请佩戴耳机');
+  };
+  page.querySelector('#monitorHint').textContent='请佩戴耳机，跟唱和录音时可听到处理后的人声';
   const presets=[...settings.querySelectorAll('[data-preset]')];
   const {raw,enhanced,stopButton}=mountVocalComparison(settings);
   const volumePopover=page.querySelector('#volumePopover');
@@ -50,7 +59,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   function sendMonitorSettings() {
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
     settings.querySelector('output').textContent=room.value+'%';
-    void perform('karaokeMonitor',{preset:tone,reverb:Number(room.value)/100,enabled:listen.checked});
+    void perform('karaokeMonitor',{preset:tone,reverb:Number(room.value)/100,enabled:listen.checked,denoise:denoise.checked});
   }
   async function setLiveCapture(start){
     if(livePending)return;

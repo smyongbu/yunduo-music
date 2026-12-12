@@ -14,13 +14,14 @@ import kotlin.math.sign
 
 internal class KaraokeMonitor : AutoCloseable {
     data class Tone(val lowDb: Double, val highDb: Double, val thresholdDb: Double, val ratio: Double)
-    data class Settings(val tone: Tone, val reverb: Double, val enabled: Boolean)
+    data class Settings(val tone: Tone, val reverb: Double, val enabled: Boolean, val denoise: Boolean = false)
 
     private companion object {
         const val RATE = 44100
     }
 
     private var track: AudioTrack? = null
+    private var denoiser: MonitorDenoiser? = null
     private var effects = KaraokeVocalEffects()
     private val output = ByteBuffer.allocateDirect(2205 * 2).order(ByteOrder.nativeOrder())
 
@@ -31,9 +32,12 @@ internal class KaraokeMonitor : AutoCloseable {
         }
         val audio = track ?: openTrack().also { track = it } ?: return
         effects.configure(settings)
+        if (!settings.denoise) denoiser = null
+        else if (denoiser == null) denoiser = MonitorDenoiser()
+        val filtered = denoiser?.filter(input, count)
         output.clear()
         for (i in 0 until count) {
-            output.putShort((effects.process(input[i] / 32768.0) * .65 * 32768)
+            output.putShort((effects.process(filtered?.get(i) ?: (input[i] / 32768.0)) * .65 * 32768)
                 .roundToInt().coerceIn(-32768, 32767).toShort())
         }
         output.flip()
@@ -57,6 +61,7 @@ internal class KaraokeMonitor : AutoCloseable {
     }
 
     override fun close() {
+        denoiser = null
         val audio = track ?: return
         track = null
         runCatching { audio.stop() }
