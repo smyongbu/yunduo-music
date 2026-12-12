@@ -10,7 +10,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
   const {tune,retry,settings,micOptions,micStatus,listen,closeTune}=mountStageControls(
-    page,setNoticeHint,'请佩戴耳机，跟唱和录音时可听到处理后的人声'
+    page,setNoticeHint,'戴上耳机，可在调音时试听自己的声音'
   );
   let microphonePending=false;
   let microphoneSwitching=false;
@@ -20,6 +20,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
   let livePending = false;
   let liveEnabled = true;
   let triedLive = false;
+  let previewMonitor = false;
   let liveSongId;
   function showMicrophoneState(data) {
     if(!data)return;
@@ -67,12 +68,13 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     settings.querySelector('output').textContent=room.value+'%';
     void perform('karaokeMonitor',{preset:tone,reverb:Number(room.value)/100,enabled:listen.checked,denoise:denoise.checked});
   }
-  async function setLiveCapture(start){
+  async function setLiveCapture(start,monitorOnly=false){
     if(livePending)return;
     livePending=true;
     live.disabled=true;
     try {
-      await perform(start?'karaokeLiveStart':'karaokeLiveStop');
+      const result=await perform(start?'karaokeLiveStart':'karaokeLiveStop',{monitorOnly});
+      if(start && result===null && listen.checked)turnOffMonitor();
     } finally {
       livePending=false;
       live.disabled=recording||microphoneSwitching;
@@ -82,6 +84,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
   live.onclick=()=>{
     liveEnabled=!liveActive;
     if(!liveEnabled){
+      if(listen.checked)turnOffMonitor();
       void setLiveCapture(false);
     } else if(!playing){
       void perform('toggle');
@@ -111,7 +114,27 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     localStorage.setItem('sing-reverb',room.value);
     sendMonitorSettings();
   };
-  listen.onchange=sendMonitorSettings;
+  function turnOffMonitor(){
+    listen.checked=false;
+    previewMonitor=false;
+    setNoticeHint('');
+    sendMonitorSettings();
+  }
+  listen.onchange=()=>{
+    sendMonitorSettings();
+    previewMonitor=listen.checked && !playing && !recording;
+    if(listen.checked && !recording){
+      liveEnabled=true;
+      triedLive=false;
+    }
+    syncLiveCapture();
+  };
+  new MutationObserver(()=>{
+    if(settings.hidden && previewMonitor){
+      previewMonitor=false;
+      syncLiveCapture();
+    }
+  }).observe(settings,{attributes:true,attributeFilter:['hidden']});
 
   function renderComparison(audition = {}) {
     auditionId = audition.id || '';
@@ -171,7 +194,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     if (playing && !page.hidden && !view.hidden) renderFrame=requestAnimationFrame(animate);
   }
   function syncLiveCapture(){
-    if(view.hidden || page.hidden || document.hidden || !playing){
+    if(view.hidden || page.hidden || document.hidden || (!playing && !previewMonitor)){
       if(!livePending && (liveActive || triedLive)){
         triedLive=false;
         void setLiveCapture(false);
@@ -180,7 +203,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     }
     if(liveEnabled && !triedLive && !liveActive && !livePending && !recording && !microphoneSwitching){
       triedLive=true;
-      void setLiveCapture(true);
+      void setLiveCapture(true,previewMonitor);
     }
   }
   new ResizeObserver(()=>draw()).observe(canvas);
@@ -218,6 +241,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     if(liveSongId!==data.song?.id){
       liveSongId=data.song?.id;
       triedLive=false;
+      previewMonitor=false;
     }
     view.hidden = tune.hidden = retry.hidden = !active;
     panel.hidden = true;
@@ -227,12 +251,20 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     recording = ['starting','recording'].includes(session.status);
     liveActive=String(data.song?.id)===liveData.songId;
     playing=Boolean(data.playing);
+    if(playing || recording)previewMonitor=false;
+    if(recording)triedLive=false;
+    if(session.monitorError && listen.checked){
+      turnOffMonitor();
+      notify('耳返输出失败，请检查耳机后重新开启');
+    }
     syncLiveCapture();
     if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     live.setAttribute('aria-pressed',String(liveActive));
     live.disabled=recording||livePending||microphoneSwitching;
     micOptions.disabled=recording||livePending||microphonePending;
-    const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
+    const route=listen.checked && session.monitorRoute
+      ? '耳返输出 · '+session.monitorRoute
+      : session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;
     retry.disabled = recording;
@@ -246,7 +278,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     else if(sameSong)for (const [time, hz, level] of session.pitches || []) voice[Math.round(time / .05)] = [hz,level];
     singer.textContent = data.song.artist && data.song.artist !== '<unknown>' ? data.song.artist : '原唱';
     const score = sameSong ? session.noteScore : null;
-    const message = liveActive ? '实时跟唱中' : session.referenceStatus || (score?.visited
+    const message = previewMonitor && liveActive ? '耳返试听中' : liveActive ? '实时跟唱中' : session.referenceStatus || (score?.visited
       ? '已唱音准 '+Math.round(score.hits*100/score.visited)+'%'
       : recording ? '跟唱中' : session.referenceEngine==='本地备用音高' ? session.referenceEngine : '等待跟唱');
     if (status.textContent !== message) status.textContent = message;

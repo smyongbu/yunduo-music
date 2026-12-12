@@ -68,7 +68,7 @@ class KaraokeSession private constructor(private val context:Context){
     var routeAttempts=0
     var last=-1.0
     while(isActive) {
-     val count=input.read(samples,0,samples.size)
+     val count=readMicrophone(input,samples,samples.size,monitor,routeReady)
      ensureActive()
      check(count>0){"无法读取麦克风"}
      if(Build.VERSION.SDK_INT>=23 && preferred!=null && !routeReady) {
@@ -76,7 +76,6 @@ class KaraokeSession private constructor(private val context:Context){
       check(routeReady || ++routeAttempts<12){"系统未使用所选麦克风，请重新选择"}
       if(!routeReady)continue
      }
-     runCatching{monitor.write(samples,count,monitorSettings)}.onFailure{monitor.close()}
      val time=position()-microphoneDelayMs/1000.0-count/(2.0*44100)
      if(time<0){livePitch=0.0;continue}
      val hz=AudioMath.pitch(samples,count).hz
@@ -95,6 +94,7 @@ class KaraokeSession private constructor(private val context:Context){
    catch(e:Exception){onError(e.message?:"无法开始实时跟唱")}
    finally {
     monitor.close()
+    monitorRoute=""
     runCatching{recorder?.stop()}
     recorder?.release()
     livePitch=0.0
@@ -147,6 +147,37 @@ class KaraokeSession private constructor(private val context:Context){
  }
  @Volatile var microphoneDelayMs=0
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
+ @Volatile private var monitorRoute=""
+ @Volatile private var monitorError=false
+
+ // 采集时每 10 毫秒交给耳返一次，音准、录音时间轴仍使用 50 毫秒窗口。
+ private fun readMicrophone(recorder: AudioRecord, samples: ShortArray, size: Int,
+                            monitor: KaraokeMonitor, routeReady: Boolean = true): Int {
+  val settings=monitorSettings
+  if (!routeReady || !settings.enabled || monitorError) {
+   monitor.close()
+   monitorRoute=""
+   return recorder.read(samples,0,size)
+  }
+  var offset=0
+  while (offset<size) {
+   val count=recorder.read(samples,offset,minOf(441,size-offset))
+   if (count<=0) return if (offset>0) offset else count
+   if (!monitorError && monitorSettings.enabled) {
+    try {
+     monitor.write(samples,offset,count,settings)
+     monitorRoute=monitor.route
+    } catch (failure: Exception) {
+     monitor.close()
+     monitorRoute=""
+     monitorError=true
+     android.util.Log.w("K歌耳返","输出失败",failure)
+    }
+   }
+   offset+=count
+  }
+  return offset
+ }
  internal fun monitorSettings() = monitorSettings
  fun setMonitor(preset:String,reverb:Double,enabled:Boolean,denoise:Boolean) {
   val tone=when(preset) {
@@ -157,6 +188,7 @@ class KaraokeSession private constructor(private val context:Context){
    else -> error("未知调音预设")
   }
   require(reverb in 0.0..1.0){"混响强度无效"}
+  if(!enabled || !monitorSettings.enabled)monitorError=false
   monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled,denoise)
  }
  @Volatile private var state=JSONObject().put("status","idle")
@@ -184,6 +216,7 @@ class KaraokeSession private constructor(private val context:Context){
  fun isRecording()=reserved||job?.isActive==true
  fun snapshot(position:Double):JSONObject {
   val data=JSONObject(state.toString())
+  data.put("monitorRoute",monitorRoute).put("monitorError",monitorError)
   data.put("analysisRevision",analysis.revision)
   data.put("referenceStatus",referenceStatus)
   data.put("referenceEngine",referenceEngine)
@@ -308,7 +341,7 @@ class KaraokeSession private constructor(private val context:Context){
     val part=File(dir,"voice.wav.part");RandomAccessFile(part,"rw").use{out->out.setLength(44);out.seek(44);val input=ShortArray(2205);var nextScore=44100L
      while(!stopping.get()&&frames<maxFrames){
       val remaining=minOf(input.size.toLong(),maxFrames-frames).toInt()
-      var n=recorder.read(input,0,remaining)
+      var n=readMicrophone(recorder,input,remaining,monitor)
       if(stopping.get())break
       check(n>0){"录音读取失败"}
       if(frames==0L){
@@ -331,7 +364,6 @@ class KaraokeSession private constructor(private val context:Context){
        atomicMeta(dir,meta.put("offset",position).put("rate",speed))
       }
       if(stopping.get())break
-      runCatching{monitor.write(input,n,monitorSettings)}.onFailure{monitor.close()}
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
       val pitch=AudioMath.pitch(input,n)
@@ -359,7 +391,7 @@ class KaraokeSession private constructor(private val context:Context){
     state=JSONObject().put("status","complete").put("id",id).put("songId",meta.getString("songId")).put("title",meta.getString("title")).put("seconds",frames/44100.0).put("noteScore",score)
     android.util.Log.i("K歌录音正常","录音已保存")
    }catch(e:Throwable){state=JSONObject().put("status","failed").put("id",id).put("error",e.message?:"录音失败");android.util.Log.e("K歌录音错误",e.javaClass.simpleName)}
-   finally{monitor.close();runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
+   finally{monitor.close();monitorRoute="";runCatching{capture?.stop()};capture?.release();capture=null;reserved=false;onDone?.invoke()}
   }
  }
  private fun discardShortTake(dir:File) {

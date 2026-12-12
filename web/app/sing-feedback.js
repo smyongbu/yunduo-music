@@ -77,7 +77,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     compressor.threshold.setTargetAtTime(preset.threshold,now,.025);
     compressor.ratio.setTargetAtTime(preset.ratio,now,.025);
     wet.gain.setTargetAtTime(Number(room.value)/100*.65,now,.025);
-    monitor.gain.setTargetAtTime(recording && listen.checked ? .65 : 0,now,.025);
+    monitor.gain.setTargetAtTime(listen.checked ? 1 : 0,now,.025);
   }
   for(const preset of presets)preset.onclick=()=>{
     tone=preset.dataset.preset;
@@ -88,7 +88,17 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     comparison.refresh();
   };
   room.oninput=()=>{localStorage.setItem('sing-reverb',room.value);updateEffects();};
-  listen.onchange=updateEffects;
+  listen.onchange=()=>{
+    updateEffects();
+    if(!listen.checked)return;
+    if(simulatesRecording()){
+      notify('关闭模拟录音后可使用真实麦克风试听耳返');
+    }else if(!stream && !starting && !audio.paused){
+      liveEnabled=true;
+      triedLive=false;
+      syncLiveCapture();
+    }
+  };
   updateEffects();
   let url = '', generation = 0, take = 0, ref = [], voice = [], frame = 0;
   let reference = null;

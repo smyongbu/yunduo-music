@@ -108,10 +108,11 @@ class ComposeActivity : BaseMusicActivity() {
         else {karaoke.failStart("请允许麦克风权限后重试");emit("notice","请允许麦克风权限后重试")}
     }
     private var livePermissionSong:Long?=null
+    private var permissionForMonitor=false
     private val livePermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         val songId=livePermissionSong
         livePermissionSong=null
-        if(granted && songId!=null)runCatching{startLiveFeedback(songId)}
+        if(granted && songId!=null)runCatching{startLiveFeedback(songId,permissionForMonitor)}
             .onFailure{emit("notice",it.message?:"无法开始实时跟唱")}
         else if(songId!=null)emit("notice","请允许麦克风权限后重试")
     }
@@ -577,7 +578,7 @@ class ComposeActivity : BaseMusicActivity() {
             service.setPlayQueue(items)
         }
     }
-    private fun startLiveFeedback(songId:Long) {
+    private fun startLiveFeedback(songId:Long,monitorOnly:Boolean=false) {
         check(MusicStateSource.currentPlaybackUiState.song.id==songId && generatedSources.containsKey(songId)){"请先开始演唱"}
         val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
         karaoke.startLive(songId.toString(), position={
@@ -587,7 +588,7 @@ class ComposeActivity : BaseMusicActivity() {
             }
         }, onError={emit("notice",it)})
         takePreview.stop()
-        if(!playback.isPlaying)playback.start()
+        if(!monitorOnly && !playback.isPlaying)playback.start()
     }
 
     private suspend fun startRecording(original:Song){
@@ -698,12 +699,14 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "karaokeLiveStart" -> {
                             val songId=MusicStateSource.currentPlaybackUiState.song.id
+                            val monitorOnly=args.optBoolean("monitorOnly")
                             check(generatedSources.containsKey(songId) && !karaoke.isRecording()){"请先开始演唱并结束录音"}
                             if(androidx.core.content.ContextCompat.checkSelfPermission(this@ComposeActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
                                 livePermissionSong=songId
+                                permissionForMonitor=monitorOnly
                                 livePermission.launch(android.Manifest.permission.RECORD_AUDIO)
                             } else {
-                                startLiveFeedback(songId)
+                                startLiveFeedback(songId,monitorOnly)
                                 emit("state",state())
                             }
                             true
@@ -731,10 +734,10 @@ class ComposeActivity : BaseMusicActivity() {
                                 karaoke.selectMicrophone(args.getInt("id"))
                             } finally {
                                 val playback = MusicServiceRemote.service?.playback
-                                if (previous != null && isForeground && playback?.isPlaying == true &&
-                                    playback.currentSong?.id == previous && !karaoke.isRecording()
+                                if (previous != null && isForeground && playback?.currentSong?.id == previous &&
+                                    (playback.isPlaying || karaoke.monitorSettings().enabled) && !karaoke.isRecording()
                                 ) {
-                                    runCatching { startLiveFeedback(previous) }
+                                    runCatching { startLiveFeedback(previous,monitorOnly=true) }
                                         .onFailure { emit("notice", it.message ?: "无法恢复实时跟唱") }
                                 }
                                 emit("state", state())

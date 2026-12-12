@@ -2,11 +2,46 @@ package remix.myplayer.karaoke
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.nio.ByteBuffer
 import remix.myplayer.service.playback.KaraokeGuideClock
 import kotlin.math.*
 import kotlin.random.Random
 
 class AudioMathTest {
+ @Test fun monitorKeepsTimeAcrossInputChunks() {
+  val converter=MonitorResampler()
+  val buffer=ByteBuffer.allocate(96000)
+  repeat(44100) { converter.append(830,buffer) }
+  assertEquals(96000,buffer.position())
+  assertEquals(830,buffer.getShort(95998).toInt())
+  converter.reset()
+  buffer.clear()
+  repeat(441) { converter.append(0,buffer) }
+  assertEquals(960,buffer.position())
+  assertEquals(0,buffer.getShort(0).toInt())
+ }
+
+ @Test fun headphoneMonitorMakesQuietVoiceAudibleBeforeDenoising() {
+  val input=ShortArray(2205){(78*sin(2*PI*220*it/44100)).roundToInt().toShort()}
+  val original=input.copyOf()
+  val gain=MonitorInputGain()
+  val filter=MonitorDenoiser()
+  var power=0.0
+  repeat(20){
+   power=0.0
+   for(offset in input.indices step 441){
+    val samples=gain.prepare(input,offset,441,true)
+    val filtered=filter.filter(samples,441)
+    for(i in 0 until 441)power+=filtered[i]*filtered[i]
+   }
+  }
+  assertTrue(sqrt(power/input.size)>.02)
+  assertArrayEquals(original,input)
+  assertArrayEquals(original,gain.prepare(input,0,input.size,false))
+  val loud=shortArrayOf(Short.MAX_VALUE,Short.MIN_VALUE)
+  assertArrayEquals(loud,gain.prepare(loud,0,loud.size,true).copyOf(2))
+ }
+
  @Test fun monitorLearnsQuietNoiseAndKeepsVoiceAndDryInput() {
   val filter=MonitorDenoiser()
   val random=Random(42)
