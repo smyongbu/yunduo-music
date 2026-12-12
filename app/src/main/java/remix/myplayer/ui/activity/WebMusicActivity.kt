@@ -469,6 +469,10 @@ class ComposeActivity : BaseMusicActivity() {
                 ?.takeIf { it.isNotBlank() }?.let { "$origin/navidrome-cover/${song.contentUri.host}/${Uri.encode(it)}" }.orEmpty()
             else -> ""
         }
+        if (song.contentUri.scheme == Navidrome.scheme) {
+            put("navidrome", true)
+            put("navidromeId", song.contentUri.lastPathSegment)
+        }
         put("modified", song.dateModified); put("cover",cover)
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }
@@ -628,8 +632,8 @@ class ComposeActivity : BaseMusicActivity() {
                     val request = JSONObject(raw); id = request.getString("id")
                     val args = request.optJSONObject("args") ?: JSONObject()
                     val action=request.getString("action")
-                    if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay"))error("请先停止并保存录音")
-                    if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","background"))takePreview.stop()
+                    if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay","navidromePlay"))error("请先停止并保存录音")
+                    if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","navidromePlay","background"))takePreview.stop()
                     val result: Any = when (action) {
                         "selectLyricEngine" -> {
                             separation.selectLyrics(args.getBoolean("whisper"))
@@ -902,6 +906,9 @@ class ComposeActivity : BaseMusicActivity() {
                                 MusicServiceRemote.service?.playback?.pause()
                             }
                             withContext(Dispatchers.IO) { Navidrome.disconnect(this@ComposeActivity) }; true
+                        }
+                        "navidromeSongPage" -> withContext(Dispatchers.IO) {
+                            navidrome().songPage(args.optString("query").trim(), args.optInt("offset"))
                         }
                         "navidromeAlbums" -> withContext(Dispatchers.IO) {
                             navidrome().albums(args.optInt("offset"))

@@ -121,13 +121,29 @@ internal object Navidrome {
             return JSONObject().put("name",row.optString("name")).put("songs",register(row.optJSONArray("song")))
         }
 
-        fun search(query: String): JSONArray = register(api("search3","query" to query,"artistCount" to "0",
-            "albumCount" to "0","songCount" to "50").getJSONObject("searchResult3").optJSONArray("song"))
+        fun search(query: String): JSONArray = register(searchSongs(query, 0, 50))
+
+        fun songPage(query: String, offset: Int): JSONObject {
+            require(query.length <= 200 && offset in 0..1_000_000)
+            val pageSize = 80
+            val rows = values(searchSongs(query, offset, pageSize + 1))
+            return JSONObject().put("songs", register(JSONArray(rows.take(pageSize))))
+                .put("previousOffset", if (offset > 0) (offset - pageSize).coerceAtLeast(0) else JSONObject.NULL)
+                .put("nextOffset", if (rows.size > pageSize) offset + pageSize else JSONObject.NULL)
+        }
+
+        private fun searchSongs(query: String, offset: Int, count: Int): JSONArray? =
+            api("search3", "query" to query, "artistCount" to "0", "albumCount" to "0",
+                "songCount" to "$count", "songOffset" to "$offset")
+                .getJSONObject("searchResult3").optJSONArray("song")
 
         @Synchronized private fun register(rows: JSONArray?): JSONArray = JSONArray(values(rows).map { row ->
             val id = row.getString("id")
             tracks[id] = row
-            JSONObject().put("id",id).put("title",row.optString("title")).put("artist",row.optString("artist"))
+            JSONObject().put("id", id).put("title", row.optString("title")).put("artist", row.optString("artist"))
+                .put("album", row.optString("album")).put("duration", row.optLong("duration"))
+                .put("cover", row.optString("coverArt").takeIf { it.isNotBlank() }
+                    ?.let { "/navidrome-cover/$key/${Uri.encode(it)}" }.orEmpty())
         })
 
         @Synchronized fun queue(ids: List<String>): List<Song> = ids.mapNotNull { id ->
