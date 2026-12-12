@@ -898,12 +898,6 @@
 #phoneApp .song-rail i{position:relative;width:var(--song-progress);background:var(--stage-progress)}
 #phoneApp .song-rail i::after{content:"";position:absolute;right:-3px;top:-2px;width:7px;height:7px;border-radius:50%;background:#f4f1ff}
 #phoneApp .song-scrubber:has(:focus-visible){border-radius:6px;outline:1px solid #cbc6ff}
-#phoneApp #homePage .song-seek-card:has(.seek-locked),
-#phoneApp .song-scrubber.seek-locked{grid-template-rows:36px 21px 14px}
-#phoneApp .song-scrubber.seek-locked{grid-area:1/1/4/2}
-#phoneApp .song-scrubber.seek-locked .song-rail i{opacity:.6}
-#phoneApp .song-scrubber.seek-locked .song-rail i::after{display:none}
-#phoneApp #recordingSeekNotice{grid-area:3/1/4/4;text-align:right;font-size:11px;line-height:14px;color:#dedce8}
 
 #phoneApp .latency-popover > label {
   display:flex;

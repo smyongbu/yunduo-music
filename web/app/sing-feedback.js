@@ -439,5 +439,5 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   document.addEventListener('visibilitychange',syncLiveCapture);
   stop();
   setPitchStyle(localStorage.getItem('karaoke-pitch-style'));
-  return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist,finishAtEnd};
+  return {source,toggle:()=>toggle(),setPitchStyle,setReferenceArtist,finishAtEnd,showRecordingNotice};
 }

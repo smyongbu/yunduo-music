@@ -15,6 +15,7 @@
   let guideUrl = '';
   let practice;
   let nativeFeedback;
+  let stageRecording = false;
   function setGuideSource(url) {
     practice?.source(url || '');
     guideAudio.pause();
@@ -79,11 +80,6 @@
   songScrubber.className='song-scrubber';
   songScrubber.innerHTML='<b class="song-clock" aria-hidden="true">00:00</b><div class="song-rail"><i aria-hidden="true"></i></div><small class="song-clock" aria-hidden="true">00:00</small>';
   const seekInput=$('#seek');
-  const seekNotice=document.createElement('span');
-  seekNotice.id='recordingSeekNotice';
-  seekNotice.hidden=true;
-  seekNotice.setAttribute('role','status');
-  songScrubber.append(seekNotice);
   seekInput.before(songScrubber);
   songScrubber.querySelector('.song-rail').append(seekInput);
   $('.song-progress-fill').remove();
@@ -213,7 +209,7 @@
   }
 
   function lyricPageLocked() {
-    return seekInput.disabled;
+    return ['starting','recording'].includes(player.karaoke?.status);
   }
   function lyricSeconds(row) {
     return Math.max(0, Number(row.dataset.time) + lyricOffset);
@@ -604,17 +600,7 @@
     if(scoreValue.textContent!==text)scoreValue.textContent=text;
   }
   function setRecordingControl(state, seconds = 0) {
-    const seekLocked=state==='starting'||state==='recording';
-    if(seekInput.disabled!==seekLocked){
-      seekInput.disabled=$('#musicSeek').disabled=seekLocked;
-      songScrubber.classList.toggle('seek-locked',seekLocked);
-      seekNotice.hidden=!seekLocked;
-      seekNotice.textContent=seekLocked?'录音期间无法调整进度':'';
-      if(seekLocked){
-        seekInput.setAttribute('aria-describedby',seekNotice.id);
-        clearLyricPreview();
-      }else seekInput.removeAttribute('aria-describedby');
-    }
+    stageRecording=state==='starting'||state==='recording';
     const record=$('#recordButton');
     const label=state==='starting'?'取消录音':state==='recording'?time(seconds):'录音';
     if(record.textContent!==label)record.textContent=label;
@@ -2919,8 +2905,15 @@
     };
     ['#musicNext','#nextSong','#miniNext'].forEach(id=>$(id).onclick=()=>perform('next'));
     ['#musicPrevious','#previousSong'].forEach(id=>$(id).onclick=()=>perform('previous'));
-    ['#seek','#musicSeek'].forEach(id=>$(id).oninput=e=>{
-      if(!e.target.disabled)perform('seek',{seconds:Number(e.target.value)});
+    ['#seek','#musicSeek'].forEach(id=>$(id).oninput=event=>{
+      const input=event.currentTarget;
+      if(stageRecording){
+        input.value=Number(player.position)||0;
+        const notice=id==='#seek' ? (nativeFeedback ?? practice)?.showRecordingNotice : null;
+        (notice ?? toast)('请先停止并保存录音');
+        return;
+      }
+      perform('seek',{seconds:Number(input.value)});
     });
     $('#musicRepeat').onclick=()=>perform('mode');setUiIcon($('#musicQueue'),'list');
     $('#musicQueue').onclick=()=>openPlaybackQueue();
