@@ -333,6 +333,50 @@
 #phoneApp .nav-account-details dt {color:var(--player-muted)}
 #phoneApp .nav-account-details dd {margin:0;overflow-wrap:anywhere}
 #phoneApp #toolBody .nav-account button {min-height:48px}
+#phoneApp #musicTools .nav-account .nav-test {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:14px;
+  border:0;
+  color:var(--player-accent);
+  padding:10px 16px;
+  border-radius:0 0 14px 14px;
+}
+#phoneApp .nav-account:has(.nav-test) .nav-account-details {
+  margin:0;
+  border-radius:14px 14px 0 0;
+  padding-bottom:12px;
+}
+#phoneApp #musicTools .nav-test:not(:active),#phoneApp .nav-options {background:var(--player-surface)}
+#phoneApp #toolBody .nav-section-title {margin:22px 0 8px 4px;font-size:15px;font-weight:600}
+#phoneApp .nav-options {border-radius:14px;padding:0 16px}
+#phoneApp #musicTools .nav-options .tool-field {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  margin:0;
+  color:var(--player-text);
+}
+#phoneApp #musicTools .nav-options .tool-field+.tool-field {
+  border-top:1px solid color-mix(in srgb,var(--player-text) 9%,transparent);
+}
+#phoneApp #musicTools .nav-options input {justify-self:end}
+#phoneApp #musicTools .nav-options select {
+  min-width:0;
+  border:0;
+  padding:0 2px;
+  background:transparent;
+  text-align:end;
+  color:var(--player-muted);
+  color-scheme:dark;
+}
+#phoneApp #toolBody .nav-account .nav-option-note,#phoneApp .nav-test-result {
+  font-size:13px;
+  line-height:1.5;
+  color:var(--player-muted);
+}
+#phoneApp .nav-test-result {max-width:68%;text-align:right}
+#phoneApp #toolBody .nav-account .nav-option-note {margin:8px 4px 10px}
 #phoneApp #toolBody .nav-account .primary:disabled {opacity:.52;text-align:center}
 #phoneApp #toolBody .nav-account .nav-account-feedback {color:#fa817e;margin-bottom:0}
 #phoneApp[data-ui-theme="light"] #toolBody .nav-account .nav-account-feedback {color:#a52228}

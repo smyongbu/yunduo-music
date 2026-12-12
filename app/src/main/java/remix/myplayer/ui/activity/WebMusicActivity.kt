@@ -897,6 +897,10 @@ class ComposeActivity : BaseMusicActivity() {
                         "navidromeState" -> withContext(Dispatchers.IO) {
                             Navidrome.current(this@ComposeActivity)?.info() ?: JSONObject()
                         }
+                        "navidromePing" -> withContext(Dispatchers.IO) {
+                            navidrome().api("ping")
+                            true
+                        }
                         "navidromeConnect" -> withContext(Dispatchers.IO) {
                             Navidrome.connect(this@ComposeActivity,args.getString("address"),args.getString("user"),
                                 args.getString("password"),args.optBoolean("remember"))
@@ -911,7 +915,7 @@ class ComposeActivity : BaseMusicActivity() {
                             navidrome().songPage(args.optString("query").trim(), args.optInt("offset"))
                         }
                         "navidromeAlbums" -> withContext(Dispatchers.IO) {
-                            navidrome().albums(args.optInt("offset"))
+                            navidrome().albums(args.optInt("offset"), args.optString("order", "newest"))
                         }
                         "navidromeArtists" -> withContext(Dispatchers.IO) {
                             navidrome().artists(args.optInt("offset"))
@@ -933,7 +937,7 @@ class ComposeActivity : BaseMusicActivity() {
                             val items=args.getJSONArray("ids")
                             require(items.length() in 1..500)
                             val songs=withContext(Dispatchers.IO) {
-                                navidrome().queue(List(items.length()) { items.getString(it) })
+                                navidrome().queue(List(items.length()) { items.getString(it) }, args.optInt("bitRate"))
                             }
                             val position=songs.indexOfFirst { it.contentUri.lastPathSegment==args.getString("id") }
                             check(position>=0) { "歌曲已不在当前列表，请重新打开专辑" }

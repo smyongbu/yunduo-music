@@ -73,6 +73,7 @@
   const playlistSort=saved.playlistSort||{};
   let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,playerBackdrop:1,bottom:3,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
   const playbackPrefs={...saved.playbackPrefs};
+  const navPrefs={category:0,order:'newest',covers:true,bitRate:0,...saved.navPrefs};
 
   const songScrubber=document.createElement('div');
   songScrubber.className='song-scrubber';
@@ -303,7 +304,7 @@
     const localPlayback=demoNavidromeTracks.has(activeId)?readSaved():{
       current:activeId,position:fileAudio.currentTime,queue:queue.map(song=>song.id)
     };
-    try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:localPlayback.current,position:localPlayback.position,queue:localPlayback.queue,playlistSort,webSettings,playbackPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}
+    try{localStorage.setItem('karaoke-player-v1',JSON.stringify({playlists:listRows,history:browserHistories,karaoke:!listenOnly,speed:browserSpeed,mode:browserMode,current:localPlayback.current,position:localPlayback.position,queue:localPlayback.queue,playlistSort,webSettings,playbackPrefs,navPrefs,sourceRecords,tabOrder:Array.from(appRoot.querySelectorAll('[data-category]')).map(t=>t.dataset.category),tabs:Array.from(appRoot.querySelectorAll('[data-category]')).filter(t=>!t.hidden).map(t=>t.dataset.category)}))}
     catch{toast('浏览器未允许保存设置')}
   }
   function request(action,args={}){
@@ -2573,7 +2574,8 @@
     head.className='library-song-head';
     head.setAttribute('aria-label','播放 '+song.title);
     const art=takeElement('span','mini-cover');
-    cover(art,song);
+    if(remote)navidromeArtwork(art,song);
+    else cover(art,song);
     const text=takeElement('div','library-info');
     const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
     subtitle.title=subtitle.textContent;
@@ -2586,7 +2588,8 @@
     tile.className='collection-tile';
     if(remote)tile.dataset.userText='';
     const artwork=takeElement('span','collection-art');
-    cover(artwork,art);
+    if(remote)navidromeArtwork(artwork,art);
+    else cover(artwork,art);
     const caption=takeElement('span','collection-caption');
     const meta=takeElement('small',artist?'album-caption-meta':'',count);
     if(artist){
@@ -3742,8 +3745,61 @@
     });
     start.classList.add('primary');
   }
+  const navCategories=['专辑','歌手','流派','全部'];
+  function navidromeOptions(panel){
+    const test=action(panel,'测试连接',async()=>{
+      test.disabled=true;
+      result.textContent='正在检测…';
+      result.classList.remove('nav-account-feedback');
+      try{
+        if(native)await request('navidromePing');
+        result.textContent=native?'连接正常':'示例曲库可用，未访问服务器';
+      }catch(error){
+        result.textContent=error.message||'连接失败，请检查网络';
+        result.classList.add('nav-account-feedback');
+      }finally{test.disabled=false}
+    });
+    test.classList.add('nav-test');
+    const result=takeElement('span','nav-test-result');
+    result.setAttribute('role','status');
+    test.append(result);
+    function group(title){
+      panel.append(takeElement('h3','nav-section-title',title));
+      const section=takeElement('section','nav-options');
+      panel.append(section);
+      return section;
+    }
+    function choice(section,label,key,options){
+      const field=takeElement('label','tool-field',label);
+      const select=document.createElement('select');
+      select.setAttribute('aria-label',label);
+      for(const [value,text] of options)select.add(new Option(text,String(value)));
+      select.value=String(navPrefs[key]);
+      select.onchange=()=>{
+        navPrefs[key]=options[select.selectedIndex][0];
+        save();
+      };
+      field.append(select);
+      section.append(field);
+    }
+    const library=group('云端曲库');
+    choice(library,'默认分类','category',navCategories.map((name,index)=>[index,name]));
+    choice(library,'专辑排序','order',[
+      ['newest','最近添加'],['alphabeticalByName','按专辑名'],['alphabeticalByArtist','按歌手名']
+    ]);
+    const covers=input(library,'加载曲库封面','','checkbox');
+    covers.setAttribute('role','switch');
+    covers.checked=navPrefs.covers;
+    covers.onchange=()=>{navPrefs.covers=covers.checked;save()};
+    const stream=group('在线播放');
+    choice(stream,'串流音质','bitRate',[[0,'原始音质'],[320,'320 kbps'],[192,'192 kbps'],[128,'128 kbps']]);
+    panel.append(takeElement('p','nav-option-note',native
+      ?'下次点歌生效。码率上限需要服务器支持转码。'
+      :'示例仅保存音质设置，试听片段音质不变。'));
+  }
   async function navidromeEntry({openConnected=false,back=appSettings,backLabel='返回设置',manage=false}={}){
-    const body=settingsPage(manage?'管理连接':'登录 Navidrome',back,backLabel);
+    const body=settingsPage('Navidrome 设置',back,backLabel);
+    sheet.scrollTop=0;
     const panel=takeElement('div','nav-account');
     body.append(panel);
     const status=takeElement('p','nav-account-status','正在读取登录状态…');
@@ -3775,6 +3831,7 @@
         details.append(takeElement('dt','',label),takeElement('dd','',value));
       }
       panel.append(details);
+      navidromeOptions(panel);
       if(!manage)action(panel,'打开曲库',()=>navidromeLibrary()).classList.add('primary');
       const signOut=action(panel,'退出登录',async()=>{
         signOut.disabled=true;
@@ -3795,6 +3852,7 @@
       return;
     }
 
+    sheet.dataset.title=$('#toolTitle').textContent='登录 Navidrome';
     status.textContent='未登录';
     const form=document.createElement('form');
     panel.append(form);
@@ -3855,10 +3913,15 @@
   }
   $('#musicBack').onclick=leaveMusicPlayer;
 
+  function navidromeArtwork(element,item){
+    element.navItem=item;
+    element.dataset.navCover=String(navPrefs.covers);
+    cover(element,navPrefs.covers?item:null);
+  }
   function navidromeCover(item){
     const art=takeElement('span','nav-art');
     art.setAttribute('aria-hidden','true');
-    cover(art,item);
+    navidromeArtwork(art,item);
     return art;
   }
   function navidromeCaption(title,subtitle){
@@ -3901,12 +3964,9 @@
     const results=takeElement('section','nav-songs');
     results.hidden=true;
     home.append(searchBar,tabs,panels,results);
-    const categories=[
-      {label:'专辑',load:loadAlbums},
-      {label:'歌手',load:loadArtists},
-      {label:'流派',load:loadGenres},
-      {label:'全部',load:loadSongs}
-    ];
+    const categories=[loadAlbums,loadArtists,loadGenres,loadSongs].map((load,index)=>({
+      label:navCategories[index],load
+    }));
     let selected;
     let layout=collectionView;
     let timer;
@@ -3918,6 +3978,20 @@
       activeView=view;
       const body=settingsPage(title,back,view===home?'返回本地曲库':'返回上一级');
       sheet.classList.add('nav-library');
+      for(const art of view.querySelectorAll('[data-nav-cover]')){
+        if(art.dataset.navCover!==String(navPrefs.covers))navidromeArtwork(art,art.navItem);
+      }
+      const albums=categories[0];
+      if(view===home&&albums.panel.dataset.order&&albums.panel.dataset.order!==navPrefs.order){
+        albums.panel.replaceChildren();
+        albums.position=0;
+        delete albums.panel.dataset.order;
+        if(selected===albums){
+          void loadAlbums(albums.panel);
+          homePosition=0;
+          if(!search.value.trim())scroll=0;
+        }
+      }
       body.append(view);
       if(view===home&&search.value.trim()&&!results.childElementCount)updateSearch(true);
       const manage=button('',()=>{
@@ -3925,7 +3999,7 @@
         navidromeEntry({manage:true,back:restore,backLabel:'返回 Navidrome 曲库'});
       });
       manage.className='nav-manage';
-      manage.setAttribute('aria-label','管理连接');
+      manage.setAttribute('aria-label','Navidrome 设置');
       manage.append(uiIcon('settings'));
       $('#toolTitle').after(manage);
       syncCollectionLayouts(view);
@@ -3953,7 +4027,7 @@
       try{
         const ids=queue.map(track=>track.id);
         const ok=demo?await perform('play',{id:song.id,queue:ids})
-          :await perform('navidromePlay',{id:song.id,ids});
+          :await perform('navidromePlay',{id:song.id,ids,bitRate:navPrefs.bitRate});
         if(ok===null||!view.isConnected||!sheet.open)return;
         returnToNavidrome=restore;
         sheet.close();
@@ -4097,7 +4171,14 @@
     }
     async function loadAlbums(container,offset=0){
       container.replaceChildren(takeElement('p','nav-status','正在加载专辑…'));
-      const page=demo?{albums:demoNavidromeAlbums}:await perform('navidromeAlbums',{offset});
+      const order=navPrefs.order;
+      container.dataset.order=order;
+      const page=demo?{albums:[...demoNavidromeAlbums]}:await perform('navidromeAlbums',{offset,order});
+      if(container.dataset.order!==order)return;
+      if(demo&&order!=='newest'){
+        const field=order==='alphabeticalByName'?'name':'artist';
+        page.albums.sort((a,b)=>a[field].localeCompare(b[field],'zh-CN'));
+      }
       if(!page)return navidromeRetry(container,'专辑加载失败',()=>loadAlbums(container,offset));
       renderAlbums(container,page.albums);
       categoryPages(container,page,loadAlbums);
@@ -4180,7 +4261,7 @@
       categories[index].tab.focus();
     };
     show(home,'Navidrome 曲库',()=>sheet.close());
-    selectCategory(categories[0]);
+    selectCategory(categories[navPrefs.category]||categories[0]);
   }
 
   function pickFiles(accept,callback,multiple=false){if(native){perform('importText').then(text=>{if(text!==null)Promise.resolve(callback([{name:accept.includes('lrc')?'歌词.lrc':'导入歌单.m3u',text:async()=>text}])).catch(e=>toast(e.message))});return}const picker=document.createElement('input');picker.type='file';picker.accept=accept;picker.multiple=multiple;picker.hidden=true;appRoot.append(picker);picker.onchange=()=>{Promise.resolve(callback(Array.from(picker.files||[]))).catch(e=>toast(e.message)).finally(()=>picker.remove())};picker.addEventListener('cancel',()=>picker.remove(),{once:true});picker.click();}
