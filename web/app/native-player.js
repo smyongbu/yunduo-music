@@ -73,7 +73,7 @@
   const playlistSort=saved.playlistSort||{};
   let webSettings={darkTheme:'always_on',blackTheme:true,primaryColor:'#00e887',secondaryColor:'#00e887',coloredNaviBar:false,blacklist:[],hiddenIds:[],language:1,fontScale:1,ignoreFocus:false,sourceAction:0,playerBackdrop:1,bottom:3,animation:'classic',animationSpeed:1.5,ignoreMediaStore:false,coverSource:1,notifyBackground:true,...saved.webSettings};
   const playbackPrefs={...saved.playbackPrefs};
-  const navPrefs={category:0,order:'newest',covers:true,bitRate:0,...saved.navPrefs};
+  const navPrefs={category:0,order:'newest',covers:true,bitRate:0,download:true,...saved.navPrefs};
 
   const songScrubber=document.createElement('div');
   songScrubber.className='song-scrubber';
@@ -2527,6 +2527,7 @@
     const unknown=/^(?:<unknown>|unknown|未知(?:歌手|专辑)?|本地导入)$/i;
     const artist=String(song.artist||'').trim(),album=String(song.album||'').trim();
     const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
+    if(song.downloadKey)parts.unshift(song.bitRate?song.bitRate+' kbps':'原始音质');
     if(playbackPrefs['显示专辑名']!==false&&album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
     // 仅以手机校验过的实际成品判断伴奏状态。
@@ -3746,7 +3747,39 @@
     start.classList.add('primary');
   }
   const navCategories=['专辑','歌手','流派','全部'];
-  function navidromeOptions(panel){
+  const demoDownloadCache='navidrome-preview-v1';
+  const demoAudioPath=song=>'/navidrome-preview/'+encodeURIComponent(song.id);
+  async function demoNavidromeAudio(song){
+    let cache;
+    try{
+      cache=await caches.open(demoDownloadCache);
+      const cached=await cache.match(demoAudioPath(song));
+      if(cached)return cached.blob();
+    }catch{cache=null}
+    const blob=previewAudioBlob(song.previewPitch,song.duration);
+    if(navPrefs.download){
+      if(cache)await cache.put(demoAudioPath(song),new Response(blob,{headers:{'Content-Length':String(blob.size)}})).catch(()=>toast('示例片段保存失败'));
+      else toast('浏览器未允许保存示例片段');
+    }
+    return blob;
+  }
+  async function navidromeDownloads(summary=false){
+    if(native)return request('navidromeDownloads',{summary});
+    const cache=await caches.open(demoDownloadCache);
+    const songs=[];
+    let bytes=0;
+    for(const song of demoNavidromeTracks.values()){
+      const response=await cache.match(demoAudioPath(song));
+      if(!response)continue;
+      songs.push(song);
+      bytes+=Number(response.headers.get('Content-Length'))||(await response.blob()).size;
+    }
+    return {songs,bytes,count:songs.length};
+  }
+  function downloadSize(bytes){
+    return bytes<1048576?Math.ceil(bytes/1024)+' KB':(bytes/1048576).toFixed(1)+' MB';
+  }
+  function navidromeOptions(panel,current,back){
     const test=action(panel,'测试连接',async()=>{
       test.disabled=true;
       result.textContent='正在检测…';
@@ -3791,11 +3824,33 @@
     covers.setAttribute('role','switch');
     covers.checked=navPrefs.covers;
     covers.onchange=()=>{navPrefs.covers=covers.checked;save()};
-    const stream=group('在线播放');
+    const stream=group('播放与下载');
+    const download=input(stream,'边播边下载','','checkbox');
+    download.setAttribute('role','switch');
+    download.className='nav-download-toggle';
+    download.checked=native?current.download!==false:navPrefs.download;
+    download.onchange=async()=>{
+      download.disabled=true;
+      try{
+        if(native){
+          if(await perform('navidromeDownloadSetting',{enabled:download.checked})===null)download.checked=!download.checked;
+        }else{
+          navPrefs.download=download.checked;
+          save();
+        }
+      }finally{download.disabled=false}
+    };
     choice(stream,'串流音质','bitRate',[[0,'原始音质'],[320,'320 kbps'],[192,'192 kbps'],[128,'128 kbps']]);
+    const downloads=action(stream,'已下载',()=>navidromeLibrary(back));
+    downloads.classList.add('nav-downloads');
+    const summary=takeElement('span','','查看');
+    downloads.append(summary);
+    navidromeDownloads(true).then(({count,bytes})=>{
+      summary.textContent=count+' 首'+(bytes?' · '+downloadSize(bytes):'');
+    }).catch(()=>{summary.textContent='重新读取'});
     panel.append(takeElement('p','nav-option-note',native
-      ?'下次点歌生效。码率上限需要服务器支持转码。'
-      :'示例仅保存音质设置，试听片段音质不变。'));
+      ?'完整下载后可在本机离线播放。音质从下次点歌生效，限制码率需服务器支持转码。'
+      :'示例会保存试听片段，音质选择仅用于演示。'));
   }
   async function navidromeEntry({openConnected=false,back=appSettings,backLabel='返回设置',manage=false}={}){
     const body=settingsPage('Navidrome 设置',back,backLabel);
@@ -3831,7 +3886,7 @@
         details.append(takeElement('dt','',label),takeElement('dd','',value));
       }
       panel.append(details);
-      navidromeOptions(panel);
+      navidromeOptions(panel,current,()=>navidromeEntry({manage,back,backLabel}));
       if(!manage)action(panel,'打开曲库',()=>navidromeLibrary()).classList.add('primary');
       const signOut=action(panel,'退出登录',async()=>{
         signOut.disabled=true;
@@ -3938,7 +3993,7 @@
   function navidromeRetry(container,message,retry){
     container.replaceChildren(takeElement('p','nav-status',message),button('重新加载',retry));
   }
-  function navidromeLibrary(){
+  function navidromeLibrary(downloadsBack=null){
     const demo=demoNavidromeConnected;
     const home=takeElement('div','nav-browser');
     const searchBar=takeElement('div','search-box nav-search');
@@ -4001,7 +4056,7 @@
       manage.className='nav-manage';
       manage.setAttribute('aria-label','Navidrome 设置');
       manage.append(uiIcon('settings'));
-      $('#toolTitle').after(manage);
+      if(!downloadsBack)$('#toolTitle').after(manage);
       syncCollectionLayouts(view);
       sheet.scrollTop=scroll;
       markCurrent();
@@ -4012,7 +4067,7 @@
       view.restore=rememberView;
     }
     function markCurrent(){
-      const id=demo?activeId:player.song?.navidromeId;
+      const id=demo?activeId:downloadsBack?player.song?.path:player.song?.navidromeId;
       for(const row of activeView.querySelectorAll('.library-song')){
         const current=row.dataset.songId===String(id);
         row.classList.toggle('is-current',current);
@@ -4025,9 +4080,9 @@
       const view=activeView;
       const restore=view.restore();
       try{
-        const ids=queue.map(track=>track.id);
+        const ids=queue.map(track=>track.downloadKey||track.id);
         const ok=demo?await perform('play',{id:song.id,queue:ids})
-          :await perform('navidromePlay',{id:song.id,ids,bitRate:navPrefs.bitRate});
+          :await perform('navidromePlay',{id:song.downloadKey||song.id,ids,offline:!!downloadsBack,bitRate:navPrefs.bitRate});
         if(ok===null||!view.isConnected||!sheet.open)return;
         returnToNavidrome=restore;
         sheet.close();
@@ -4045,7 +4100,7 @@
       container.replaceChildren(heading);
       for(const song of items){
         const row=takeElement('article','library-song');
-        row.dataset.songId=String(song.id);
+        row.dataset.songId=String(song.downloadKey||song.id);
         row.dataset.userText='';
         row.append(librarySongHead(song,()=>playSong(song,items),true));
         container.append(row);
@@ -4260,6 +4315,55 @@
       selectCategory(categories[index]);
       categories[index].tab.focus();
     };
+    if(downloadsBack){
+      const view=takeElement('div','nav-browser');
+      sheet.scrollTop=0;
+      show(view,'已下载',downloadsBack);
+      async function readDownloads(){
+        view.replaceChildren(takeElement('p','nav-status','正在读取下载…'));
+        let data;
+        try{data=await navidromeDownloads()}
+        catch{return navidromeRetry(view,'无法读取已下载歌曲',readDownloads)}
+        if(!view.isConnected)return;
+        const {songs,bytes,lowSpace}=data;
+        const list=takeElement('section','nav-songs');
+        view.replaceChildren(list);
+        if(lowSpace)view.prepend(takeElement('p','nav-status','手机空间不足，已暂停新下载。'));
+        if(!songs.length){
+          list.append(takeElement('p','nav-status',bytes?'歌曲尚未下载完整，继续播放可补齐。':'暂无下载。开启边播边下载后，完整保存的歌曲会显示在这里。'));
+        }else{
+          function page(offset){
+            songRows(list,songs.slice(offset,offset+500),songs.length>500?'本页歌曲':'离线歌曲');
+            pageLinks(list,offset?offset-500:null,offset+500<songs.length?offset+500:null,next=>{
+              page(next);
+              sheet.scrollTop=0;
+            });
+          }
+          page(0);
+        }
+        if(!bytes)return;
+        const clearBar=takeElement('div','nav-pages');
+        const clear=button('清空下载 · '+downloadSize(bytes),()=>{
+          const cancel=button('取消',()=>clearBar.replaceChildren(clear));
+          const confirm=button('确认清空本机下载',async()=>{
+            confirm.disabled=cancel.disabled=true;
+            try{
+              if(native)await request('navidromeClearDownloads');
+              else await caches.delete(demoDownloadCache);
+              await readDownloads();
+            }catch{
+              toast('清空失败，请重试');
+              clearBar.replaceChildren(clear);
+            }
+          });
+          clearBar.replaceChildren(cancel,confirm);
+        });
+        clearBar.append(clear);
+        view.append(clearBar);
+      }
+      void readDownloads();
+      return;
+    }
     show(home,'Navidrome 曲库',()=>sheet.close());
     selectCategory(categories[navPrefs.category]||categories[0]);
   }
@@ -4325,7 +4429,7 @@
         let url=accompaniment?song?.accompaniment?.url:song?.url;
         const previousDemoUrl=demoNavidromeAudioUrl;
         if(song?.navidromeDemo&&!accompaniment){
-          url=URL.createObjectURL(previewAudioBlob(song.previewPitch,song.duration));
+          url=URL.createObjectURL(await demoNavidromeAudio(song));
         }
         if(!url)throw Error('请先导入本机音频');
         setGuideSource(accompaniment?song.accompaniment?.vocalsUrl:null);

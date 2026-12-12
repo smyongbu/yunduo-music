@@ -16,7 +16,6 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -175,7 +174,7 @@ class ExoPlayback(
         .build()
     return if (song is Song.Remote && song.contentUri.scheme !in setOf("content", "file")) {
       if (song.contentUri.scheme == Navidrome.scheme) {
-        val factory = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory(),Navidrome.resolver(context,song.contentUri))
+        val factory = NavidromeDownloads.factory(context, song)
         ProgressiveMediaSource.Factory(factory,extractorsFactory).createMediaSource(mediaItem)
       } else if (song.contentUri.scheme == "smb") {
         val smbFactory = SmbDataSourceFactory()

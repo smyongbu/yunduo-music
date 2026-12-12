@@ -48,6 +48,7 @@ import remix.myplayer.lyric.PerWordLyricLine
 import remix.myplayer.lyric.provider.ILyricsProvider
 import remix.myplayer.data.model.misc.LyricOrder
 import remix.myplayer.service.playback.Navidrome
+import remix.myplayer.service.playback.NavidromeDownloads
 import remix.myplayer.data.model.smb.SmbClientDelegateProvider
 import remix.myplayer.data.db.room.entity.Smb
 import remix.myplayer.repo.SmbRepository
@@ -895,7 +896,19 @@ class ComposeActivity : BaseMusicActivity() {
                             JSONObject().put("pending", true).put("message", "请在系统授权框确认，保存结果以媒体库刷新为准")
                         }
                         "navidromeState" -> withContext(Dispatchers.IO) {
-                            Navidrome.current(this@ComposeActivity)?.info() ?: JSONObject()
+                            Navidrome.current(this@ComposeActivity)?.info()
+                                ?.put("download", NavidromeDownloads.enabled(this@ComposeActivity)) ?: JSONObject()
+                        }
+                        "navidromeDownloadSetting" -> withContext(Dispatchers.IO) {
+                            NavidromeDownloads.setEnabled(this@ComposeActivity, args.getBoolean("enabled"))
+                            true
+                        }
+                        "navidromeDownloads" -> withContext(Dispatchers.IO) {
+                            NavidromeDownloads.list(this@ComposeActivity, navidrome(), args.optBoolean("summary"))
+                        }
+                        "navidromeClearDownloads" -> withContext(Dispatchers.IO) {
+                            NavidromeDownloads.clear(this@ComposeActivity, navidrome())
+                            true
                         }
                         "navidromePing" -> withContext(Dispatchers.IO) {
                             navidrome().api("ping")
@@ -936,10 +949,15 @@ class ComposeActivity : BaseMusicActivity() {
                         "navidromePlay" -> {
                             val items=args.getJSONArray("ids")
                             require(items.length() in 1..500)
+                            val offline=args.optBoolean("offline")
                             val songs=withContext(Dispatchers.IO) {
-                                navidrome().queue(List(items.length()) { items.getString(it) }, args.optInt("bitRate"))
+                                val ids=List(items.length()) { items.getString(it) }
+                                if (offline) NavidromeDownloads.queue(this@ComposeActivity, navidrome(), ids)
+                                else navidrome().queue(ids, args.optInt("bitRate"))
                             }
-                            val position=songs.indexOfFirst { it.contentUri.lastPathSegment==args.getString("id") }
+                            val position=songs.indexOfFirst {
+                                (if (offline) it.data else it.contentUri.lastPathSegment)==args.getString("id")
+                            }
                             check(position>=0) { "歌曲已不在当前列表，请重新打开专辑" }
                             songs.forEach { remoteSongs[it.id.toString()]=it }
                             val service=MusicServiceRemote.service ?: error("播放服务尚未就绪")
