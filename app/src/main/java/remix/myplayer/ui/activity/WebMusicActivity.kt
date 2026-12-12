@@ -913,6 +913,16 @@ class ComposeActivity : BaseMusicActivity() {
                         "navidromeAlbums" -> withContext(Dispatchers.IO) {
                             navidrome().albums(args.optInt("offset"))
                         }
+                        "navidromeArtists" -> withContext(Dispatchers.IO) {
+                            navidrome().artists(args.optInt("offset"))
+                        }
+                        "navidromeArtist" -> withContext(Dispatchers.IO) {
+                            navidrome().artist(args.getString("id"))
+                        }
+                        "navidromeGenres" -> withContext(Dispatchers.IO) { navidrome().genres() }
+                        "navidromeGenreSongs" -> withContext(Dispatchers.IO) {
+                            navidrome().genreSongs(args.getString("genre"), args.optInt("offset"))
+                        }
                         "navidromeAlbum" -> withContext(Dispatchers.IO) { navidrome().album(args.getString("id")) }
                         "navidromeSearch" -> withContext(Dispatchers.IO) {
                             val query=args.getString("query").trim()

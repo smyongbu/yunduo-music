@@ -110,14 +110,49 @@ internal object Navidrome {
         private fun coverPath(row: JSONObject) = row.optString("coverArt").takeIf { it.isNotBlank() }
             ?.let { "/navidrome-cover/$key/${Uri.encode(it)}" }.orEmpty()
 
-        fun albums(offset: Int): JSONArray {
+        fun albums(offset: Int): JSONObject {
             require(offset in 0..1_000_000)
-            return JSONArray(values(api("getAlbumList2","type" to "newest","size" to "40","offset" to "$offset")
-                .getJSONObject("albumList2").optJSONArray("album")).map { album ->
-                JSONObject().put("id",album.getString("id")).put("name",album.optString("name"))
-                    .put("artist",album.optString("artist")).put("cover", coverPath(album))
-            })
+            val rows = values(api("getAlbumList2", "type" to "newest", "size" to "41", "offset" to "$offset")
+                .getJSONObject("albumList2").optJSONArray("album"))
+            return browsePage("albums", rows, offset, 40, ::albumCard)
         }
+
+        fun artists(offset: Int): JSONObject {
+            require(offset in 0..1_000_000)
+            val rows = values(api("search3", "query" to "", "artistCount" to "81", "artistOffset" to "$offset",
+                "albumCount" to "0", "songCount" to "0").getJSONObject("searchResult3").optJSONArray("artist"))
+            return browsePage("artists", rows, offset, 80) { artist ->
+                JSONObject().put("id", artist.getString("id")).put("name", artist.optString("name"))
+                    .put("albumCount", artist.optInt("albumCount")).put("cover", coverPath(artist))
+            }
+        }
+
+        fun artist(id: String): JSONArray =
+            JSONArray(values(api("getArtist", "id" to id).getJSONObject("artist").optJSONArray("album")).map(::albumCard))
+
+        fun genres(): JSONArray = JSONArray(values(api("getGenres").getJSONObject("genres")
+            .optJSONArray("genre")).map { genre ->
+            JSONObject().put("name", genre.optString("value")).put("songCount", genre.optInt("songCount"))
+        })
+
+        fun genreSongs(genre: String, offset: Int): JSONObject {
+            require(genre.isNotBlank() && offset in 0..1_000_000)
+            val rows = values(api("getSongsByGenre", "genre" to genre, "count" to "81", "offset" to "$offset")
+                .getJSONObject("songsByGenre").optJSONArray("song"))
+            return songPage(rows, offset)
+        }
+
+        private fun albumCard(album: JSONObject) =
+            JSONObject().put("id", album.getString("id")).put("name", album.optString("name"))
+                .put("artist", album.optString("artist")).put("cover", coverPath(album))
+
+        private fun browsePage(field: String, rows: List<JSONObject>, offset: Int, size: Int,
+            convert: (JSONObject) -> JSONObject): JSONObject =
+            pageOffsets(rows.size, offset, size).put(field, JSONArray(rows.take(size).map(convert)))
+
+        private fun pageOffsets(count: Int, offset: Int, size: Int): JSONObject =
+            JSONObject().put("previousOffset", if (offset > 0) (offset - size).coerceAtLeast(0) else JSONObject.NULL)
+                .put("nextOffset", if (count > size) offset + size else JSONObject.NULL)
 
         fun album(id: String): JSONObject {
             val row = api("getAlbum","id" to id).getJSONObject("album")
@@ -128,12 +163,11 @@ internal object Navidrome {
 
         fun songPage(query: String, offset: Int): JSONObject {
             require(query.length <= 200 && offset in 0..1_000_000)
-            val pageSize = 80
-            val rows = values(searchSongs(query, offset, pageSize + 1))
-            return JSONObject().put("songs", register(JSONArray(rows.take(pageSize))))
-                .put("previousOffset", if (offset > 0) (offset - pageSize).coerceAtLeast(0) else JSONObject.NULL)
-                .put("nextOffset", if (rows.size > pageSize) offset + pageSize else JSONObject.NULL)
+            return songPage(values(searchSongs(query, offset, 81)), offset)
         }
+
+        private fun songPage(rows: List<JSONObject>, offset: Int): JSONObject =
+            pageOffsets(rows.size, offset, 80).put("songs", register(JSONArray(rows.take(80))))
 
         private fun searchSongs(query: String, offset: Int, count: Int): JSONArray? =
             api("search3", "query" to query, "artistCount" to "0", "albumCount" to "0",

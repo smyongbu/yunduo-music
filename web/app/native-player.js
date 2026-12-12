@@ -56,7 +56,7 @@
   ].map(({id,name,artist,titles})=>{
     const songs = titles.map((title,index)=>{
       const song = {id:'navidrome-demo:'+id+':'+index,title,artist,album:name,duration:12,
-        navidromeDemo:true,sleeve:id,previewPitch:demoNavidromeTracks.size};
+        navidromeDemo:true,sleeve:id,genre:{city:'独立摇滚',sea:'民谣',night:'流行'}[id],previewPitch:demoNavidromeTracks.size};
       demoNavidromeTracks.set(song.id,song);
       return song;
     });
@@ -3835,11 +3835,21 @@
     clear.append(uiIcon('close'));
     clear.hidden=true;
     searchBar.append(uiIcon('search'),search,clear);
-    const recent=takeElement('section','nav-recent');
-    const songs=takeElement('section','nav-songs');
+    search.maxLength=200;
+    const tabs=takeElement('div','nav-tabs');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','曲库分类');
+    const panels=takeElement('div','nav-content');
     const results=takeElement('section','nav-songs');
     results.hidden=true;
-    home.append(searchBar,recent,songs,results);
+    home.append(searchBar,tabs,panels,results);
+    const categories=[
+      {label:'专辑',load:loadAlbums},
+      {label:'歌手',load:loadArtists},
+      {label:'流派',load:loadGenres},
+      {label:'全部',load:loadSongs}
+    ];
+    let selected;
     let timer;
     let homePosition=0;
     let activeView;
@@ -3915,31 +3925,33 @@
       if(next!=null)bar.append(button('下一页',()=>load(next)));
       container.append(bar);
     }
-    async function loadSongs(container,query='',offset=0){
+    async function loadSongs(container,query='',offset=0,genre=''){
       const status=takeElement('p','nav-status','正在加载歌曲…');
       container.replaceChildren(status);
       const page=demo?{songs:[...demoNavidromeTracks.values()].filter(song=>
-        [song.title,song.artist,song.album].some(value=>value.toLowerCase().includes(query.toLowerCase())))}
-        :await perform('navidromeSongPage',{query,offset});
+        (genre?song.genre===genre:
+          [song.title,song.artist,song.album].some(value=>value.toLowerCase().includes(query.toLowerCase()))))}
+        :genre?await perform('navidromeGenreSongs',{genre,offset})
+          :await perform('navidromeSongPage',{query,offset});
       if(status.parentNode!==container)return;
-      if(!page)return navidromeRetry(container,'歌曲加载失败',()=>loadSongs(container,query,offset));
+      if(!page)return navidromeRetry(container,'歌曲加载失败',()=>loadSongs(container,query,offset,genre));
       if(!page.songs.length){
         status.textContent=query?'没有找到歌曲，换个关键词试试。':'曲库里还没有歌曲。';
       }else{
-        const title=page.nextOffset!=null||offset?'本页歌曲':query?'搜索结果':'全部歌曲';
+        const title=page.nextOffset!=null||offset?'本页歌曲':query?'搜索结果':genre?'流派歌曲':'全部歌曲';
         songRows(container,page.songs,title);
       }
       pageLinks(container,page.previousOffset,page.nextOffset,next=>{
-        loadSongs(container,query,next);
+        loadSongs(container,query,next,genre);
         sheet.scrollTop=0;
       });
     }
     function updateSearch(immediate=false){
       clearTimeout(timer);
       const query=search.value.trim();
-      if(!recent.hidden&&query)homePosition=sheet.scrollTop;
+      if(!panels.hidden&&query)homePosition=sheet.scrollTop;
       clear.hidden=!search.value;
-      recent.hidden=songs.hidden=!!query;
+      tabs.hidden=panels.hidden=!!query;
       results.hidden=!query;
       results.replaceChildren();
       sheet.scrollTop=query?0:homePosition;
@@ -3987,36 +3999,101 @@
       }
       await load();
     }
-    async function loadAlbums(container,offset=0,firstPage=null){
-      const preview=container===recent;
-      container.textContent='正在加载专辑…';
-      const albums=firstPage||(demo?demoNavidromeAlbums:await perform('navidromeAlbums',{offset}));
-      if(!albums)return navidromeRetry(container,'专辑加载失败',()=>loadAlbums(container,offset));
+    function renderAlbums(container,albums){
       container.replaceChildren();
-      if(preview){
-        if(!albums.length)return;
-        const heading=navidromeHeading('最近新增专辑');
-        if(albums.length>3)heading.append(button('查看全部',()=>{
-          const view=takeElement('div','nav-browser');
-          show(view,'最近新增专辑',home.restore());
-          loadAlbums(view,0,albums);
-        }));
-        container.append(heading);
-      }
+      if(!albums.length){info(container,'没有专辑');return}
       const grid=takeElement('div','nav-albums');
-      for(const album of preview?albums.slice(0,3):albums)grid.append(albumTile(album));
+      for(const album of albums)grid.append(albumTile(album));
       container.append(grid);
-      if(!preview){
-        if(!albums.length)info(container,'已到最后一页');
-        pageLinks(container,offset?offset-40:null,albums.length===40?offset+40:null,next=>{
-          sheet.scrollTop=0;
-          loadAlbums(container,next);
-        });
+    }
+    function categoryPages(container,page,load){
+      pageLinks(container,page.previousOffset,page.nextOffset,offset=>{
+        sheet.scrollTop=0;
+        load(container,offset);
+      });
+    }
+    async function loadAlbums(container,offset=0){
+      container.replaceChildren(takeElement('p','nav-status','正在加载专辑…'));
+      const page=demo?{albums:demoNavidromeAlbums}:await perform('navidromeAlbums',{offset});
+      if(!page)return navidromeRetry(container,'专辑加载失败',()=>loadAlbums(container,offset));
+      renderAlbums(container,page.albums);
+      categoryPages(container,page,loadAlbums);
+    }
+    function categoryRow(item,description,open,icon){
+      const row=button('',()=>open(item));
+      row.className='nav-category-row';
+      const art=icon?takeElement('span','nav-art'):navidromeCover(item);
+      if(icon)art.append(uiIcon(icon));
+      row.append(art,navidromeCaption(item.name,description),uiIcon('next'));
+      return row;
+    }
+    async function loadArtists(container,offset=0){
+      container.replaceChildren(takeElement('p','nav-status','正在加载歌手…'));
+      const page=demo?{artists:demoNavidromeAlbums.map(album=>({
+        id:album.id,name:album.artist,albumCount:1,sleeve:album.sleeve
+      }))}:await perform('navidromeArtists',{offset});
+      if(!page)return navidromeRetry(container,'歌手加载失败',()=>loadArtists(container,offset));
+      container.replaceChildren();
+      if(!page.artists.length)info(container,'没有歌手');
+      for(const artist of page.artists){
+        container.append(categoryRow(artist,artist.albumCount+' 张专辑',openArtist));
+      }
+      categoryPages(container,page,loadArtists);
+    }
+    async function openArtist(artist){
+      const view=takeElement('div','nav-browser');
+      show(view,artist.name,activeView.restore());
+      async function load(){
+        view.replaceChildren(takeElement('p','nav-status','正在加载专辑…'));
+        const albums=demo?demoNavidromeAlbums.filter(album=>album.id===artist.id)
+          :await perform('navidromeArtist',{id:artist.id});
+        if(!albums)return navidromeRetry(view,'专辑加载失败',load);
+        renderAlbums(view,albums);
+      }
+      await load();
+    }
+    async function loadGenres(container){
+      container.replaceChildren(takeElement('p','nav-status','正在加载流派…'));
+      const counts=new Map();
+      if(demo)for(const song of demoNavidromeTracks.values()){
+        counts.set(song.genre,(counts.get(song.genre)||0)+1);
+      }
+      const genres=demo?[...counts].map(([name,songCount])=>({name,songCount}))
+        :await perform('navidromeGenres');
+      if(!genres)return navidromeRetry(container,'流派加载失败',()=>loadGenres(container));
+      container.replaceChildren();
+      const available=genres.filter(genre=>genre.name&&genre.songCount>0);
+      if(!available.length)info(container,'没有流派');
+      for(const genre of available){
+        container.append(categoryRow(genre,genre.songCount+' 首',openGenre,'note'));
       }
     }
+    function openGenre(genre){
+      const view=takeElement('div','nav-browser');
+      show(view,genre.name,activeView.restore());
+      return loadSongs(view,'',0,genre.name);
+    }
+    function selectCategory(category){
+      if(selected===category)return;
+      if(selected)selected.position=sheet.scrollTop;
+      selected=category;
+      for(const entry of categories){
+        const active=entry===category;
+        entry.tab.setAttribute('aria-pressed',String(active));
+        entry.panel.hidden=!active;
+      }
+      if(!category.panel.childElementCount)void category.load(category.panel);
+      sheet.scrollTop=category.position||0;
+    }
+    for(const category of categories){
+      category.tab=button(category.label,()=>selectCategory(category));
+      category.panel=takeElement('section','nav-category');
+      category.panel.hidden=true;
+      tabs.append(category.tab);
+      panels.append(category.panel);
+    }
     show(home,'Navidrome 曲库',()=>sheet.close());
-    void loadAlbums(recent);
-    void loadSongs(songs);
+    selectCategory(categories[0]);
   }
 
   function pickFiles(accept,callback,multiple=false){if(native){perform('importText').then(text=>{if(text!==null)Promise.resolve(callback([{name:accept.includes('lrc')?'歌词.lrc':'导入歌单.m3u',text:async()=>text}])).catch(e=>toast(e.message))});return}const picker=document.createElement('input');picker.type='file';picker.accept=accept;picker.multiple=multiple;picker.hidden=true;appRoot.append(picker);picker.onchange=()=>{Promise.resolve(callback(Array.from(picker.files||[]))).catch(e=>toast(e.message)).finally(()=>picker.remove())};picker.addEventListener('cancel',()=>picker.remove(),{once:true});picker.click();}
