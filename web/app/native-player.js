@@ -2242,7 +2242,10 @@
         }
       } catch {}
     }
-    const body = recordingPage('录音详情',back,onPublished ? '返回本曲录音' : '返回我的录音');
+    let editorPlayer;
+    const body = recordingPage('录音详情',() => {
+      if (!editorPlayer?.closeBackingVolume()) back();
+    },onPublished ? '返回本曲录音' : '返回我的录音');
     const editor = takeHeading(body,row);
     const playerBox = takeElement('section','', '正在读取试听音频…');
     body.append(playerBox);
@@ -2254,7 +2257,7 @@
       const [store, {recordingPlayer}, {recordingTiming}] = await Promise.all([
         import('./recorded-songs.js'), import('./recording-player.js'), import('./recording-timing.js')
       ]);
-      let voice, savedCorrection, editorPlayer;
+      let voice, savedCorrection;
       if (native) {
         voice = recordingAudio(row,'voice');
         if (row.correctionVersion) savedCorrection = recordingAudio(row,'tuned');
@@ -2366,7 +2369,12 @@
         backing:demoStems ? previewAudioBlob(row.index-12,duration) : backingUrl,
         offset:row.offset, rate:row.rate, delay:row.delay
       });
+      const dismissVolume = event => {
+        if (!event.target.closest('.take-channels')) editorPlayer.closeBackingVolume();
+      };
+      body.addEventListener('pointerdown',dismissVolume);
       releaseRecordingAudio = () => {
+        body.removeEventListener('pointerdown',dismissVolume);
         if (correctionDialog.open) { correctionDialog.close(); closeCorrection(); }
         closeClipEditor?.();
         editorPlayer.dispose();

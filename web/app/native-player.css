@@ -1880,11 +1880,11 @@
   }
   .take-transport {--transport-control-size:52px;display:flex;align-items:center;gap:13px}
   .take-position {display:grid;grid-template-rows:12px auto;align-items:center;row-gap:6px;flex:1;min-width:0}
-  .take-position input[type=range] {
+  :is(.take-position,.take-backing-volume) input[type=range] {
     display:block;appearance:none;width:100%;height:48px;margin:0;padding:0;border:0;cursor:pointer;
     background:linear-gradient(to right,var(--take-mint) var(--played,0%),var(--take-line) var(--played,0%)) left center / 100% 3px no-repeat
   }
-  .take-position input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
+  :is(.take-position,.take-backing-volume) input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
   .take-clocks {display:flex;justify-content:space-between;line-height:1.25;pointer-events:none;font-variant-numeric:tabular-nums}
   .take-clocks b {font-weight:600;color:var(--take-ink)}
   .take-run {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;background:var(--take-peach);color:var(--take-peach-ink);font-size:1rem;font-weight:600}
@@ -1892,7 +1892,13 @@
   .take-play:disabled {opacity:.5}
   .take-play .ui-icon {width:26px;height:26px}
   .take-channels {display:grid;grid-template-columns:minmax(0,3fr) minmax(max-content,1fr);gap:10px;margin-top:8px}
-  .take-voices {display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);padding:2px}
+  .take-voices:not([hidden]),.take-backing-volume:not([hidden]) {
+    display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));
+    border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);padding:2px
+  }
+  .take-backing-volume:not([hidden]) {grid-template-columns:minmax(52px,auto) minmax(0,1fr);gap:10px;padding-right:14px}
+  .take-backing-volume input[type=range] {min-width:0;touch-action:none;background-size:100% 4px}
+  .take-backing-volume input[type=range]::-webkit-slider-thumb {width:18px;height:18px}
   .take-channels > button {align-self:center;outline:1px solid var(--take-line);outline-offset:-1px}
   .take-channels button {display:grid;align-content:center;min-width:0;min-height:48px;padding:2px;border:0;border-radius:10px;background:transparent;color:var(--take-muted)}
   .take-channels strong {font-size:.9rem;font-weight:500}
@@ -1908,9 +1914,15 @@
   .take-channels > button strong {white-space:nowrap}
   .take-channels > button small {grid-column:1 / -1}
   .take-channels > button small:empty {display:none}
-  .take-channels > button[aria-pressed=true] {background:#eeeaff;color:#5649a1;outline-color:transparent}
+  .take-backing-volume button {font-size:.85rem;color:var(--take-mint);background:var(--take-mint-surface)}
+  .take-backing-volume button:active {background:var(--take-raised)}
+  .take-channels > button[data-audible=true] {background:#eeeaff;color:#5649a1;outline-color:transparent}
   .take-channels > button:enabled:active {transform:scale(.92);transition-duration:70ms}
-  .take-channels > button:focus-visible {outline:2px solid var(--take-mint);outline-offset:2px}
+  .take-channels > button[aria-expanded=true] {outline:2px solid var(--take-mint)}
+  .take-channels > button:enabled:has(small:not(:empty)) {row-gap:0}
+  .take-channels > button:enabled .ui-icon {grid-row:1 / 3}
+  .take-channels > button:enabled small {grid-column:2;font-size:.78rem;font-variant-numeric:tabular-nums}
+  .take-channels :is(button,input):focus-visible {outline:2px solid var(--take-mint);outline-offset:2px}
   @media (prefers-reduced-motion:reduce) {
     .take-channels > button {transition:none}
     .take-channels > button:enabled:active {transform:none}

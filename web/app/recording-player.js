@@ -27,7 +27,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         <div class="take-position"><input type="range" min="0" step="any" value="0" aria-label="试听进度">
         <div class="take-clocks"><b></b><span></span></div></div>
       </div>
-      <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>
+      <div class="take-channels">
+        <div class="take-voices" role="group" aria-label="切换试听人声"></div>
+        <div class="take-backing-volume" id="takeBackingVolume" role="group" aria-label="调节伴奏" hidden>
+          <button type="button">静音</button>
+          <input type="range" min="0" max="100" step="1" value="0" aria-label="伴奏音量">
+        </div>
+      </div>
     </div>`;
   const find = selector => root.querySelector(selector);
   const range = find('.take-position input'), play = find('.take-play'), plot = find('.take-plot');
@@ -309,10 +315,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   const tracks = new Map();
   let context, frame, disposed = false;
   let selectedVoice = 'raw';
-  let backingOn = false;
-  const isOn = key => key === 'backing' ? backingOn : selectedVoice === key;
+  const voices = find('.take-voices'), volumePanel = find('.take-backing-volume');
+  const volumeSlider = volumePanel.querySelector('input'), mute = volumePanel.querySelector('button');
+  // 首次打开沿用原有的 45% 混入量。主动静音后，重新打开仍保持 0%。
+  let backingLevel = null, restoreLevel = 45;
+  const isOn = key => key === 'backing' ? backingLevel > 0 : selectedVoice === key;
   function fallback(key) {
-    if (key === 'backing') backingOn = false;
+    if (key === 'backing') backingLevel = 0;
     else if (key === selectedVoice) selectedVoice = 'raw';
   }
 
@@ -321,15 +330,19 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     button.type = 'button';
     button.innerHTML = '<strong></strong><small></small>';
     button.querySelector('strong').textContent = label;
-    if (key === 'backing') button.prepend(icon('note'));
-
-    find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
     tracks.set(key,{button, missing, label});
+    if (key === 'backing') {
+      button.setAttribute('aria-controls',volumePanel.id);
+      button.prepend(icon('note'));
+      find('.take-channels').append(button);
+      button.onclick = toggleBackingVolume;
+      return;
+    }
+    voices.append(button);
     button.onclick = () => {
       if (key === 'tuned' && !tracks.get(key).audio && openCorrection) return openCorrection();
-      if (key === 'backing') backingOn = !backingOn;
-      else if (selectedVoice === key) return;
-      else selectedVoice = key;
+      if (selectedVoice === key) return;
+      selectedVoice = key;
       sync(true);
       render();
     };
@@ -339,6 +352,53 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   let correcting = false;
   addButton('reference','原唱','缺少原唱');
   addButton('backing','伴奏','缺少伴奏');
+  const backingButton = tracks.get('backing').button;
+  const levelText = backingButton.querySelector('small');
+
+  function showBackingPanel(open) {
+    volumePanel.hidden = !open;
+    voices.hidden = open;
+    backingButton.setAttribute('aria-expanded',String(open));
+    backingButton.firstElementChild.replaceWith(icon(open ? 'close' : 'note'));
+    if (open) volumeSlider.focus({preventScroll:true});
+    else if (volumePanel.contains(document.activeElement)) backingButton.focus({preventScroll:true});
+  }
+  function showBackingLevel() {
+    const percent = (backingLevel ?? 0) + '%';
+    backingButton.dataset.audible = String(isOn('backing'));
+    levelText.textContent = backingLevel === null ? '' : percent;
+    if (backingButton.disabled) {
+      levelText.textContent = tracks.get('backing').missing;
+      if (!volumePanel.hidden) showBackingPanel(false);
+    }
+    volumeSlider.value = backingLevel ?? 0;
+    volumeSlider.setAttribute('aria-valuetext',percent);
+    volumeSlider.style.setProperty('--played',percent);
+    mute.textContent = backingLevel ? '静音' : '恢复';
+  }
+  function setBackingLevel(level) {
+    const wasOn = isOn('backing');
+    backingLevel = level;
+    showBackingLevel();
+    // 只在启停伴奏时对齐副轨，连续拖动不触发定位。
+    if (wasOn !== isOn('backing')) sync(true);
+    else mix();
+  }
+  function closeBackingVolume() {
+    if (volumePanel.hidden) return false;
+    showBackingPanel(false);
+    return true;
+  }
+  function toggleBackingVolume() {
+    if (closeBackingVolume()) return;
+    if (backingLevel === null) setBackingLevel(restoreLevel);
+    showBackingPanel(true);
+  }
+  backingButton.setAttribute('aria-expanded','false');
+  volumeSlider.oninput = () => setBackingLevel(volumeSlider.valueAsNumber);
+  // 一次拖到零时，恢复拖动前的音量，跳过途中经过的小音量。
+  volumeSlider.onchange = () => { if (backingLevel) restoreLevel = backingLevel; };
+  mute.onclick = () => setBackingLevel(backingLevel ? 0 : restoreLevel);
 
   function attach(key, source) {
     if (!source) return;
@@ -382,8 +442,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function mix() {
     for (const [key,t] of tracks) {
       if (!t.audio) continue;
-      const volume = !isOn(key) ? 0 : !backingOn ? 1 :
-        (key === 'backing' ? .45 : key === 'reference' ? .6 : .85);
+      const volume = key === 'backing' ? (backingLevel ?? 0) / 100 : Number(isOn(key));
       if (t.gain) t.gain.gain.value = volume;
       else t.audio.volume = volume;
     }
@@ -516,6 +575,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
       t.button.disabled = (!t.audio && !opensDialog) || !!t.audio?.error;
+      if (key === 'backing') { showBackingLevel(); continue; }
       if (opensDialog) t.button.setAttribute('aria-haspopup','dialog');
       else t.button.removeAttribute('aria-haspopup');
       t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
@@ -609,7 +669,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }
     },
-    pause() { master.pause(); },
+    closeBackingVolume,
+    pause() { closeBackingVolume(); master.pause(); },
     dispose() {
       disposed = true;
       lyricResize.disconnect();
