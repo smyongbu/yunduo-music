@@ -2589,7 +2589,7 @@
     cover(art,song);
     const text=takeElement('div','library-info');
     const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
-    if(cloud)subtitle.prepend(takeElement('span','cloud-song-source','云端'),' · ');
+    if(cloud)subtitle.append(' · ',takeElement('span','cloud-song-source','云端'));
     subtitle.title=subtitle.textContent;
     text.append(takeElement('h3','',displaySongTitle(song)),subtitle);
     head.append(art,text);
