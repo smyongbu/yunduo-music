@@ -723,8 +723,11 @@
 #phoneApp .microphone-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:65%;min-height:48px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit}
 #phoneApp .microphone-picker span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #phoneApp .microphone-picker::after{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
-#phoneApp .microphone-picker[aria-expanded=true]::after{transform:rotate(225deg)}
-#phoneApp .microphone-options:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:150px;overflow-y:auto}
+#phoneApp .microphone-dialog{width:min(340px,calc(100% - 32px));background:#222633;color:#eeebff}
+#phoneApp .microphone-dialog h2{font-size:20px;margin-bottom:12px}
+#phoneApp .microphone-dialog .monitor-switch{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+#phoneApp .microphone-done{width:100%;border-radius:10px;background:#675ca6;color:white}
+#phoneApp .microphone-options:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:150px;overflow-y:auto;border:0;margin:0;padding:0;min-width:0}
 #phoneApp .microphone-options button{min-height:48px;padding:6px 10px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-align:left;overflow-wrap:anywhere}
 #phoneApp .microphone-options button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
 #phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}

@@ -9,9 +9,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   const singer = view.querySelector('.reference bdi');
   const status = view.querySelector('output');
   const live = view.querySelector('.live-sing');
-  const {tune,retry,settings,microphone,closeTune,showRecordingNotice}=mountStageControls(page);
-  const listen=settings.querySelector('[type=checkbox]');
-  const micStatus=settings.querySelector('.microphone-status');
+  const {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphonePending=false;
   let microphoneSelection='';
   let recording = false;
@@ -23,19 +21,19 @@ export function setupNativeFeedback({page, panel, request, perform}) {
   function showMicrophoneState(data) {
     if(!data)return;
     microphoneSelection=data.selected ? String(data.selected) : '';
-    showMicrophones(microphone,data.devices,microphoneSelection);
+    showMicrophones(microphone,micOptions,data.devices,microphoneSelection);
   }
   async function refreshMicrophones(action,args) {
     if(microphonePending)return;
     microphonePending=true;
-    microphone.disabled=true;
+    micOptions.disabled=true;
     try {
       const selection=await perform(action,args);
       if(selection)showMicrophoneState(selection);
       else microphone.value=microphoneSelection;
     } finally {
       microphonePending=false;
-      microphone.disabled=recording||liveActive;
+      micOptions.disabled=recording||liveActive;
     }
   }
   microphone.onchange=()=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(microphone.value)});
@@ -218,7 +216,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
     if (!active) {closeTune();cancelAnimationFrame(renderFrame);return}
     live.setAttribute('aria-pressed',String(liveActive));
     live.disabled=recording||livePending;
-    microphone.disabled=recording||liveActive||microphonePending;
+    micOptions.disabled=recording||liveActive||microphonePending;
     const route=session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;

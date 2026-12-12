@@ -7,16 +7,15 @@ import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-c
 
 export function setup({audio, page, panel, showStageScore, setRecordingControl, lyrics, offset, notify, songInfo}) {
   const view=mountKaraokeFeedback(panel);
-  const {tune,retry,settings,microphone,closeTune,showRecordingNotice}=mountStageControls(page);
-  const micStatus=settings.querySelector('.microphone-status');
+  const {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphoneId='';
   async function refreshMicrophones() {
     try {
       const devices=await navigator.mediaDevices.enumerateDevices();
       const inputs=devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['default','communications'].includes(d.deviceId));
-      showMicrophones(microphone,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
+      showMicrophones(microphone,micOptions,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
     } catch {
-      showMicrophones(microphone,[],microphoneId);
+      showMicrophones(microphone,micOptions,[],microphoneId);
     }
   }
   microphone.onchange=()=>{microphoneId=microphone.value;void refreshMicrophones();};
@@ -37,7 +36,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if (referenceName.textContent !== label) referenceName.textContent = label;
   }
   const presets=settings.querySelectorAll('[data-preset]');
-  const room=settings.querySelector('[type=range]'), listen=settings.querySelector('[type=checkbox]');
+  const room=settings.querySelector('[type=range]');
   const savedTone=localStorage.getItem('sing-tone');
   let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
   room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
@@ -102,7 +101,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   function endSimulation(){
     if(simulation===null)return;
     clearInterval(simulation);simulation=null;
-    microphone.disabled=false;
+    micOptions.disabled=false;
     live.disabled=false;
     setRecordingControl('idle');
     status.textContent='等待跟唱';
@@ -128,7 +127,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     cancelAnimationFrame(frame);
     stream?.getTracks().forEach(track => track.stop());
     stream = null;
-    microphone.disabled=false;
+    micOptions.disabled=false;
     micStatus.hidden=true;
     updateDenoise=null;
     disposeDenoise?.();
@@ -215,7 +214,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     }
     if(saveRecording && test?.getAttribute('aria-pressed')==='true'){
       closeTune();
-      microphone.disabled=true;
+      micOptions.disabled=true;
       live.disabled=true;
       setRecordingControl('recording');
       const button=page.querySelector('#recordButton');
@@ -240,7 +239,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     attempts.clear();
     if(test)test.disabled=true;
     recording=saveRecording;
-    starting=true;microphone.disabled=true;showStageScore(null);
+    starting=true;micOptions.disabled=true;showStageScore(null);
     live.disabled=saveRecording;
     live.setAttribute('aria-pressed',String(!saveRecording));
     if(saveRecording)setRecordingControl('starting');
