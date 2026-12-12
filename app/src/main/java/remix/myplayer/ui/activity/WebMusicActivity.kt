@@ -656,6 +656,8 @@ class ComposeActivity : BaseMusicActivity() {
                             else separation.enqueue(song,regenerate=args.optBoolean("regenerate"))
                             true
                         }
+                        "separationCancel" -> separation.cancelActive(args.getString("id"),args.optBoolean("lyricsOnly"))
+                        "recordCancel" -> karaoke.cancelCorrection(args.getString("id"))
                         "separationPause" -> {
                             if(args.optBoolean("lyricsOnly"))separation.pauseExistingLyrics() else separation.pause()
                             true

@@ -478,9 +478,16 @@ class KaraokeSession private constructor(private val context:Context){
  }
  fun importCorrectionPack(tree:android.net.Uri) = correctionPack.install(tree)
  @Volatile private var correctingId:String?=null
+ @Volatile private var cancelCorrectionRequested=false
+ @Synchronized fun cancelCorrection(id:String):Boolean {
+  if(correctingId!=id)return false
+  cancelCorrectionRequested=true
+  return true
+ }
  fun correct(id:String, neural:Boolean, onProgress:(processed:Double,total:Double)->Unit):Long {
   synchronized(this){
    check(correctingId==null){"已有录音正在修音，请稍后重试"}
+   cancelCorrectionRequested=false
    correctingId=id
   }
   try {
@@ -492,9 +499,15 @@ class KaraokeSession private constructor(private val context:Context){
    try {
     NativeWorkAudio.correct(
      file(id,"voice"),audioFile(id,"reference"),timing,part,
-     if(neural) correctionPack.verifiedFolder() else null,onProgress
-    )
-    check(part.renameTo(destination)) { "修音结果保存失败" }
+     if(neural) correctionPack.verifiedFolder() else null
+    ){processed,total->
+     check(!cancelCorrectionRequested){"已取消修音"}
+     onProgress(processed,total)
+    }
+    synchronized(this){
+     check(!cancelCorrectionRequested){"已取消修音"}
+     check(part.renameTo(destination)) { "修音结果保存失败" }
+    }
     return destination.lastModified()
    } finally { part.delete() }
   } finally { synchronized(this){correctingId=null} }

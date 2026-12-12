@@ -677,9 +677,10 @@
     }
   };
   let lyricWork=Promise.resolve();
-  function analyzeLyrics(stem,lines,language){
+  function analyzeLyrics(stem,lines,language,signal){
     const result=lyricWork.then(async()=>{
-      const response=await fetch('/dev-local/lyrics',{method:'POST',headers:{'Content-Type':'application/json','X-Karaoke-Lyrics':'1'},
+      signal?.throwIfAborted();
+      const response=await fetch('/dev-local/lyrics',{signal,method:'POST',headers:{'Content-Type':'application/json','X-Karaoke-Lyrics':'1'},
         body:JSON.stringify({stem,lines,language})});
       if(!response.ok)throw Error(response.status===409?'已有歌词分析任务，请稍后重试。':'本机歌词分析失败，请检查开发服务。');
       const aligned=await response.json();
@@ -699,16 +700,18 @@
     const lines=song.lyric;
     if(songInformation(song.id).lyric)return;
     if(!hasPlayableAccompaniment(song)||!stem?.startsWith('/dev-local/')||(!regenerate&&lines?.some(line=>line.words?.length)))return;
-    if([...lyricJobs.values()].some(track=>track.id===song.id))return;
+    if([...lyricJobs.keys()].some(track=>track.id===song.id))return;
     const text=(lines||[]).map(line=>line.text).join('');
     const language=!text?null:/[\u3040-\u30ff]/.test(text)?'ja':/[\uac00-\ud7af]/.test(text)?'ko':/\p{Script=Han}/u.test(text)?'zh':'en';
-    lyricJobs.set(song,song);
+    const controller=new AbortController();
+    lyricJobs.set(song,controller);
     renderPreparationQueue();
     try{
-      const aligned=await analyzeLyrics(stem,lines||[],language);
+      const aligned=await analyzeLyrics(stem,lines||[],language,controller.signal);
+      controller.signal.throwIfAborted();
       if(song.lyric===lines&&song.accompaniment?.vocalsUrl===stem)applyAlignedLyrics(song,aligned);
-    }catch(error){toast('《'+song.title+'》'+error.message)}
-    finally{lyricJobs.delete(song);renderPreparationQueue()}
+    }catch(error){if(!controller.signal.aborted)toast('《'+song.title+'》'+error.message)}
+    finally{if(lyricJobs.get(song)===controller)lyricJobs.delete(song);renderPreparationQueue()}
   }
   function bindLyricGestures(page, panel) {
     const music = page === musicPage;
@@ -1789,7 +1792,7 @@
     }
     return updateVersions;
   }
-  async function requestDesktopCorrection(row,voice) {
+  async function requestDesktopCorrection(row,voice,signal) {
     const id = crypto.randomUUID();
     const controller = new AbortController();
     let pollTimer;
@@ -1816,7 +1819,7 @@
           'X-Karaoke-Rate':String(row.rate || 1),
           'X-Karaoke-Offset':String(Math.max(0,(row.offset || 0) - (row.delay || 0) * (row.rate || 1)))
         },
-        body:voice
+        signal,body:voice
       });
       if (response.status === 409) throw Error('已有录音正在修音，请稍后重试。');
       if (!response.ok || response.headers.get('Content-Type') !== 'audio/wav')
@@ -1829,7 +1832,8 @@
   }
   async function runTakeCorrection(row, voice, store, neural = false) {
     if (correctionJobs.has(row.id)) return;
-    correctionJobs.set(row.id, {row});
+    const job = {row, controller:new AbortController()};
+    correctionJobs.set(row.id, job);
     renderPreparationQueue();
     onRecordingChange?.(row.id, {});
     let changes, corrected;
@@ -1841,12 +1845,15 @@
       } else if (row.example) {
         for (let step = 1; step <= 10; step++) {
           await new Promise(resolve => setTimeout(resolve,200));
+          job.controller.signal.throwIfAborted();
           updateCorrectionProgress(row.id,{processed:step,total:10});
         }
         corrected = row.useRealStems && row.referenceUrl ? voice : previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
         changes = {example:'ready',hasCorrection:true,correctionError:''};
       } else {
-        corrected = await requestDesktopCorrection(row,voice);
+        corrected = await requestDesktopCorrection(row,voice,job.controller.signal);
+        job.controller.signal.throwIfAborted();
+        job.saving = true;
         const total = correctionJobs.get(row.id).progress?.total ?? row.duration;
         updateCorrectionProgress(row.id,{processed:total,total});
         await store.saveCorrection(row.id, corrected);
@@ -1854,11 +1861,15 @@
       changes ??= {hasCorrection:true, correctionError:''};
     } catch (error) {
       corrected = null;
-      changes = {correctionError:error instanceof TypeError ? '无法连接本机修音服务，请检查连接后重试。' :
-        error instanceof DOMException ? '修音结果保存失败，请检查浏览器存储空间。' : error.message || '修音失败，请重试。'};
-      if (!native && !row.example) {
-        try { await store.saveCorrection(row.id, null, changes.correctionError); }
-        catch { toast('修音状态未能保存到浏览器'); }
+      if (job.controller.signal.aborted || error.message === '已取消修音') {
+        changes = {};
+      } else {
+        changes = {correctionError:error instanceof TypeError ? '无法连接本机修音服务，请检查连接后重试。' :
+          error instanceof DOMException ? '修音结果保存失败，请检查浏览器存储空间。' : error.message || '修音失败，请重试。'};
+        if (!native && !row.example) {
+          try { await store.saveCorrection(row.id, null, changes.correctionError); }
+          catch { toast('修音状态未能保存到浏览器'); }
+        }
       }
     } finally {
       correctionJobs.delete(row.id);
@@ -3201,11 +3212,40 @@
   };
   let examplePaused = false;
   const queueExamples = [
-    {title:'午后练习', kind:'separation', percent:42, state:'running'},
+    {sample:0,title:'午后练习', kind:'separation', percent:42, state:'running'},
     {title:'回家路上 · 第 2 次录音', kind:'correction', state:'running'},
-    {title:'夜间合唱练习', kind:'separation', state:'waiting'},
-    {title:'周末试唱', kind:'separation', state:'waiting'}
+    {sample:1,title:'夜间合唱练习', kind:'separation', state:'waiting'},
+    {sample:2,title:'周末试唱', kind:'separation', state:'waiting'}
   ];
+  async function cancelQueueTask(task, demo) {
+    if (demo) {
+      const index = queueExamples.indexOf(task.exampleTask || task);
+      if (index < 0) return;
+      queueExamples.splice(index,1);
+      if (task.kind === 'separation') {
+        examplePaused = false;
+        const next = queueExamples.find(item => item.state === 'waiting');
+        if (next) Object.assign(next,{state:'running',percent:0});
+      }
+    } else if (native) {
+      const accepted = await perform(task.kind === 'correction' ? 'recordCancel' : 'separationCancel',
+        {id:task.id,lyricsOnly:!!task.lyricsOnly});
+      if (accepted) toast('正在取消');
+      return;
+    } else if (task.kind === 'correction') {
+      const job = correctionJobs.get(task.id);
+      if (job && !job.saving) job.controller.abort();
+    } else if (task.kind === 'lyrics') {
+      lyricJobs.get(task.media)?.abort();
+      lyricJobs.delete(task.media);
+    } else if (previewActive?.id === task.id) {
+      previewActive.accompaniment = undefined;
+      previewActive = null;
+      advancePreviewQueue();
+    }
+    renderLibrary();
+    renderPreparationQueue();
+  }
   function preparationTasks() {
     const active = native ? separationState?.task : previewActive && {
       ...previewActive.accompaniment, songId:previewActive.id, title:previewActive.title
@@ -3231,7 +3271,7 @@
       tasks.push({id:existingLyrics.songId,title:songTitle(existingLyrics),kind:'lyrics',lyricsOnly:true,controllable:true,
         state:held?'held':'running',detail:existingLyrics.message});
     }
-    for (const song of lyricJobs.values()) tasks.push({id:song.id,title:song.title,media:song,kind:'lyrics',state:'running',simulated:!!song.example});
+    for (const song of lyricJobs.keys()) tasks.push({id:song.id,title:song.title,media:song,kind:'lyrics',state:'running',simulated:!!song.example});
     for (const {row,progress} of correctionJobs.values())
       tasks.push({id:row.id,title:row.title,media:row,kind:'correction',state:'running',simulated:!!row.example,percent:progress?.percent});
     for (const song of waiting) tasks.push({id:song.songId ?? song.id, title:songTitle(song), kind:'separation', state:'waiting', simulated:!native});
@@ -3265,9 +3305,8 @@
     if (demo) {
       const withCovers = tracks.filter(song => song.cover);
       const samples = [...withCovers, ...tracks.filter(song => !song.cover)];
-      let nextSong = 0;
       tasks = queueExamples.map(task => task.kind === 'correction' ? task :
-        {...task, media:samples[nextSong++], ...(examplePaused && task.state === 'running'
+        {...task, exampleTask:task, media:samples[task.sample], ...(examplePaused && task.state === 'running'
           ? {state:'held', detail:'已暂停'} : {})});
     }
     body.replaceChildren();
@@ -3317,8 +3356,19 @@
         row.append(art,copy);
         if (state === 'waiting') row.append(takeElement('small','queue-position','第 '+(index+1)+' 位'));
         const canControl = state !== 'waiting' && steps.find(step => step.kind === 'separation' || step.controllable);
-        if (progress || canControl || (native && state === 'waiting')) {
+        const running = state === 'running' || recording;
+        if (running || progress || canControl || (native && state === 'waiting')) {
           const controls = takeElement('div','queue-controls');
+          if (running) {
+            const cancel = button('取消', async () => {
+              cancel.disabled = true;
+              try { await cancelQueueTask(task,demo); }
+              finally { cancel.disabled = false; }
+            });
+            cancel.className = 'queue-control queue-cancel';
+            cancel.setAttribute('aria-label',(recording?'取消修音 ':'取消准备 ')+name.textContent);
+            controls.append(cancel);
+          }
           if (native && state === 'waiting') {
             const cancel = button('取消', async () => {
               cancel.disabled = true;

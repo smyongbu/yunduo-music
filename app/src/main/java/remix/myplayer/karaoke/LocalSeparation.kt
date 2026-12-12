@@ -33,6 +33,7 @@ class LocalSeparation private constructor(private val context:Context) {
  }
  private val attemptedLyrics=mutableSetOf<File>()
  private val lyricInference=Mutex()
+ @Volatile private var cancelLyrics=false
  private val stopExistingLyrics=AtomicBoolean(false)
  @Volatile private var existingLyricsWorker:Job?=null
  @Volatile private var existingLyricsTask:JSONObject?=null
@@ -143,6 +144,7 @@ class LocalSeparation private constructor(private val context:Context) {
   val cache=lyricCache(song)?:return
   if (cache.isFile || existingLyricsWorker?.isActive==true || (!retry && cache in attemptedLyrics) || result(song).optString("status")!="ready") return
   attemptedLyrics.add(cache)
+  cancelLyrics=false
   stopExistingLyrics.set(false)
   fun progress(status:String,message:String,p:Double) {
    existingLyricsTask=JSONObject().put("status",status).put("songId",song.id.toString())
@@ -159,7 +161,7 @@ class LocalSeparation private constructor(private val context:Context) {
    catch(e:Exception){
     android.util.Log.w("K歌歌词","歌词准备失败：${e.javaClass.simpleName}")
     progress("lyricsFailed","歌词识别失败，可重试",0.0)
-   }
+   }finally{if(cancelLyrics)existingLyricsTask=null}
   }
  }
  fun pauseExistingLyrics(){stopExistingLyrics.set(true)}
@@ -183,12 +185,26 @@ class LocalSeparation private constructor(private val context:Context) {
   update("queued","准备手机本地生成")
   startGeneration()
  }
+ private var cancelling=false
+ @Synchronized fun cancelActive(id:String,lyricsOnly:Boolean):Boolean {
+  if(lyricsOnly){
+   if(existingLyricsTask?.optString("songId")!=id)return false
+   cancelLyrics=true
+   stopExistingLyrics.set(true)
+  }else{
+   if(queued?.optString("id")!=id || task.optString("status") in setOf("idle","complete","failed","paused","lyricsFailed"))return false
+   cancelling=true
+   stop.set(true)
+  }
+  return true
+ }
  fun pause(){stop.set(true)}
- @Synchronized fun run(action:String){if(worker?.isActive==true)return;stop.set(false);worker=scope.launch {
+ @Synchronized fun run(action:String){if(worker?.isActive==true)return;stop.set(cancelling);worker=scope.launch {
   try {android.util.Log.i("K歌生成正常","开始本地任务")
    if(action=="generate")check(queued!=null){"没有待处理歌曲"}
    do {
     try {
+    checkStop()
     ensureModel()
     if(action=="generate"){
      val source=queued!!
@@ -230,6 +246,13 @@ class LocalSeparation private constructor(private val context:Context) {
      update("failed",e.message?:"生成失败，请重试")
     }
     val hasNext=synchronized(this@LocalSeparation){
+     if(action=="generate" && cancelling){
+      cancelling=false
+      queueFile.delete()
+      queued=null
+      update("idle","已取消准备")
+      revision=System.currentTimeMillis()
+     }
      if(action!="generate" || waiting.isEmpty())false else {
       if(task.optString("status") in setOf("paused","failed"))holdCurrent(task.optString("message"))
       stop.set(false)
