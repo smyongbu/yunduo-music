@@ -3062,7 +3062,15 @@
         }
       }));
       cancel.focus({preventScroll:true});
-      if(native) action(panel,'删除原文件',()=>{
+      action(panel,'删除原文件',()=>{
+        if(!native){
+          if(!panel.querySelector('[role="status"]')){
+            const hint=info(panel,'请在安卓版操作，预览不会删除文件。');
+            hint.setAttribute('role','status');
+            hint.scrollIntoView({block:'nearest'});
+          }
+          return;
+        }
         const confirm=openTool('删除原文件');
         info(confirm,'删除手机上的这首原始音频，系统还会要求确认。');
         action(confirm,'继续到系统确认',async()=>{

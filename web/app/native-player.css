@@ -1504,6 +1504,7 @@
   .removal-details span {font-size:.8125rem;color:#b8c0c5}
   .removal-details > * {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   #toolBody p {margin:16px 0 20px;font-size:.875rem;line-height:1.6;text-wrap:balance;color:#c8ced2}
+  #toolBody p[role="status"] {margin:10px 0 0;text-align:center;font-size:.8125rem}
   .removal-actions {display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .removal-actions button {
     min-height:48px;padding:8px;border-radius:24px;
