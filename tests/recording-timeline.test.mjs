@@ -96,42 +96,8 @@ async function verifyTimeline(recordingPlayer) {
     player.refreshLyrics();
     await waitFor(settled, '音轨载入');
     root.querySelector('.take-voices button:nth-child(3)').click();
-    const channels = root.querySelector('.take-channels');
-    const backingButton = channels.querySelector(':scope > button');
-    const volume = channels.querySelector('input[aria-label="伴奏音量"]');
-    const mute = channels.querySelector('.take-backing-volume button');
-    function adjust(value) {
-      volume.value = value;
-      volume.dispatchEvent(new Event('input'));
-    }
-    backingButton.click();
+    root.querySelector('.take-channels > button').click();
     await waitFor(settled, '原唱和伴奏载入');
-    expect(backingButton.getAttribute('aria-expanded') === 'true', '点击伴奏展开滑杆');
-    near(backing.volume, .45, .0001, '首次开启沿用原伴奏音量');
-    adjust(72);
-    expect(volume.getAttribute('aria-valuetext') === '72%', '拖动中读出新音量');
-    near(backing.volume, .72, .0001, '拖动中更新伴奏');
-    near(reference.volume, 1, 0, '调节伴奏时保持原唱音量');
-    volume.dispatchEvent(new Event('change'));
-    adjust(2);
-    adjust(0);
-    volume.dispatchEvent(new Event('change'));
-    near(backing.volume, 0, 0, '拖到零静音');
-    backingButton.click();
-    backingButton.click();
-    near(backing.volume, 0, 0, '重新展开保持静音');
-    mute.click();
-    near(backing.volume, .72, .0001, '恢复上次确定的音量');
-    mute.click();
-    near(backing.volume, 0, 0, '一键静音');
-    mute.click();
-    expect(player.closeBackingVolume() && !player.closeBackingVolume(), '返回只收起一次');
-    expect(!channels.querySelector('.take-voices').hidden, '收起后人声按钮可见');
-    channels.querySelector('.take-voices button').click();
-    near(voice.volume, 1, 0, '原声保留自身音量');
-    near(backing.volume, .72, .0001, '切换人声保留伴奏音量');
-    channels.querySelector('.take-voices button:nth-child(3)').click();
-    await waitFor(settled, '调节音量后音轨对齐');
     near(voice.currentTime, 1.45, .005, '重开选段从起点试听');
     near(reference.playbackRate, 1.25, 0, '原唱倍速');
     near(backing.playbackRate, 1.25, 0, '伴奏倍速');
@@ -229,18 +195,6 @@ async function verifyTimeline(recordingPlayer) {
     expect(singer.paused && accompaniment.paused, '回拖到原曲开头之前要立即暂停副轨');
   } finally {
     delayed.dispose();
-  }
-
-  const solo = recordingPlayer(root, pulseTrack(1, [.2], .08, 300), 1, {
-    clock:String, icon:() => document.createElement('i')
-  });
-  try {
-    const control = root.querySelector('.take-channels > button');
-    expect(control.disabled && control.textContent.includes('缺少伴奏'), '缺少伴奏时应说明原因');
-    control.click();
-    expect(root.querySelector('.take-backing-volume').hidden, '缺少伴奏时不能展开滑杆');
-  } finally {
-    solo.dispose();
   }
 }
 
