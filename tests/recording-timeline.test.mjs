@@ -196,6 +196,56 @@ async function verifyTimeline(recordingPlayer) {
   } finally {
     delayed.dispose();
   }
+
+  const demo = pulseTrack(3, [.4, 1.5], .1, 300);
+  let correctionOpened = false;
+  const mixer = recordingPlayer(root, demo, 3, {
+    clock:String, icon:() => document.createElement('i'),
+    reference:demo, backing:demo, openCorrection:() => { correctionOpened = true; }
+  });
+  try {
+    const [raw, tuned, original] = root.querySelectorAll('.take-voices button');
+    const backingSwitch = root.querySelector('.take-channels > button');
+    const panel = root.querySelector('.take-voice-volume');
+    const level = panel.querySelector('input');
+    const adjust = value => {
+      level.value = value;
+      level.dispatchEvent(new Event('input'));
+    };
+    const check = (label, max, value) => {
+      expect(!panel.hidden && panel.querySelector('label').textContent === label + '音量', '显示对应人声音量');
+      expect(+level.max === max && +level.value === value, label + '的范围和独立音量');
+      expect(panel.querySelector('output').value === value + '%', '实时显示百分比');
+    };
+    tuned.click();
+    expect(correctionOpened && panel.hidden, '未生成时打开修音窗口');
+    mixer.setCorrection(demo);
+    raw.click();
+    check('原声',200,100);
+    adjust(150);
+    backingSwitch.click();
+    tuned.click();
+    adjust(200);
+    original.click();
+    adjust(150);
+    check('原唱',100,100);
+    adjust(33);
+    const [dry, singer, music] = root.querySelectorAll('audio');
+    near(singer.volume,.33,.001,'原唱音量');
+    near(music.volume,.45,.001,'伴奏音量保持不变');
+    raw.click();
+    check('原声',200,150);
+    near(dry.volume,1,0,'播放前媒体元素不超出上限');
+    tuned.click();
+    check('修音',200,200);
+    tuned.click();
+    expect(panel.hidden, '再点当前人声收起音量');
+    original.click();
+    check('原唱',100,33);
+    expect(mixer.closeVoiceVolume() && !mixer.closeVoiceVolume(), '返回时只收起一次');
+  } finally {
+    mixer.dispose();
+  }
 }
 
 test('录音、原唱与逐字歌词在同一拍对齐', {skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000}, async () => {

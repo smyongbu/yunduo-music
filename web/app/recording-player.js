@@ -27,6 +27,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
         <div class="take-position"><input type="range" min="0" step="any" value="0" aria-label="试听进度">
         <div class="take-clocks"><b></b><span></span></div></div>
       </div>
+      <div class="take-voice-volume" id="takeVoiceVolume" hidden>
+        <label for="takeVoiceLevel"></label>
+        <input id="takeVoiceLevel" type="range" min="0" step="1" value="100">
+        <output for="takeVoiceLevel"></output>
+      </div>
       <div class="take-channels"><div class="take-voices" role="group" aria-label="切换试听人声"></div></div>
     </div>`;
   const find = selector => root.querySelector(selector);
@@ -182,6 +187,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     }
   };
   preview.onclick = () => {
+    closeVoiceVolume();
     master.pause();
     clipLyrics = getLyrics();
     const clipEnd = lyricTimeAt(Number(endControl.max),clipLyrics);
@@ -311,9 +317,51 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   let selectedVoice = 'raw';
   let backingOn = false;
   const isOn = key => key === 'backing' ? backingOn : selectedVoice === key;
+  const voicePanel = find('.take-voice-volume');
+  const voiceSlider = voicePanel.querySelector('input');
+  function dismissVoiceVolume(event) {
+    if (event.target.closest('.take-listen-lyrics,.take-plot,.take-scope-head')) closeVoiceVolume();
+  }
+  root.addEventListener('pointerdown',dismissVoiceVolume);
+  const voiceLabel = voicePanel.querySelector('label');
+  const voiceValue = voicePanel.querySelector('output');
+
+  function displayLevel() {
+    const percent = voiceSlider.value + '%';
+    voiceValue.value = percent;
+    voiceSlider.setAttribute('aria-valuetext',percent);
+    voiceSlider.style.setProperty('--played',100 * voiceSlider.valueAsNumber / Number(voiceSlider.max) + '%');
+  }
+  voiceSlider.oninput = () => {
+    tracks.get(selectedVoice).level = voiceSlider.valueAsNumber;
+    displayLevel();
+    mix();
+  };
+  function closeVoiceVolume() {
+    if (voicePanel.hidden) return false;
+    const button = tracks.get(selectedVoice).button;
+    button.setAttribute('aria-expanded','false');
+    if (document.activeElement === voiceSlider) button.focus({preventScroll:true});
+    voicePanel.hidden = true;
+    return true;
+  }
+  function selectVoice(key) {
+    const changed = selectedVoice !== key;
+    if (closeVoiceVolume() && !changed) return;
+    selectedVoice = key;
+    const track = tracks.get(key);
+    voiceLabel.textContent = track.label + '音量';
+    voiceSlider.max = key === 'reference' || !window.AudioContext ? 100 : 200;
+    voiceSlider.value = track.level;
+    displayLevel();
+    voicePanel.hidden = false;
+    track.button.setAttribute('aria-expanded','true');
+    voiceSlider.focus({preventScroll:true});
+    if (changed) { sync(true); render(); }
+  }
   function fallback(key) {
     if (key === 'backing') backingOn = false;
-    else if (key === selectedVoice) selectedVoice = 'raw';
+    else if (key === selectedVoice) { closeVoiceVolume(); selectedVoice = 'raw'; }
   }
 
   function addButton(key, label, missing) {
@@ -324,12 +372,14 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     if (key === 'backing') button.prepend(icon('note'));
 
     find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
-    tracks.set(key,{button, missing, label});
+    tracks.set(key,{button, missing, label, level:key === 'backing' ? 45 : 100});
     button.onclick = () => {
-      if (key === 'tuned' && !tracks.get(key).audio && openCorrection) return openCorrection();
-      if (key === 'backing') backingOn = !backingOn;
-      else if (selectedVoice === key) return;
-      else selectedVoice = key;
+      if (key === 'tuned' && !tracks.get(key).audio && openCorrection) {
+        closeVoiceVolume();
+        return openCorrection();
+      }
+      if (key !== 'backing') return selectVoice(key);
+      backingOn = !backingOn;
       sync(true);
       render();
     };
@@ -382,10 +432,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function mix() {
     for (const [key,t] of tracks) {
       if (!t.audio) continue;
-      const volume = !isOn(key) ? 0 : !backingOn ? 1 :
-        (key === 'backing' ? .45 : key === 'reference' ? .6 : .85);
+      const volume = isOn(key) ? t.level / 100 : 0;
+      // 首次播放前媒体元素最多为 1，播放时由各自的增益节点负责放大。
       if (t.gain) t.gain.gain.value = volume;
-      else t.audio.volume = volume;
+      else t.audio.volume = Math.min(1,volume);
     }
   }
   function initAudio() {
@@ -516,6 +566,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     for (const [key,t] of tracks) {
       const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
       t.button.disabled = (!t.audio && !opensDialog) || !!t.audio?.error;
+      if (key !== 'backing' && !opensDialog && !t.button.disabled) {
+        t.button.setAttribute('aria-controls',voicePanel.id);
+        t.button.setAttribute('aria-expanded',String(isOn(key) && !voicePanel.hidden));
+      }
       if (opensDialog) t.button.setAttribute('aria-haspopup','dialog');
       else t.button.removeAttribute('aria-haspopup');
       t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
@@ -609,9 +663,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     setCorrection(blob) {
       if (!disposed && blob) { attach('tuned',blob); sync(true); render(); }
     },
-    pause() { master.pause(); },
+    closeVoiceVolume,
+    pause() { closeVoiceVolume(); master.pause(); },
     dispose() {
       disposed = true;
+      root.removeEventListener('pointerdown',dismissVoiceVolume);
       lyricResize.disconnect();
       waveRequest.abort();
       cancelAnimationFrame(frame);

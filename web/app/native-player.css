@@ -1880,17 +1880,26 @@
   }
   .take-transport {--transport-control-size:52px;display:flex;align-items:center;gap:13px}
   .take-position {display:grid;grid-template-rows:12px auto;align-items:center;row-gap:6px;flex:1;min-width:0}
-  .take-position input[type=range] {
+  :is(.take-position,.take-voice-volume) input[type=range] {
     display:block;appearance:none;width:100%;height:48px;margin:0;padding:0;border:0;cursor:pointer;
     background:linear-gradient(to right,var(--take-mint) var(--played,0%),var(--take-line) var(--played,0%)) left center / 100% 3px no-repeat
   }
-  .take-position input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
+  :is(.take-position,.take-voice-volume) input[type=range]::-webkit-slider-thumb {appearance:none;width:12px;height:12px;border-radius:50%;background:var(--take-ink)}
   .take-clocks {display:flex;justify-content:space-between;line-height:1.25;pointer-events:none;font-variant-numeric:tabular-nums}
   .take-clocks b {font-weight:600;color:var(--take-ink)}
   .take-run {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;background:var(--take-peach);color:var(--take-peach-ink);font-size:1rem;font-weight:600}
   .take-play {width:var(--transport-control-size);height:var(--transport-control-size);flex:none}
   .take-play:disabled {opacity:.5}
   .take-play .ui-icon {width:26px;height:26px}
+  .take-voice-volume:not([hidden]) {
+    display:grid;grid-template-columns:auto minmax(0,1fr) 3.3em;gap:10px;align-items:center;
+    margin-top:8px;padding-inline:14px;min-height:50px;border:1px solid var(--take-line);
+    border-radius:12px;background:var(--take-surface);font-size:.85rem
+  }
+  .take-voice-volume output {white-space:nowrap;text-align:end;font-variant-numeric:tabular-nums;color:var(--take-mint)}
+  .take-voice-volume input[type=range] {min-width:0;touch-action:none;background-size:100% 4px}
+  .take-voice-volume input[type=range]::-webkit-slider-thumb {width:18px;height:18px}
+  .take-voice-volume input:focus-visible {outline:2px solid var(--take-mint);outline-offset:1px;border-radius:8px}
   .take-channels {display:grid;grid-template-columns:minmax(0,3fr) minmax(max-content,1fr);gap:10px;margin-top:8px}
   .take-voices {display:grid;grid-template-columns:repeat(3,minmax(48px,1fr));border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);padding:2px}
   .take-channels > button {align-self:center;outline:1px solid var(--take-line);outline-offset:-1px}
