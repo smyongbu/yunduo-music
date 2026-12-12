@@ -436,15 +436,6 @@
 
 #phoneApp #libraryList{margin-inline:calc(-1 * var(--library-inset,20px))}
 #phoneApp #libraryList .library-song{padding-inline:calc(var(--library-inset,20px) - 12px) var(--library-inset,20px)}
-#phoneApp .navidrome-page-controls {
-  display:flex;
-  flex-wrap:wrap;
-  gap:8px;
-  padding:8px var(--library-inset,20px);
-  font-size:.85rem;
-}
-#phoneApp .navidrome-page-controls p {flex-basis:100%;margin:0}
-#phoneApp .navidrome-page-controls button {min-height:48px}
 #phoneApp #libraryList .library-song.is-current{background:linear-gradient(to right,#142820 var(--play-progress,0%),#101914 var(--play-progress,0%));border:0;border-radius:0;box-shadow:none}
 #phoneApp .library-song.is-current .library-info h3{color:#00e887}
 
