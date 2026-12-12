@@ -2597,7 +2597,10 @@
     cover(art,song);
     const text=takeElement('div','library-info');
     const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
-    if(cloud)subtitle.append(' · ',takeElement('span','cloud-song-source',cloudSongBadge(song.id)));
+    if(cloud){
+      const label=cloudSongBadge(song.id);
+      subtitle.append(label?' · ':'',takeElement('span','cloud-song-source',label));
+    }
     subtitle.title=subtitle.textContent;
     text.append(takeElement('h3','',displaySongTitle(song)),subtitle);
     head.append(art,text);
@@ -3797,13 +3800,15 @@
   let onlineSongsQuery=null, onlineSongsTimer, cloudSongs=[], cloudSongStarting=false;
   let downloadedCloudIds=new Set(), cloudBadgeRequest=0, cloudBadgeCheckedAt=0;
   function cloudSongBadge(id){
-    return playbackPrefs['显示已下载标记']!==false&&downloadedCloudIds.has(String(id))?'已下载':'云端';
+    if(!downloadedCloudIds.has(String(id)))return '云端';
+    return playbackPrefs['显示已下载标记']===false?'':'已下载';
   }
   function paintCloudDownloadBadges(){
     for(const row of appRoot.querySelectorAll('#libraryList [data-cloud-song]')){
       const badge=row.querySelector('.cloud-song-source');
       const label=cloudSongBadge(row.dataset.songId);
       if(badge&&badge.textContent!==label){
+        badge.previousSibling.textContent=label?' · ':'';
         badge.textContent=label;
         badge.parentElement.title=badge.parentElement.textContent;
       }
