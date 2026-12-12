@@ -1430,7 +1430,7 @@
   --glass-surface:linear-gradient(155deg, rgb(110 123 137 / 24%), rgb(25 30 38 / 34%));
   --glass-filter:blur(8px) saturate(125%);
 }
-#phoneApp :is(dialog.song-dropdown, #musicTools:is(.playback-settings-glass, .playlist-picker, [data-title="简单设置"])),
+#phoneApp :is(dialog.song-dropdown, #musicTools:is(.playback-settings-glass, .playlist-picker, [data-title="简单设置"], [data-title="从曲库移除"])),
 #phoneApp #miniPlayer,
 #phoneApp #musicPage .music-transport::before,
 #phoneApp #musicPage .music-transport #musicPlay::before {
@@ -1440,7 +1440,7 @@
   box-shadow: var(--glass-shadow, inset 0 1px 0 rgb(255 255 255 / 16%), 0 4px 14px rgb(0 0 0 / 32%));
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #phoneApp :is(dialog.song-dropdown, #musicTools:is(.playback-settings-glass, .playlist-picker, [data-title="简单设置"])),
+  #phoneApp :is(dialog.song-dropdown, #musicTools:is(.playback-settings-glass, .playlist-picker, [data-title="简单设置"], [data-title="从曲库移除"])),
   #phoneApp #miniPlayer,
   #phoneApp #musicPage .music-transport::before,
   #phoneApp #musicPage .music-transport #musicPlay::before {
@@ -1489,6 +1489,34 @@
   aspect-ratio: 1;
   border-radius: 0;
 }
+#phoneApp #musicTools[data-title="从曲库移除"] {
+  max-width:360px;
+  padding:12px 20px 20px;
+  border-radius:20px;
+  > .row:first-child {position:static;background:transparent;padding:0}
+  #toolTitle {font-size:1.125rem;font-weight:500;margin:0}
+  #toolClose {width:48px;height:48px;margin-right:-12px;color:#c5cbcf}
+  #toolBody {margin-top:12px}
+  .removal-song {display:flex;align-items:center;gap:12px}
+  .mini-cover {width:52px;height:52px;flex:none}
+  .removal-details {min-width:0;display:grid;gap:4px;line-height:1.4}
+  .removal-details strong {font-size:1rem;font-weight:500}
+  .removal-details span {font-size:.8125rem;color:#b8c0c5}
+  .removal-details > * {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #toolBody p {margin:16px 0 20px;font-size:.875rem;line-height:1.6;text-wrap:balance;color:#c8ced2}
+  .removal-actions {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .removal-actions button {
+    min-height:48px;padding:8px;border-radius:24px;
+    background:#ffffff18;color:inherit;font-size:1rem;font-weight:500;
+  }
+  .removal-actions button:last-child {background:var(--player-accent,#00e887);color:#071b12}
+  .removal-actions button:active {filter:brightness(.8)}
+  .tool-action {
+    margin:18px 0 -10px;min-height:48px;text-align:center;
+    border:0;border-top:1px solid #ffffff1a;color:#ff9995;
+  }
+}
+#phoneApp #musicTools[data-title="从曲库移除"],
 #phoneApp #musicTools.playlist-picker {
   color: #f5f7fa;
   --glass-surface: linear-gradient(145deg, rgb(54 64 72 / 74%), rgb(30 35 41 / 78%));

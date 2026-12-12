@@ -3037,12 +3037,27 @@
     });
     action(body,'移除',()=>{
       const panel=openTool('从曲库移除');
-      info(panel,'保留原始音频，可在设置中恢复歌曲。');
-      action(panel,'确认移除',async()=>{
+      const summary=takeElement('div','removal-song');
+      summary.id='removalSong';
+      summary.dataset.userText='true';
+      const art=takeElement('span','mini-cover');
+      cover(art,song);
+      const details=takeElement('div','removal-details');
+      details.append(takeElement('strong','',displaySongTitle(song)),
+        takeElement('span','',song.artist?.trim()||'未知歌手'));
+      summary.append(art,details);
+      panel.append(summary);
+      info(panel,'保留原音频，可在「导入音乐」恢复。').id='removalHint';
+      const actions=takeElement('div','removal-actions');
+      panel.append(actions);
+      const cancel=button('取消',()=>sheet.close());
+      cancel.setAttribute('aria-describedby','toolTitle removalSong removalHint');
+      actions.append(cancel,button('确认移除',async()=>{
         if(await saveWebSetting('hiddenIds',[...new Set([...webSettings.hiddenIds,song.id])])){
           sheet.close();renderLibrary();toast('已从曲库移除');
         }
-      });
+      }));
+      cancel.focus({preventScroll:true});
       if(native) action(panel,'删除原文件',()=>{
         const confirm=openTool('删除原文件');
         info(confirm,'删除手机上的这首原始音频，系统还会要求确认。');
