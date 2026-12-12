@@ -311,6 +311,37 @@
 #phoneApp .settings-page #toolBody {margin-top:8px;padding-bottom:24px}
 
 /* 独立远程曲库 */
+#phoneApp #toolBody .nav-account-status {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin:8px 0 16px;
+  font-weight:600;
+}
+#phoneApp #toolBody .nav-account-signed-in {color:var(--player-accent,#00e887)}
+#phoneApp[data-ui-theme="light"] #toolBody .nav-account-signed-in {color:#006840}
+#phoneApp .nav-account-status .ui-icon {width:22px;height:22px}
+#phoneApp .nav-account-details {
+  display:grid;
+  grid-template-columns:minmax(64px,max-content) minmax(0,1fr);
+  gap:16px 14px;
+  margin:0 0 14px;
+  padding:16px;
+  border-radius:14px;
+  background:var(--player-surface);
+}
+#phoneApp .nav-account-details dt {color:var(--player-muted)}
+#phoneApp .nav-account-details dd {margin:0;overflow-wrap:anywhere}
+#phoneApp #toolBody .nav-account button {min-height:48px}
+#phoneApp #toolBody .nav-account .primary:disabled {opacity:.52;text-align:center}
+#phoneApp #toolBody .nav-account .nav-account-feedback {color:#fa817e;margin-bottom:0}
+#phoneApp[data-ui-theme="light"] #toolBody .nav-account .nav-account-feedback {color:#a52228}
+#phoneApp #toolBody .nav-account :is(.nav-sign-out,.nav-preview-login) {
+  margin-top:12px;
+  text-align:center;
+  border:1px solid color-mix(in srgb,var(--player-text) 16%,transparent);
+  border-radius:12px;
+}
 #phoneApp #musicTools.nav-library {
   --nav-secondary:color-mix(in srgb,var(--player-text) 64%,var(--player-page));
   --nav-action:var(--player-accent,#00e887);

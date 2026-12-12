@@ -3724,67 +3724,106 @@
     start.classList.add('primary');
   }
   async function navidromeEntry({openConnected=false,back=appSettings,backLabel='返回设置',manage=false}={}){
-    const body=settingsPage(manage?'管理连接':'连接 Navidrome',back,backLabel);
-    const status=info(body,native?'正在读取连接…':'实际连接请在安卓版操作。');
-    if(demoNavidromeConnected){
-      if(openConnected)return navidromeLibrary();
-      status.textContent='已连接示例曲库';
-      if(!manage)action(body,'打开 Navidrome 曲库',()=>navidromeLibrary());
-      action(body,'断开连接',async()=>{
-        demoNavidromeConnected=false;
-        if(demoNavidromeTracks.has(activeId))await perform('stopPlayback');
-        if(status.isConnected&&sheet.open)await (back===appSettings?navidromeEntry():navidromeEntry({back:()=>sheet.close(),backLabel:'返回曲库'}));
-      });
-      return;
+    const body=settingsPage(manage?'管理连接':'登录 Navidrome',back,backLabel);
+    const panel=takeElement('div','nav-account');
+    body.append(panel);
+    const status=takeElement('p','nav-account-status','正在读取登录状态…');
+    status.setAttribute('role','status');
+    panel.append(status);
+    const isCurrent=()=>panel.isConnected&&sheet.open;
+    const demoAccount={user:'示例账号',address:'本机示例曲库',remember:false};
+    let current=demoNavidromeConnected?demoAccount:null;
+    if(native){
+      try{
+        current=await request('navidromeState');
+      }catch(error){
+        if(!isCurrent())return;
+        status.textContent=error.message||'无法读取登录状态';
+        action(panel,'重新读取',()=>navidromeEntry({openConnected,back,backLabel,manage}));
+        return;
+      }
     }
-    if(demoNavidromeEnabled){
-      status.textContent='电脑预览可直接试听示例。连接自己的服务器请使用安卓版。';
-      action(body,'连接示例曲库',()=>{
-        demoNavidromeConnected=true;
-        return navidromeLibrary();
-      }).classList.add('primary');
-    }
-    const current=native ? await perform('navidromeState') : null;
-    if(!status.isConnected || !sheet.open) return;
+    if(!isCurrent())return;
     if(current?.address){
       if(openConnected)return navidromeLibrary();
-      status.textContent=current.address;
-      if(!manage)action(body,'打开 Navidrome 曲库',()=>navidromeLibrary());
-      action(body,'断开连接',async()=>{
-        if(await perform('navidromeDisconnect')===null)return;
-        if(status.isConnected&&sheet.open)await (back===appSettings?navidromeEntry():navidromeEntry({back:()=>sheet.close(),backLabel:'返回曲库'}));
+      status.textContent='已登录';
+      status.classList.add('nav-account-signed-in');
+      status.prepend(uiIcon('server'));
+      const details=takeElement('dl','nav-account-details');
+      const fields=[['账号',current.user],['服务器',current.address]];
+      if(native)fields.push(['记住登录',current.remember?'已开启':'仅本次使用']);
+      for(const [label,value] of fields){
+        details.append(takeElement('dt','',label),takeElement('dd','',value));
+      }
+      panel.append(details);
+      if(!manage)action(panel,'打开曲库',()=>navidromeLibrary()).classList.add('primary');
+      const signOut=action(panel,'退出登录',async()=>{
+        signOut.disabled=true;
+        try{
+          if(native){
+            if(await perform('navidromeDisconnect')===null)return;
+          }else{
+            demoNavidromeConnected=false;
+            if(demoNavidromeTracks.has(activeId))await perform('stopPlayback');
+          }
+          returnToNavidrome=null;
+          if(isCurrent())await navidromeEntry(manage?{
+            back:()=>sheet.close(),backLabel:'返回本地曲库'
+          }:{back,backLabel});
+        }finally{signOut.disabled=false}
       });
+      signOut.classList.add('nav-sign-out');
       return;
     }
-    if(native) status.textContent='输入 Navidrome 服务器地址和账号。局域网可用 HTTP，异地请用 HTTPS。';
-    const address=input(body,'服务器地址','','url');
+
+    status.textContent='未登录';
+    const form=document.createElement('form');
+    panel.append(form);
+    const address=input(form,'服务器地址','','url');
     address.placeholder='http://路由器地址:4533';
-    const user=input(body,'账号');
+    const user=input(form,'账号');
     user.autocomplete='username';
-    const password=input(body,'密码','','password');
+    const password=input(form,'密码','','password');
     password.autocomplete='current-password';
-    const remember=input(body,'在手机上记住连接','','checkbox');
-    const connect=action(body,'连接 Navidrome',async()=>{
-      if(!native){
-        toast('请在安卓版连接 Navidrome');
-        return;
-      }
-      if(!address.value.trim() || !user.value.trim() || !password.value){
-        toast('请填写服务器地址、账号和密码');
-        return;
-      }
-      connect.disabled=true;
-      try {
-        const result=await perform('navidromeConnect',{
-          address:address.value.trim(),user:user.value,password:password.value,remember:remember.checked
+    const remember=input(form,'在手机上记住登录','','checkbox');
+    address.required=user.required=password.required=true;
+    const login=button('登录');
+    login.className='tool-action primary';
+    login.type='submit';
+    const feedback=takeElement('p','nav-account-feedback');
+    feedback.setAttribute('role','alert');
+    feedback.hidden=true;
+    form.append(feedback,login);
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(!native||login.disabled)return;
+      login.disabled=true;
+      login.textContent='正在登录…';
+      feedback.hidden=true;
+      try{
+        await request('navidromeConnect',{
+          address:address.value.trim(),user:user.value.trim(),password:password.value,remember:remember.checked
         });
-        if(result&&connect.isConnected&&sheet.open){
-          password.value='';
-          await navidromeLibrary();
-        }
-      } finally { connect.disabled=false; }
-    });
-    connect.classList.add('primary');
+        password.value='';
+        if(isCurrent())navidromeLibrary();
+      }catch(error){
+        feedback.textContent=error.message||'登录失败，请检查连接信息';
+        feedback.hidden=false;
+      }finally{
+        login.disabled=false;
+        login.textContent='登录';
+      }
+    };
+    if(!native){
+      login.disabled=true;
+      info(panel,'请在安卓版登录自己的服务器。');
+      if(demoNavidromeEnabled){
+        action(panel,'连接示例曲库',()=>{
+          demoNavidromeConnected=true;
+          return navidromeLibrary();
+        }).classList.add('nav-preview-login');
+      }
+    }
   }
 
   // 保留当前曲库视图，播放器返回时恢复搜索、分页和滚动位置。
