@@ -36,6 +36,7 @@ export function setupNativeFeedback({page, panel, request, perform}) {
       micOptions.disabled=recording||liveActive;
     }
   }
+  microphone.addEventListener('click',()=>void refreshMicrophones('karaokeMicrophones'));
   microphone.onchange=()=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(microphone.value)});
   const room=settings.querySelector('[type=range]');
   const presets=[...settings.querySelectorAll('[data-preset]')];

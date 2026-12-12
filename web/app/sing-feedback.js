@@ -9,15 +9,28 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const view=mountKaraokeFeedback(panel);
   const {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphoneId='';
-  async function refreshMicrophones() {
+  let enumeration=0;
+  async function refreshMicrophones(requestAccess=false) {
+    const revision=++enumeration;
     try {
-      const devices=await navigator.mediaDevices.enumerateDevices();
+      let devices=await navigator.mediaDevices.enumerateDevices();
+      if(requestAccess && !devices.some(d=>d.kind==='audioinput' && d.label)){
+        const probe=await navigator.mediaDevices.getUserMedia({audio:true});
+        try {
+          devices=await navigator.mediaDevices.enumerateDevices();
+        } finally {
+          probe.getTracks().forEach(track=>track.stop());
+        }
+      }
+      if(revision!==enumeration)return;
       const inputs=devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['default','communications'].includes(d.deviceId));
       showMicrophones(microphone,micOptions,inputs.map((d,i)=>({id:d.deviceId,label:d.label||'麦克风 '+(i+1)})),microphoneId);
-    } catch {
-      showMicrophones(microphone,micOptions,[],microphoneId);
+    } catch(error) {
+      if(revision!==enumeration)return;
+      showMicrophones(microphone,micOptions,[],microphoneId,error.name==='NotAllowedError'?'请允许麦克风权限以查看设备':'未能读取麦克风设备');
     }
   }
+  microphone.addEventListener('click',()=>void refreshMicrophones(true));
   microphone.onchange=()=>{microphoneId=microphone.value;void refreshMicrophones();};
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
   tune.onclick=()=>{

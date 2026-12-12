@@ -13,7 +13,7 @@ export function mountStageControls(page) {
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
-    <button type="button" class="microphone-picker" aria-label="麦克风：自动" aria-haspopup="dialog" aria-controls="microphoneDialog"><span>麦克风</span><span class="microphone-device">自动</span></button>`;
+    <button type="button" class="microphone-picker" aria-label="选择麦克风" aria-haspopup="dialog" aria-controls="microphoneDialog"><span>麦克风</span><span class="microphone-device">选择设备</span></button>`;
   const microphone=settings.querySelector('.microphone-picker');
   const dialog=document.createElement('dialog');
   dialog.id='microphoneDialog';
@@ -22,8 +22,7 @@ export function mountStageControls(page) {
   dialog.innerHTML=`<h2 id="microphoneDialogTitle">麦克风</h2>
     <fieldset class="microphone-options" aria-label="麦克风设备"></fieldset>
     <small class="microphone-status" aria-live="polite" hidden></small>
-    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint"></label>
-    <button type="button" class="microphone-done">完成</button>`;
+    <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint"></label>`;
   const listen=dialog.querySelector('input');
   const micStatus=dialog.querySelector('.microphone-status');
   const micOptions=dialog.querySelector('fieldset');
@@ -36,7 +35,6 @@ export function mountStageControls(page) {
     if(!dialog.open && !settings.hidden && !settings.contains(event.target) && !tune.contains(event.target))closeTune();
   },true);
   microphone.onclick=()=>openPhoneDialog(dialog);
-  dialog.querySelector('.microphone-done').onclick=()=>dialog.close();
   page.append(dialog);
   showMicrophones(microphone,micOptions,[],'');
   const monitorHint=document.createElement('small');
@@ -74,12 +72,16 @@ export function mountStageControls(page) {
   return {tune,retry,settings,microphone,micOptions,micStatus,listen,closeTune,showRecordingNotice};
 }
 
-export function showMicrophones(button, list, devices, selected) {
-  const options = [{id:'',label:'自动'},...devices.map(device=>({id:String(device.id),label:device.label}))];
-  const label = options.find(option=>option.id===selected)?.label || '所选麦克风已断开';
+export function showMicrophones(button, list, devices, selected, emptyMessage='未检测到麦克风') {
+  const options = devices.map(device=>({id:String(device.id),label:device.label}));
+  const label = options.find(option=>option.id===selected)?.label || (selected?'所选麦克风已断开':'选择设备');
   button.value=selected;
   button.querySelector('.microphone-device').textContent=label;
   button.setAttribute('aria-label','麦克风：'+label);
+  if(!options.length){
+    list.textContent=emptyMessage;
+    return;
+  }
   list.replaceChildren(...options.map(({id,label})=>{
     const option=document.createElement('button');
     option.type='button';
