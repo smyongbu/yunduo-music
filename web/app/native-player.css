@@ -1049,6 +1049,20 @@
 #phoneApp .monitor-switch:has(:focus-visible) {outline:2px solid #e1dcff;outline-offset:2px}
 #phoneApp .monitor-switch:active {filter:brightness(.85)}
 #musicTools[data-title="演唱设置"] #toolBody{display:grid;gap:0}
+#phoneApp #musicTools .stage-song-recordings {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding-inline:0;
+  text-align:start;
+}
+#phoneApp #musicTools .take-current-song {
+  margin:0 0 14px;
+  color:var(--take-ink);
+  font-size:1rem;
+  font-weight:500;
+  overflow-wrap:anywhere;
+}
 #musicTools[data-title="演唱设置"] #toolBody>:is(label,.lyric-style-control){
   display:grid;grid-template-columns:minmax(0,1fr) 100px;align-items:center;
   justify-content:stretch;gap:12px;width:100%;margin:0;padding:7px 0;

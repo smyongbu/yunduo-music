@@ -607,8 +607,23 @@
     if(record.getAttribute('aria-label')!==accessibleLabel)record.setAttribute('aria-label',accessibleLabel);
     if(record.getAttribute('aria-pressed')!==pressed)record.setAttribute('aria-pressed',pressed);
   }
-  stageSettings.onclick=()=>{
+  stageSettings.onclick=openStageSettings;
+  function openStageSettings(){
     const body=openTool('演唱设置');
+    const currentSong=player.song;
+    const songId=currentSong?.sourceSongId ?? currentSong?.id;
+    if(songId!=null && songId!=='' && !currentSong.recordingId){
+      const entry=action(body,'本曲录音',()=>{
+        if(['starting','recording'].includes(player.karaoke?.status))return;
+        void recordingsSheet({songId, songTitle:currentSong.title});
+      });
+      entry.classList.add('stage-song-recordings');
+      entry.prepend(uiIcon('recordings'));
+      if(['starting','recording'].includes(player.karaoke?.status)){
+        entry.disabled=true;
+        entry.append('（录音结束后可查看）');
+      }
+    }
     const scoreSwitch=input(body,'显示跟唱评分','','checkbox');
     scoreSwitch.setAttribute('role','switch');
     scoreSwitch.checked=!scoreHeading.hidden;
@@ -675,7 +690,7 @@
       delay.onchange=()=>saveDelay(Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10)));
 
     }
-  };
+  }
   let lyricWork=Promise.resolve();
   function analyzeLyrics(stem,lines,language,signal){
     const result=lyricWork.then(async()=>{
@@ -1135,7 +1150,15 @@
       import('./recorded-songs.js').then(store => store.saveWork(row.id,work));
   }
   async function recordingsSheet(view = {}) {
-    const body = recordingPage(view.playlist ? '已完成作品' : '我的录音', () => sheet.close(), '返回曲库');
+    const forSong = view.songId != null;
+    const body = recordingPage(forSong ? '本曲录音' : view.playlist ? '已完成作品' : '我的录音',
+      forSong ? openStageSettings : () => sheet.close(),
+      forSong ? '返回演唱设置' : '返回曲库');
+    if (forSong) {
+      const title = takeElement('h3','take-current-song',view.songTitle || '当前歌曲');
+      title.dataset.userText = '';
+      body.append(title);
+    }
     const filters = takeElement('div','take-filters');
     filters.setAttribute('role','group');
     filters.setAttribute('aria-label','筛选录音');
@@ -1143,7 +1166,7 @@
     const layouts = takeElement('div','take-layouts');
     layouts.setAttribute('role','group');
     layouts.setAttribute('aria-label','录音分组方式');
-    let bySong = webSettings.recordingLayout === 'song';
+    let bySong = !forSong && webSettings.recordingLayout === 'song';
     const layoutButtons = ['按日期','按歌曲'].map((label,i) => {
       const control = button(label, () => {
         bySong = i === 1;
@@ -1154,7 +1177,8 @@
       layouts.append(control);
       return control;
     });
-    body.append(layouts,filters,list);
+    if (!forSong) body.append(layouts);
+    body.append(filters,list);
     filters.hidden = Boolean(view.playlist);
     let storedRows = [];
     let selecting = false, confirming = false, deleting = false;
@@ -1231,10 +1255,12 @@
     function renderRows() {
       list.replaceChildren();
       const examples = previewRecordingRows();
-      const rows = [...storedRows, ...examples].sort((a,b) => b.created - a.created);
+      const rows = [...storedRows, ...examples]
+        .filter(row => !forSong || String(row.songId ?? sourceSong(row).id) === String(view.songId))
+        .sort((a,b) => b.created - a.created);
       const subsets = {pending:rows.filter(row => !row.completedFile), ready:rows.filter(row => row.completedFile)};
       const filtered = subsets[activeFilter];
-      const latest = !selecting && !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
+      const latest = !forSong && !selecting && !bySong && activeFilter !== 'ready' ? filtered.find(row => !row.example) || filtered[0] : null;
       groups.forEach(([key], i) => {
         buttons[i].setAttribute('aria-pressed', String(key === activeFilter));
         buttons[i].lastChild.textContent = subsets[key].length;
@@ -1285,7 +1311,7 @@
         }
         const returnToList = () => {
           const scroll = sheet.scrollTop;
-          return () => recordingsSheet({playlist:view.playlist, filter:activeFilter, scroll, id:row.id});
+          return () => recordingsSheet({...view, filter:activeFilter, scroll, id:row.id});
         };
         const item = button('', async () => {
           if (selecting) {
@@ -1307,7 +1333,7 @@
               toast(error.message || '作品读取失败');
             }
           }
-          else openRecording(row, back);
+          else openRecording(row, back, forSong && (id => recordingsSheet({...view, filter:'ready', id})));
         });
         item.className = 'take-row';
         item.dataset.take = row.id;
@@ -1355,7 +1381,7 @@
       }
       if (!visible.length) {
         const empty = takeElement('div','take-empty');
-        empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : '还没有录音'),
+        empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : forSong ? '这首歌还没有录音' : '还没有录音'),
           takeElement('span','take-meta',view.playlist ? '完成保存后，作品会出现在这里。' : rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
         list.append(empty);
       }
@@ -1623,7 +1649,7 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource,timeline) {
+  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource,timeline,onPublished) {
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
@@ -1747,7 +1773,10 @@
           for(let i=0;i<tags.length;i+=8192) parts.push(String.fromCharCode(...tags.subarray(i,i+8192)));
           const id=await request('recordPublish',{id:row.id,kind:version.value,name,work:completedWork,
             includeBacking:includeBacking && Boolean(backingUrl),tags:btoa(parts.join(''))});
-          if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
+          if (publish.isConnected && sheet.open) {
+            if (onPublished) await onPublished(id);
+            else await recordingsSheet({filter:'ready',id});
+          }
           return;
         } else {
           const track=versions.find(v=>v.key===version.value);
@@ -1767,7 +1796,10 @@
             id, title:work.title, songId:row.songId, created:Date.now(), duration,
             completedFile:name, customCover:picture ? 'photo:saved' : '', work:completedWork
           },file,picture);
-          if (publish.isConnected && sheet.open) await recordingsSheet({filter:'ready',id});
+          if (publish.isConnected && sheet.open) {
+            if (onPublished) await onPublished(id);
+            else await recordingsSheet({filter:'ready',id});
+          }
           return;
         }
       } catch(e) {
@@ -2185,7 +2217,7 @@
       loading.textContent = error.message || '作品读取失败';
     }
   }
-  async function openRecording(row, back = recordingsSheet) {
+  async function openRecording(row, back = recordingsSheet, onPublished) {
     if (native) {
       if (player.playing) void perform('pause');
     } else {
@@ -2208,7 +2240,7 @@
         }
       } catch {}
     }
-    const body = recordingPage('录音详情',back,'返回我的录音');
+    const body = recordingPage('录音详情',back,onPublished ? '返回本曲录音' : '返回我的录音');
     const editor = takeHeading(body,row);
     const playerBox = takeElement('section','', '正在读取试听音频…');
     body.append(playerBox);
@@ -2375,7 +2407,7 @@
         ...(row.mixed ? [{key:'mix',label:'已生成的混音'}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox,recordingTiming(row));
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox,recordingTiming(row),onPublished);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       const exportVoice = action(more,'导出原声',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});
