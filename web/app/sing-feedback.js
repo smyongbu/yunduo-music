@@ -9,9 +9,19 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   const view=mountKaraokeFeedback(panel);
   const {tune,retry,settings,micOptions,micStatus,listen,closeTune,showRecordingNotice}=mountStageControls(page);
   let microphoneId='';
+  const simulatedMicrophones=[
+    {id:'auto',label:'自动'},
+    {id:'phone',label:'手机麦克风',hint:'模拟设备'}
+  ];
+  let simulatedMicrophoneId='phone';
+  const simulatesRecording=()=>document.getElementById('previewRecordTest')?.getAttribute('aria-pressed')==='true';
   let enumeration=0;
   async function refreshMicrophones(requestAccess=false) {
     const revision=++enumeration;
+    if(simulatesRecording()){
+      showMicrophones(micOptions,simulatedMicrophones,simulatedMicrophoneId);
+      return;
+    }
     try {
       let devices=await navigator.mediaDevices.enumerateDevices();
       if(requestAccess && !devices.some(d=>d.kind==='audioinput' && d.label)){
@@ -30,7 +40,11 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       showMicrophones(micOptions,[],microphoneId,error.name==='NotAllowedError'?'请允许麦克风权限以查看设备':'未能读取麦克风设备');
     }
   }
-  micOptions.addEventListener('microphone-select',event=>{microphoneId=event.detail;void refreshMicrophones();});
+  micOptions.addEventListener('microphone-select',event=>{
+    if(simulatesRecording())simulatedMicrophoneId=event.detail;
+    else microphoneId=event.detail;
+    void refreshMicrophones();
+  });
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(!settings.hidden)void refreshMicrophones();});
   tune.onclick=()=>{
     settings.hidden=!settings.hidden;
@@ -121,7 +135,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   document.addEventListener('change',event=>{
     if(event.target.id==='previewRecordTest'){
       endSimulation();
-      showRecordingNotice(event.target.getAttribute('aria-pressed')==='true'?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
+      if(!settings.hidden)void refreshMicrophones();
+      showRecordingNotice(simulatesRecording()?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
     }
   });
   function stop(savePreview=false) {
@@ -224,7 +239,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       showRecordingNotice(tooShort?'模拟录音不足 3 秒':'模拟录音结束，未保存音频');
       return;
     }
-    if(saveRecording && test?.getAttribute('aria-pressed')==='true'){
+    if(saveRecording && simulatesRecording()){
       closeTune();
       micOptions.disabled=true;
       live.disabled=true;

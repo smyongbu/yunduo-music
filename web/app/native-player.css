@@ -728,10 +728,54 @@
 }
 #phoneApp .scoring-stage .volume-popover input{height:48px;margin:0;accent-color:#bcb6ff}
 #phoneApp .scoring-stage .volume-popover output{color:inherit;font-size:13px;min-width:4ch}
-#phoneApp .latency-popover #microphoneHeading{border-top:1px solid #ffffff24;padding-top:10px}
-#phoneApp .microphone-options:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;border:0;margin:0;padding:0;min-width:0}
-#phoneApp .microphone-options button{min-height:48px;padding:6px 10px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit;text-align:left;overflow-wrap:anywhere}
-#phoneApp .microphone-options button[aria-pressed=true]{border-color:#c0b5ff;background:#675ca6}
+#phoneApp .microphone-section {
+  display:grid;
+  gap:8px;
+  padding:10px 0;
+  border-block:1px solid #ffffff24;
+}
+#phoneApp #microphoneHeading {font-size:.92em;line-height:1.4}
+#phoneApp .microphone-options {
+  display:grid;
+  gap:1px;
+  min-width:0;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:10px;
+  background:#ffffff14;
+}
+#phoneApp .microphone-options button {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  min-height:48px;
+  padding:7px 11px;
+  border:0;
+  border-radius:0;
+  background:#242631;
+  color:#eeebff;
+  font:inherit;
+  text-align:left;
+  overflow-wrap:anywhere;
+}
+#phoneApp .microphone-options button:first-child {border-start-start-radius:10px;border-start-end-radius:10px}
+#phoneApp .microphone-options button:last-child {border-end-start-radius:10px;border-end-end-radius:10px}
+#phoneApp .microphone-options button::after {
+  content:"";
+  box-sizing:border-box;
+  width:16px;
+  height:16px;
+  border:1px solid #a09daa;
+  border-radius:50%;
+}
+#phoneApp .microphone-options button[aria-pressed=true] {background:#37334c}
+#phoneApp .microphone-options button[aria-pressed=true]::after {border:5px solid #c0b5ff}
+#phoneApp .microphone-options button:enabled:active {background:#49435f}
+#phoneApp .microphone-options button:focus-visible {outline:2px solid #c0b5ff;outline-offset:-3px}
+#phoneApp .microphone-options small {display:block;margin-top:2px;font-size:.85em;color:#c4bfd5;line-height:1.35}
+#phoneApp .microphone-options .microphone-empty {margin:0;padding:9px 11px}
 #phoneApp .microphone-status{color:#d6d2e7;overflow-wrap:anywhere}
 #phoneApp .monitor-switch input[role=switch]{
   appearance:none;display:grid;align-items:center;width:44px;height:26px;min-height:0;

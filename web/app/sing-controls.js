@@ -13,9 +13,11 @@ export function mountStageControls(page) {
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
-    <strong id="microphoneHeading">麦克风</strong>
-    <fieldset class="microphone-options" aria-labelledby="microphoneHeading"></fieldset>
-    <small class="microphone-status" aria-live="polite" hidden></small>
+    <div class="microphone-section">
+      <strong id="microphoneHeading">麦克风</strong>
+      <fieldset class="microphone-options" aria-labelledby="microphoneHeading"></fieldset>
+      <small class="microphone-status" aria-live="polite" hidden></small>
+    </div>
     <label class="monitor-switch">实时耳返<input type="checkbox" role="switch" aria-label="实时耳返" aria-describedby="monitorHint" data-monitor></label>`;
   const listen=settings.querySelector('[data-monitor]');
   const micStatus=settings.querySelector('.microphone-status');
@@ -64,21 +66,36 @@ export function mountStageControls(page) {
 }
 
 export function showMicrophones(list, devices, selected, emptyMessage='未检测到麦克风') {
-  const options = devices.map(device=>({id:String(device.id),label:device.label}));
-  if(!options.length){
-    list.textContent=emptyMessage;
+  if(!devices.length){
+    const status=document.createElement('small');
+    status.className='microphone-empty';
+    status.setAttribute('role','status');
+    status.textContent=emptyMessage;
+    list.replaceChildren(status);
     return;
   }
-  list.replaceChildren(...options.map(({id,label})=>{
+  const focusedId=document.activeElement?.dataset.microphoneId;
+  const buttons=devices.map(({id,label,hint})=>{
+    id=String(id);
     const option=document.createElement('button');
     option.type='button';
-    option.textContent=label;
+    option.dataset.microphoneId=id;
     option.setAttribute('aria-pressed',String(id===selected));
+    const name=document.createElement('span');
+    name.textContent=label;
+    if(hint){
+      const detail=document.createElement('small');
+      detail.textContent=hint;
+      name.append(detail);
+    }
+    option.append(name);
     option.onclick=()=>{
       if(!list.disabled && id!==selected){
         list.dispatchEvent(new CustomEvent('microphone-select',{detail:id}));
       }
     };
     return option;
-  }));
+  });
+  list.replaceChildren(...buttons);
+  buttons.find(option=>option.dataset.microphoneId===focusedId)?.focus({preventScroll:true});
 }
