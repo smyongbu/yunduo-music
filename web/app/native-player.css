@@ -373,71 +373,27 @@
 #phoneApp .nav-sleeve[data-sleeve="night"] {background-position:0 100%}
 #phoneApp .nav-browser {
   & [hidden] {display:none}
-  & button {
-    padding:0;
-    min-width:48px;
+  & :is(.nav-heading,.nav-pages) button, & .nav-status + button {
     min-height:48px;
-    border:none;
+    padding:0;
+    border:0;
+    background:transparent;
+  }
+  & .search-box input {min-height:48px}
+  & .search-box input::-webkit-search-cancel-button {display:none}
+  & .nav-search button {
+    display:grid;
+    place-items:center;
+    width:48px;
+    min-height:48px;
+    padding:0;
+    border:0;
     background:transparent;
     color:inherit;
-    font:inherit;
-    text-align:left;
   }
-  & button:active {opacity:.68}
-  & .nav-search {
-    display:flex;
-    align-items:center;
-    padding-left:14px;
-    gap:10px;
-    border-radius:14px;
-    background:var(--nav-fill);
-    color:var(--nav-secondary);
-    margin-bottom:6px;
-  }
-  & .nav-search:focus-within {box-shadow:inset 0 0 0 1px var(--nav-action)}
-  & .nav-search .ui-icon {width:20px;height:20px;flex:none}
-  & .nav-search input {
-    flex:1;
-    min-width:0;
-    height:48px;
-    border:none;
-    outline:none;
-    padding:0;
-    margin:0;
-    color:var(--player-text);
-    font:inherit;
-    background:transparent;
-  }
-  & .nav-search input::placeholder {color:var(--nav-secondary)}
-  & .nav-search input::-webkit-search-cancel-button {display:none}
-  & .nav-search button {text-align:center}
-  & .nav-tabs {
-    display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    border-bottom:1px solid var(--nav-fill);
-    margin-bottom:14px;
-  }
-  & .nav-tabs button {
-    border-radius:0;
-    border-bottom:2px solid transparent;
-    text-align:center;
-    color:var(--nav-secondary);
-  }
-  & .nav-tabs button[aria-pressed="true"] {
-    border-bottom-color:var(--nav-action);
-    color:var(--nav-action);
-    font-weight:650;
-  }
-  & .nav-category-row {
-    display:grid;
-    grid-template-columns:46px minmax(0,1fr) 18px;
-    align-items:center;
-    gap:12px;
-    width:100%;
-    min-height:64px;
-    padding:8px 0;
-  }
-  & .nav-category-row > .ui-icon {width:16px;height:16px;color:var(--nav-secondary)}
+  & .nav-collection-count {flex:1}
+  & .view-switch button {width:48px;min-height:48px}
+  & .library-song-head {min-height:48px}
   & .nav-heading {
     display:flex;
     align-items:center;
@@ -451,10 +407,9 @@
     font-size:.875rem;
     font-weight:550;
   }
-  & .nav-count, & .nav-duration {color:var(--nav-secondary);font-size:.8rem;font-variant-numeric:tabular-nums}
+  & .nav-count {color:var(--nav-secondary);font-size:.8rem;font-variant-numeric:tabular-nums}
   & .nav-heading .nav-play {display:inline-flex;align-items:center;gap:6px;justify-content:end}
   & .nav-play .ui-icon {height:17px;width:17px}
-  & .nav-albums {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}
   & .nav-art {
     display:grid;
     place-items:center;
@@ -476,23 +431,9 @@
   }
   & .nav-caption strong {font-size:.97rem;font-weight:550}
   & .nav-caption small {margin-top:2px;color:var(--nav-secondary);font-size:.8rem}
-  & .nav-album .nav-caption {margin-top:8px}
-  & .nav-album strong {font-size:.9rem}
   & .nav-detail {display:flex;gap:18px;align-items:center;margin:12px 0}
   & .nav-detail .nav-art {width:34%;flex:none}
   & .nav-detail strong {font-size:1.25rem;white-space:normal}
-  & .nav-song {
-    display:grid;
-    align-items:center;
-    grid-template-columns:46px minmax(0,1fr) auto 18px;
-    gap:12px;
-    min-height:64px;
-    padding:8px 0;
-    width:100%;
-  }
-  & .nav-song .nav-art {border-radius:7px}
-  & .nav-song > .ui-icon {width:18px;height:18px;color:var(--nav-secondary)}
-  & .nav-song[aria-current="true"] :is(strong,.ui-icon) {color:var(--nav-action)}
   & .nav-pages {display:flex;justify-content:space-between;gap:16px;margin-top:12px}
   & .nav-pages button {margin:0}
 }

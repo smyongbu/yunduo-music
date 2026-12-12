@@ -60,7 +60,7 @@
       demoNavidromeTracks.set(song.id,song);
       return song;
     });
-    return {id,name,artist,songs,sleeve:id};
+    return {id,name,artist,songs,songCount:songs.length,sleeve:id};
   }) : [];
   let demoNavidromeConnected = false;
   let demoNavidromeAudioUrl = '';
@@ -349,7 +349,7 @@
     }else if(item?.cover){
       const img=document.createElement('img');
       img.alt='';
-      if(element.classList.contains('nav-art'))img.loading='lazy';
+      if(element.classList.contains('nav-art')||element.classList.contains('collection-art'))img.loading='lazy';
       img.onerror=()=>{if(img.parentNode===element)setUiIcon(element,'note')};
       img.src=item.cover;
       element.append(img);
@@ -2522,14 +2522,14 @@
     const clean=extension&&title.toLowerCase().endsWith(extension.toLowerCase())?title.slice(0,-extension.length):title;
     return clean+(playbackPrefs['显示扩展名']?extension:'');
   }
-  function songSubtitle(song){
+  function songSubtitle(song,showAccompaniment=!listenOnly){
     const unknown=/^(?:<unknown>|unknown|未知(?:歌手|专辑)?|本地导入)$/i;
     const artist=String(song.artist||'').trim(),album=String(song.album||'').trim();
     const parts=[artist&&!unknown.test(artist)?artist:'未知歌手'];
     if(playbackPrefs['显示专辑名']!==false&&album&&!unknown.test(album))parts.push(album);
     if(Number.isFinite(Number(song.duration))&&Number(song.duration)>0)parts.push(time(Number(song.duration)));
     // 仅以手机校验过的实际成品判断伴奏状态。
-    if(!listenOnly){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(state==='lyrics')parts.unshift('正在识别歌词');else if(!['ready','complete','lyricsFailed'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
+    if(showAccompaniment){const currentTask=separationState?.task;const queuedTask=separationState?.queue?.find(item=>String(item.songId)===String(song.id));const live=String(currentTask?.songId)===String(song.id)?currentTask:queuedTask?{status:'queued',...queuedTask}:song.accompaniment;const state=live?.status||'missing';if(state==='lyrics')parts.unshift('正在识别歌词');else if(!['ready','complete','lyricsFailed'].includes(state))parts.unshift(state==='queued'&&live?.position?'等待生成 · 第'+live.position+'首':['ready','complete'].includes(state)?'伴奏已就绪':state==='paused'?'生成已暂停':state==='failed'?'生成失败':['queued','downloading','installing','decoding','generating','verifying'].includes(state)?'正在生成伴奏 · '+Math.floor(Number(live?.progress||0)*100)+'%':'未生成伴奏')}
     return parts.join(' · ');
   }
   function isInLibrary(song){
@@ -2568,6 +2568,46 @@
       : $('#libraryEmpty').hidden ? $('#libraryList') : $('#libraryEmpty');
     enterScreen(list, back ? -16 : 16);
   };
+  function librarySongHead(song,onPlay,remote=false){
+    const head=button('',onPlay);
+    head.className='library-song-head';
+    head.setAttribute('aria-label','播放 '+song.title);
+    const art=takeElement('span','mini-cover');
+    cover(art,song);
+    const text=takeElement('div','library-info');
+    const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
+    subtitle.title=subtitle.textContent;
+    text.append(takeElement('h3','',displaySongTitle(song)),subtitle);
+    head.append(art,text);
+    return head;
+  }
+  function libraryCollectionTile({title,art,count,artist,remote=false},onOpen){
+    const tile=button('',onOpen);
+    tile.className='collection-tile';
+    if(remote)tile.dataset.userText='';
+    const artwork=takeElement('span','collection-art');
+    cover(artwork,art);
+    const caption=takeElement('span','collection-caption');
+    const meta=takeElement('small',artist?'album-caption-meta':'',count);
+    if(artist){
+      const name=takeElement('span','',artist);
+      name.title=artist;
+      meta.replaceChildren(name);
+      if(count)meta.append(takeElement('span','',count));
+    }
+    tile.setAttribute('aria-label',['打开 '+title,artist,artist?count:''].filter(Boolean).join('，'));
+    caption.append(takeElement('strong','',title),meta);
+    tile.append(artwork,caption);
+    return tile;
+  }
+  function applyCollectionLayout(list,controls,layout){
+    list.classList.add('collection-list');
+    list.classList.toggle('grid',layout==='grid');
+    list.classList.toggle('list',layout==='list');
+    for(const [mode,control] of Object.entries(controls)){
+      control.setAttribute('aria-pressed',String(mode===layout));
+    }
+  }
   function drawLibrary(){
     appRoot.querySelectorAll('[data-category]').forEach(tab=>tab.setAttribute('aria-selected',String(tab.dataset.category===libraryCategory)));
     const collection=['album','artist','genre','folder','playlist'].includes(category())&&!filter;
@@ -2589,9 +2629,7 @@
     songs.forEach(song=>{
       const row=document.createElement('article');row.className='library-song';row.dataset.songId=String(song.id);
       if(editMode){const c=document.createElement('input');c.type='checkbox';c.className='song-check';c.checked=checkedSongs.has(song.id);c.setAttribute('aria-label','选择 '+song.title);c.onchange=()=>{c.checked?checkedSongs.add(song.id):checkedSongs.delete(song.id);updateBatchToolbar()};row.append(c)}
-      const head=button('',()=>play(song.id,false));head.className='library-song-head';head.setAttribute('aria-label','播放 '+song.title);
-      const art=document.createElement('span');art.className='mini-cover';cover(art,song);
-      const text=document.createElement('div');text.className='library-info';const h=document.createElement('h3');h.textContent=displaySongTitle(song);const p=document.createElement('p');p.textContent=songSubtitle(song);p.title=p.textContent;text.append(h,p);head.append(art,text);row.append(head);
+      row.append(librarySongHead(song,()=>play(song.id,false)));
       row.append(songMoreButton('歌曲操作 '+song.title,event => songActions(song,event.currentTarget)));
       $('#libraryList').append(row);
     });
@@ -2602,38 +2640,19 @@
     if(category()==='playlist')entries=listRows.map(l=>({id:l.id,title:l.name,songs:available.filter(t=>l.songs.includes(t.id))}));
     else {const groups=new Map();available.forEach(t=>{const key=t[category()]||'未知';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t)});entries=Array.from(groups,([id,songs])=>({id,title:category()==='folder'?id.split(/[\\/]/).pop():id,songs}));}
     if (category()==='playlist') entries.unshift({title:'已完成作品',songs:[],completedWorks:true});
-    entries=entries.filter(e=>e.title.toLowerCase().includes(query));$('#collectionHeading').textContent=entries.length+' 项';$('#collectionList').className='collection-list '+collectionView;
+    entries=entries.filter(e=>e.title.toLowerCase().includes(query));$('#collectionHeading').textContent=entries.length+' 项';applyCollectionLayout($('#collectionList'),{grid:$('#gridView'),list:$('#listView')},collectionView);
     entries.forEach(e=>{
       const isAlbum=category()==='album';
       const albumTitle=isAlbum&&e.id==='本地导入'?'未知专辑':e.title;
-      const tile=button('',()=>e.completedWorks ? recordingsSheet({playlist:true}) : openSource(e));
-      tile.className='collection-tile';
-      const art=document.createElement('span');
-      art.className='collection-art';
-      cover(art,category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0]);
-      const caption=document.createElement('span');
-      caption.className='collection-caption';
-      const title=document.createElement('strong');
-      title.textContent=albumTitle;
-      const small=document.createElement('small');
-      const count=e.songs.length+' 首';
-      small.textContent=count;
-      if(isAlbum){
-        const artists=new Set(e.songs.map(song=>String(song.artist||'').trim())
-          .filter(name=>name&&!/^(?:<unknown>|unknown|未知歌手)$/i.test(name)));
-        const artist=document.createElement('span');
-        artist.textContent=artists.size>1?'群星':artists.values().next().value||'未知歌手';
-        artist.title=artist.textContent;
-        const songCount=document.createElement('span');
-        songCount.textContent=count;
-        small.className='album-caption-meta';
-        small.replaceChildren(artist,songCount);
-      }
-      tile.setAttribute('aria-label',isAlbum?'打开 '+albumTitle+'，'+small.firstChild.textContent+'，'+count:'打开 '+albumTitle);
-      caption.append(title,small);
-      tile.append(art,caption);
+      const artists=isAlbum?new Set(e.songs.map(song=>String(song.artist||'').trim())
+        .filter(name=>name&&!/^(?:<unknown>|unknown|未知歌手)$/i.test(name))):null;
+      const artist=artists&&(artists.size>1?'群星':artists.values().next().value||'未知歌手');
+      const art=category()==='artist'&&e.songs[0]?.artistCover?{cover:e.songs[0].artistCover}:e.songs[0];
+      const tile=libraryCollectionTile({title:albumTitle,art,count:e.songs.length+' 首',artist},
+        ()=>e.completedWorks?recordingsSheet({playlist:true}):openSource(e));
       $('#collectionList').append(tile);
       if (e.completedWorks) {
+        const small=tile.querySelector('small');
         const previewCount = previewRecordingRows().filter(row => row.completedFile).length;
         small.textContent = previewCount+' 首';
         storedRecordings().then(rows=>{
@@ -3859,7 +3878,7 @@
   function navidromeLibrary(){
     const demo=demoNavidromeConnected;
     const home=takeElement('div','nav-browser');
-    const searchBar=takeElement('div','nav-search');
+    const searchBar=takeElement('div','search-box nav-search');
     const search=document.createElement('input');
     search.type='search';
     search.placeholder='搜索歌曲或歌手';
@@ -3875,8 +3894,8 @@
     clear.hidden=true;
     searchBar.append(uiIcon('search'),search,clear);
     search.maxLength=200;
-    const tabs=takeElement('div','nav-tabs');
-    tabs.setAttribute('role','group');
+    const tabs=takeElement('div','library-tabs');
+    tabs.setAttribute('role','tablist');
     tabs.setAttribute('aria-label','曲库分类');
     const panels=takeElement('div','nav-content');
     const results=takeElement('section','nav-songs');
@@ -3889,6 +3908,7 @@
       {label:'全部',load:loadSongs}
     ];
     let selected;
+    let layout=collectionView;
     let timer;
     let homePosition=0;
     let activeView;
@@ -3908,6 +3928,7 @@
       manage.setAttribute('aria-label','管理连接');
       manage.append(uiIcon('settings'));
       $('#toolTitle').after(manage);
+      syncCollectionLayouts(view);
       sheet.scrollTop=scroll;
       markCurrent();
       function rememberView(){
@@ -3918,8 +3939,10 @@
     }
     function markCurrent(){
       const id=demo?activeId:player.song?.navidromeId;
-      for(const row of activeView.querySelectorAll('.nav-song')){
-        row.setAttribute('aria-current',String(row.dataset.id===id));
+      for(const row of activeView.querySelectorAll('.library-song')){
+        const current=row.dataset.songId===String(id);
+        row.classList.toggle('is-current',current);
+        row.firstElementChild.setAttribute('aria-current',String(current));
       }
     }
     async function playSong(song,queue){
@@ -3947,12 +3970,10 @@
       heading.append(play);
       container.replaceChildren(heading);
       for(const song of items){
-        const row=button('',()=>playSong(song,items));
-        row.className='nav-song';
-        row.dataset.id=song.id;
-        row.setAttribute('aria-label','播放 '+song.title+' · '+song.artist);
-        row.append(navidromeCover(song),navidromeCaption(song.title,song.artist||'未知歌手'),
-          takeElement('span','nav-duration',song.duration?time(song.duration):''),uiIcon('play'));
+        const row=takeElement('article','library-song');
+        row.dataset.songId=String(song.id);
+        row.dataset.userText='';
+        row.append(librarySongHead(song,()=>playSong(song,items),true));
         container.append(row);
       }
       markCurrent();
@@ -4009,13 +4030,6 @@
       }
     };
 
-    function albumTile(album){
-      const tile=button('',()=>openAlbum(album));
-      tile.className='nav-album';
-      tile.setAttribute('aria-label','打开专辑 '+album.name);
-      tile.append(navidromeCover(album),navidromeCaption(album.name,album.artist||'未知歌手'));
-      return tile;
-    }
     async function openAlbum(album){
       const view=takeElement('div','nav-browser');
       const header=takeElement('div','nav-detail');
@@ -4038,12 +4052,42 @@
       }
       await load();
     }
-    function renderAlbums(container,albums){
+    function syncCollectionLayouts(view){
+      for(const toolbar of view.querySelectorAll('.collection-toolbar')){
+        const grid=toolbar.querySelector('[data-layout="grid"]');
+        const list=toolbar.querySelector('[data-layout="list"]');
+        applyCollectionLayout(toolbar.nextElementSibling,{grid,list},layout);
+      }
+    }
+    function renderCollection(container,items,emptyMessage){
       container.replaceChildren();
-      if(!albums.length){info(container,'没有专辑');return}
-      const grid=takeElement('div','nav-albums');
-      for(const album of albums)grid.append(albumTile(album));
-      container.append(grid);
+      if(!items.length){info(container,emptyMessage);return}
+      const toolbar=takeElement('div','collection-toolbar');
+      const count=takeElement('span','nav-collection-count',items.length+' 项');
+      const viewSwitch=takeElement('div','view-switch');
+      const list=takeElement('div','collection-list');
+      const controls={};
+      for(const [mode,label] of [['grid','网格视图'],['list','列表视图']]){
+        const control=button('',()=>{
+          layout=mode;
+          applyCollectionLayout(list,controls,layout);
+        });
+        control.setAttribute('aria-label',label);
+        control.dataset.layout=mode;
+        control.append(uiIcon(mode));
+        controls[mode]=control;
+        viewSwitch.append(control);
+      }
+      toolbar.append(count,viewSwitch);
+      applyCollectionLayout(list,controls,layout);
+      list.append(...items);
+      container.append(toolbar,list);
+    }
+    function renderAlbums(container,albums){
+      renderCollection(container,albums.map(album=>libraryCollectionTile({
+        title:album.name,art:album,artist:album.artist||'未知歌手',remote:true,
+        count:album.songCount>=0?album.songCount+' 首':''
+      },()=>openAlbum(album))),'没有专辑');
     }
     function categoryPages(container,page,load){
       pageLinks(container,page.previousOffset,page.nextOffset,offset=>{
@@ -4058,25 +4102,15 @@
       renderAlbums(container,page.albums);
       categoryPages(container,page,loadAlbums);
     }
-    function categoryRow(item,description,open,icon){
-      const row=button('',()=>open(item));
-      row.className='nav-category-row';
-      const art=icon?takeElement('span','nav-art'):navidromeCover(item);
-      if(icon)art.append(uiIcon(icon));
-      row.append(art,navidromeCaption(item.name,description),uiIcon('next'));
-      return row;
-    }
     async function loadArtists(container,offset=0){
       container.replaceChildren(takeElement('p','nav-status','正在加载歌手…'));
       const page=demo?{artists:demoNavidromeAlbums.map(album=>({
         id:album.id,name:album.artist,albumCount:1,sleeve:album.sleeve
       }))}:await perform('navidromeArtists',{offset});
       if(!page)return navidromeRetry(container,'歌手加载失败',()=>loadArtists(container,offset));
-      container.replaceChildren();
-      if(!page.artists.length)info(container,'没有歌手');
-      for(const artist of page.artists){
-        container.append(categoryRow(artist,artist.albumCount+' 张专辑',openArtist));
-      }
+      renderCollection(container,page.artists.map(artist=>libraryCollectionTile({
+        title:artist.name,art:artist,count:artist.albumCount+' 张专辑',remote:true
+      },()=>openArtist(artist))),'没有歌手');
       categoryPages(container,page,loadArtists);
     }
     async function openArtist(artist){
@@ -4100,12 +4134,10 @@
       const genres=demo?[...counts].map(([name,songCount])=>({name,songCount}))
         :await perform('navidromeGenres');
       if(!genres)return navidromeRetry(container,'流派加载失败',()=>loadGenres(container));
-      container.replaceChildren();
       const available=genres.filter(genre=>genre.name&&genre.songCount>0);
-      if(!available.length)info(container,'没有流派');
-      for(const genre of available){
-        container.append(categoryRow(genre,genre.songCount+' 首',openGenre,'note'));
-      }
+      renderCollection(container,available.map(genre=>libraryCollectionTile({
+        title:genre.name,count:genre.songCount+' 首',remote:true
+      },()=>openGenre(genre))),'没有流派');
     }
     function openGenre(genre){
       const view=takeElement('div','nav-browser');
@@ -4118,19 +4150,35 @@
       selected=category;
       for(const entry of categories){
         const active=entry===category;
-        entry.tab.setAttribute('aria-pressed',String(active));
+        entry.tab.setAttribute('aria-selected',String(active));
+        entry.tab.tabIndex=active?0:-1;
         entry.panel.hidden=!active;
       }
       if(!category.panel.childElementCount)void category.load(category.panel);
+      syncCollectionLayouts(category.panel);
       sheet.scrollTop=category.position||0;
     }
     for(const category of categories){
       category.tab=button(category.label,()=>selectCategory(category));
+      category.tab.id='nav-tab-'+categories.indexOf(category);
+      category.tab.setAttribute('role','tab');
       category.panel=takeElement('section','nav-category');
+      category.panel.id=category.tab.id+'-panel';
+      category.tab.setAttribute('aria-controls',category.panel.id);
+      category.panel.setAttribute('role','tabpanel');
+      category.panel.setAttribute('aria-labelledby',category.tab.id);
       category.panel.hidden=true;
       tabs.append(category.tab);
       panels.append(category.panel);
     }
+    tabs.onkeydown=event=>{
+      const keys={ArrowLeft:-1,ArrowRight:1,Home:-categories.length,End:categories.length};
+      if(!Object.hasOwn(keys,event.key))return;
+      event.preventDefault();
+      const index=Math.max(0,Math.min(categories.length-1,categories.indexOf(selected)+keys[event.key]));
+      selectCategory(categories[index]);
+      categories[index].tab.focus();
+    };
     show(home,'Navidrome 曲库',()=>sheet.close());
     selectCategory(categories[0]);
   }

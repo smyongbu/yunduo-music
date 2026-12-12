@@ -145,6 +145,7 @@ internal object Navidrome {
         private fun albumCard(album: JSONObject) =
             JSONObject().put("id", album.getString("id")).put("name", album.optString("name"))
                 .put("artist", album.optString("artist")).put("cover", coverPath(album))
+                .put("songCount", album.optInt("songCount", -1))
 
         private fun browsePage(field: String, rows: List<JSONObject>, offset: Int, size: Int,
             convert: (JSONObject) -> JSONObject): JSONObject =
