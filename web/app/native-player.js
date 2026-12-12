@@ -464,7 +464,12 @@
       data={...data,song:{...data.song,sourceSongId,cover,...fields},lyric:lyric??data.lyric};
     }
     if (selectedLyric && (player.song?.id !== data.song?.id || ['starting','recording'].includes(data.karaoke?.status))) clearLyricPreview();
+    const previousCloudSong=player.song?.navidromeId;
+    const cloudPlaybackStopped=previousCloudSong&&player.playing&&!data.playing;
     player=data;if(native)lyricOffset=-(data.lyricOffset||0);const song=data.song;
+    if(native&&(song?.navidromeId||previousCloudSong)){
+      void refreshCloudDownloadBadges(cloudPlaybackStopped||previousCloudSong!==song?.navidromeId);
+    }
     practice?.setReferenceArtist(song?.artist);
     activeId=song?.id && song.id!=='-1' && song.id!=='0' ? song.id : '';
     syncCurrentSong();
@@ -2592,7 +2597,7 @@
     cover(art,song);
     const text=takeElement('div','library-info');
     const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
-    if(cloud)subtitle.append(' · ',takeElement('span','cloud-song-source','云端'));
+    if(cloud)subtitle.append(' · ',takeElement('span','cloud-song-source',cloudSongBadge(song.id)));
     subtitle.title=subtitle.textContent;
     text.append(takeElement('h3','',displaySongTitle(song)),subtitle);
     head.append(art,text);
@@ -3782,6 +3787,33 @@
     start.classList.add('primary');
   }
   let onlineSongsQuery=null, onlineSongsTimer, cloudSongs=[], cloudSongStarting=false;
+  let downloadedCloudIds=new Set(), cloudBadgeRequest=0, cloudBadgeCheckedAt=0;
+  function cloudSongBadge(id){
+    return downloadedCloudIds.has(String(id))?'已下载':'云端';
+  }
+  function paintCloudDownloadBadges(){
+    for(const row of appRoot.querySelectorAll('#libraryList [data-cloud-song]')){
+      const badge=row.querySelector('.cloud-song-source');
+      const label=cloudSongBadge(row.dataset.songId);
+      if(badge&&badge.textContent!==label){
+        badge.textContent=label;
+        badge.parentElement.title=badge.parentElement.textContent;
+      }
+    }
+  }
+  async function refreshCloudDownloadBadges(force=true){
+    if(!cloudSongs.length||(!force&&Date.now()-cloudBadgeCheckedAt<8000))return;
+    cloudBadgeCheckedAt=Date.now();
+    const requestId=++cloudBadgeRequest;
+    try{
+      const {songs}=await navidromeDownloads();
+      if(requestId!==cloudBadgeRequest)return;
+      downloadedCloudIds=new Set(songs.map(song=>String(song.id)));
+      paintCloudDownloadBadges();
+    }catch{
+      // 曲库加载不依赖下载列表。
+    }
+  }
   function showCloudSongs(){
     return (playbackPrefs['显示云端歌曲']??playbackPrefs['显示在线歌曲'])===true;
   }
@@ -3801,6 +3833,8 @@
     if(query!==onlineSongsQuery)loadOnlineSongs(query,0,true);
   }
   function refreshOnlineSongs(){
+    cloudBadgeRequest++;
+    downloadedCloudIds.clear();
     onlineSongsQuery=null;
     renderLibrary();
   }
@@ -3834,6 +3868,7 @@
         const page=await navidromeSongPage(query,offset,'',!native);
         if(!current())return;
         cloudSongs=page.songs;
+        void refreshCloudDownloadBadges();
         footer.replaceChildren();
         if(!cloudSongs.length){
           status.textContent=query?'没有找到云端歌曲。':'暂无云端歌曲。';
@@ -3897,7 +3932,8 @@
     }catch{cache=null}
     const blob=previewAudioBlob(song.previewPitch,song.duration);
     if(navPrefs.download){
-      if(cache)await cache.put(demoAudioPath(song),new Response(blob,{headers:{'Content-Length':String(blob.size)}})).catch(()=>toast('歌曲保存失败'));
+      if(cache)await cache.put(demoAudioPath(song),new Response(blob,{headers:{'Content-Length':String(blob.size)}}))
+        .then(()=>refreshCloudDownloadBadges()).catch(()=>toast('歌曲保存失败'));
       else toast('浏览器未允许保存歌曲');
     }
     return blob;
@@ -4417,6 +4453,9 @@
             try{
               if(native)await request('navidromeClearDownloads');
               else await caches.delete(demoDownloadCache);
+              cloudBadgeRequest++;
+              downloadedCloudIds.clear();
+              paintCloudDownloadBadges();
               await readDownloads();
             }catch{
               toast('清空失败，请重试');
