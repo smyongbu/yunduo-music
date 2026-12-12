@@ -2933,23 +2933,31 @@
     if(preparationFlights.has(id)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     const sourceElement=origin??$('#libraryList').querySelector('[data-song-id="'+CSS.escape(id)+'"]:not([data-cloud-song])');
     if(!sourceElement?.animate)return;
-    const targetButton=$('#libraryPage').hidden?$('#backToLibrary'):$('#libraryMenu');
+    const library=$('#libraryPage');
+    const targetButton=library.hidden?$('#backToLibrary'):$('#libraryMenu');
     const bounds=appRoot.getBoundingClientRect();
     const source=sourceElement.getBoundingClientRect();
     const target=targetButton.getBoundingClientRect();
-    if(!bounds.width || !source.width || !target.width)return;
-    const scale=bounds.width/appRoot.offsetWidth;
-    const x=source.left+source.width/2;
-    const y=source.top+source.height/2;
-    const dx=(target.left+target.width/2-x)/scale;
-    const dy=(target.top+target.height/2-y)/scale;
+    if(!bounds.width || !bounds.height || !source.width || !target.width)return;
+    const width=appRoot.clientWidth,height=appRoot.clientHeight;
+    const scaleX=bounds.width/width,scaleY=bounds.height/height;
+    // 在手机内容区内计算整条曲线，给直径 38px 的音符留出边距。
+    const inside=(value,size)=>Math.max(19,Math.min(size-19,value));
+    const x=inside((source.left+source.width/2-bounds.left)/scaleX,width);
+    const y=inside((source.top+source.height/2-bounds.top)/scaleY,height);
+    // 曲库顶栏滚出屏幕后，仍飞向菜单在列表未滚动时的位置。
+    const targetOriginY=!library.hidden&&target.top<bounds.top?library.getBoundingClientRect().top:bounds.top;
+    const dx=inside((target.left+target.width/2-bounds.left)/scaleX,width)-x;
+    const dy=inside((target.top+target.height/2-targetOriginY)/scaleY,height)-y;
+    const bendX=inside(x+dx*.14+Math.min(116,Math.abs(dy)*.52),width)-x;
+    const bendY=inside(y+dy*.82-18,height)-y;
 
     const cue=document.createElement('div');
     cue.className='preparation-flight';
     cue.inert=true;
     cue.setAttribute('aria-hidden','true');
-    cue.style.left=((x-bounds.left)/scale+appRoot.scrollLeft)+'px';
-    cue.style.top=((y-bounds.top)/scale+appRoot.scrollTop)+'px';
+    cue.style.left=(x+appRoot.scrollLeft)+'px';
+    cue.style.top=(y+appRoot.scrollTop)+'px';
     const snapshot=sourceElement.matches('.library-song')?sourceElement.cloneNode(true):null;
     if(snapshot){
       snapshot.removeAttribute('data-song-id');
@@ -2969,7 +2977,7 @@
         snapshot.animate([{opacity:1,scale:'1'},{opacity:0,scale:'.56'}],collapse);
         note.animate([{opacity:0,offset:0},{opacity:0,offset:.45},{opacity:1,offset:1}],collapse);
         await cue.animate([
-          {width:source.width/scale+'px',height:source.height/scale+'px',borderRadius:'6px',backgroundColor:'#1b2520'},
+          {width:source.width/scaleX+'px',height:source.height/scaleY+'px',borderRadius:'6px',backgroundColor:'#1b2520'},
           {width:'38px',height:'38px',borderRadius:'19px',backgroundColor:'#48f5a4'}
         ],collapse).finished;
       }
@@ -2978,8 +2986,8 @@
         const t=index/24;
         const along=t*t;
         const bend=2*(1-t)*t;
-        const left=dx*(along+.14*bend)+Math.min(116,Math.abs(dy)*.52)*bend;
-        const top=dy*along+(dy*.82-18)*bend;
+        const left=dx*along+bendX*bend;
+        const top=dy*along+bendY*bend;
         return {
           transform:`translate(-50%, -50%) translate(${left}px,${top}px) scale(${1-.58*along})`,
           opacity:Math.min(1,(1-t)*10)
