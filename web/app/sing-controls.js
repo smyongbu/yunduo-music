@@ -13,7 +13,7 @@ export function mountStageControls(page) {
     ).join('')}</div>
     <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <label class="monitor-switch" hidden>AI 降噪<input type="checkbox" role="switch" aria-label="AI 降噪" data-deep-filter></label>
-    <div class="microphone-field"><span>麦克风</span><button type="button" class="microphone-picker" aria-label="麦克风：自动" aria-haspopup="dialog" aria-controls="microphoneDialog"><span>自动</span></button></div>`;
+    <button type="button" class="microphone-picker" aria-label="麦克风：自动" aria-haspopup="dialog" aria-controls="microphoneDialog"><span>麦克风</span><span class="microphone-device">自动</span></button>`;
   const microphone=settings.querySelector('.microphone-picker');
   const dialog=document.createElement('dialog');
   dialog.id='microphoneDialog';
@@ -78,7 +78,7 @@ export function showMicrophones(button, list, devices, selected) {
   const options = [{id:'',label:'自动'},...devices.map(device=>({id:String(device.id),label:device.label}))];
   const label = options.find(option=>option.id===selected)?.label || '所选麦克风已断开';
   button.value=selected;
-  button.firstElementChild.textContent=label;
+  button.querySelector('.microphone-device').textContent=label;
   button.setAttribute('aria-label','麦克风：'+label);
   list.replaceChildren(...options.map(({id,label})=>{
     const option=document.createElement('button');

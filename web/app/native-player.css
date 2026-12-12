@@ -685,7 +685,6 @@
 #phoneApp .latency-popover label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
 #phoneApp .latency-popover .monitor-switch[hidden]{display:none}
 #phoneApp .latency-popover .monitor-switch{min-height:48px;cursor:pointer}
-#phoneApp .latency-popover .microphone-field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
 #phoneApp .scoring-stage .latency-popover:not([hidden]){max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;bottom:calc(100% + 12px)}
 #phoneApp .latency-popover::-webkit-scrollbar{display:none}
 /* 面板底部渐变到指示角的填色，描边沿弧线延续。 */
@@ -720,9 +719,9 @@
 }
 #phoneApp .scoring-stage .volume-popover input{height:48px;margin:0;accent-color:#bcb6ff}
 #phoneApp .scoring-stage .volume-popover output{color:inherit;font-size:13px;min-width:4ch}
-#phoneApp .microphone-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;max-width:65%;min-height:48px;padding:0 8px;border:1px solid #fff3;border-radius:8px;background:#272b35;color:#eeebff;font:inherit}
-#phoneApp .microphone-picker span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#phoneApp .microphone-picker::after{content:"";flex:none;width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+#phoneApp .latency-popover .microphone-picker{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:48px;padding:0 4px 0 0;border:0;background:transparent;color:inherit;font:inherit;text-align:start}
+#phoneApp .microphone-device{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end;font-size:14px;color:#cccbd4}
+#phoneApp .microphone-picker::after{content:"";width:7px;height:7px;border:solid #bdbcc7;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
 #phoneApp .microphone-dialog{width:min(340px,calc(100% - 32px));background:#222633;color:#eeebff}
 #phoneApp .microphone-dialog h2{font-size:20px;margin-bottom:12px}
 #phoneApp .microphone-dialog .monitor-switch{display:flex;align-items:center;justify-content:space-between;min-height:48px}
