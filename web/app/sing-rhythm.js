@@ -35,3 +35,10 @@ export function vocalEnvelope(rms, step = .05, pitch = null) {
   // 对整首曲目一次计算，轻微平滑边缘；窗口滚动不会改变波形或自动放大停顿。
   return smooth(envelope).map(value => value < .015 ? 0 : value);
 }
+
+// 本人波形使用固定的分贝刻度，让弱声可见，同时保留停顿和强弱差。
+export function liveRhythmLevel(rms) {
+  if (!Number.isFinite(rms) || rms <= .001) return 0;
+  const decibels = 20 * Math.log10(rms);
+  return Math.min(1, (decibels + 60) / 40) ** 1.15;
+}

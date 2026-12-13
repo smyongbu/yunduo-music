@@ -1,3 +1,5 @@
+import { liveRhythmLevel } from './sing-rhythm.js';
+
 const step = .05;
 
 export function referenceNotes(samples, hop) {
@@ -79,9 +81,8 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
       ctx.stroke();
     }
   }
-  function drawRhythm(levelAt, color) {
+  function drawRhythm(levelAt, color, maxHeight, lineWidth = 1) {
     const baseline = h - .5;
-    const maxHeight = h * .16;
     ctx.save();
     const points = [];
     for (let i = Math.floor(left / step) - 1; i <= end + 1; i++) {
@@ -102,7 +103,7 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
     const last = points.at(-1);
     ctx.lineTo(last.x, baseline - last.height);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = lineWidth;
     ctx.stroke();
     ctx.lineTo(last.x, baseline);
     ctx.lineTo(points[0].x, baseline);
@@ -126,8 +127,8 @@ export function drawKaraokeChart(canvas, {pos, reference, notes, rhythm, voice, 
   ctx.setLineDash([]);ctx.strokeStyle='#e3ddff4d';ctx.beginPath();
   for(const y of [.5,h*.72,h-.5]){ctx.moveTo(0,y);ctx.lineTo(w,y);}
   ctx.stroke();stroke([],'#aaa9c4',reference);stroke(voice,'#9391ff');
-  if (rhythm.length) drawRhythm(i => rhythm[i] || 0, '#c5c1da');
-  if (voice.length) drawRhythm(i => Math.min(1, Math.max(0, ((voice[i]?.[1] || 0) - .005) * 8)), '#9391ff');
+  if (rhythm.length) drawRhythm(i => rhythm[i] || 0, '#c5c1da', h * .16);
+  if (voice.length) drawRhythm(i => liveRhythmLevel(voice[i]?.[1]), '#9391ff', h * .22, 1.5);
   if (rhythm.length || voice.length) drawRhythmPlayhead();
   const hz=activePitch;
   ctx.save();ctx.fillStyle=hz?'#7979ff':'#9b9ac1';ctx.shadowColor='#9993ff';ctx.shadowBlur=hz?10:4;

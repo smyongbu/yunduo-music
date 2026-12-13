@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {vocalEnvelope} from '../web/app/sing-rhythm.js';
+import {liveRhythmLevel, vocalEnvelope} from '../web/app/sing-rhythm.js';
+import {drawKaraokeChart} from '../web/app/sing-chart.js';
 
 const silence = length => Array(length).fill(0);
 const phrase = () => [...silence(20), .03, .1, .18, .2, .18, .12, .06, .02, ...silence(15), .02, .08, .16, .18, .14, .06, .01, ...silence(20)];
@@ -49,4 +50,35 @@ test('输出有界、可复现，不修改音量和音高源数据', () => {
   assert.equal(envelope.length, rms.length);
   assert.ok(envelope.every(x => Number.isFinite(x) && x >= 0 && x <= 1));
   assert.deepEqual(vocalEnvelope(rms, .05, pitch), envelope);
+});
+
+test('本人节奏波形显示较轻的声音并保留强弱差', () => {
+  for (const level of [undefined, NaN, -1, 0, .0003]) assert.equal(liveRhythmLevel(level), 0);
+  const quiet = liveRhythmLevel(.003);
+  const stronger = liveRhythmLevel(.015);
+  assert.ok(quiet > .15 && stronger > quiet);
+  assert.equal(liveRhythmLevel(.3), 1);
+
+  const context = new Proxy({
+    peak: 100,
+    createLinearGradient: () => ({addColorStop() {}}),
+    quadraticCurveTo(_x, y) {
+      if (this.strokeStyle !== '#9391ff') return;
+      this.peak = Math.min(this.peak, y);
+    },
+  }, {get: (target, key) => target[key] ?? (() => {})});
+  const canvas = {clientWidth: 360, clientHeight: 100, getContext: () => context};
+  const scale = globalThis.devicePixelRatio;
+  globalThis.devicePixelRatio = 1;
+  try {
+    drawKaraokeChart(canvas, {
+      pos: 3, reference: null, notes: [], rhythm: [], pitchStyle: 'bars', activePitch: 0,
+      voice: [[0, 0], [0, .003], [0, .015], [0, 0]],
+    });
+  } finally {
+    if (scale === undefined) delete globalThis.devicePixelRatio;
+    else globalThis.devicePixelRatio = scale;
+  }
+  // 即使未检测到稳定音高，本人的发声强弱也应形成波形。
+  assert.ok(context.peak < 91);
 });

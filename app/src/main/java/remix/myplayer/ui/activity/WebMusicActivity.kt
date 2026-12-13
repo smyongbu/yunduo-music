@@ -388,7 +388,7 @@ class ComposeActivity : BaseMusicActivity() {
         lifecycleScope.launch {
             while (isActive) {
                 if (ready && isForeground) emit("state", state())
-                delay(if (karaoke.isLive()) 150L else 500L)
+                delay(if (karaoke.isLive() || karaoke.isRecording()) 150L else 500L)
             }
         }
     }

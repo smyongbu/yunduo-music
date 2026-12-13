@@ -146,7 +146,9 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if(event.target.id==='previewRecordTest'){
       endSimulation();
       if(!settings.hidden)void refreshMicrophones();
-      notify(simulatesRecording()?'模拟录音已开启，不采集声音':'模拟已关闭，录音将使用麦克风');
+      notify(simulatesRecording()?'模拟录音已开启，实时跟唱仍可使用麦克风':'模拟已关闭，录音将使用麦克风');
+      triedLive=false;
+      syncLiveCapture();
     }
   });
   function stop(savePreview=false) {
@@ -247,6 +249,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
       const tooShort=performance.now()-simulationStartedAt<3000;
       endSimulation();
       notify(tooShort?'模拟录音不足 3 秒':'模拟录音结束，未保存音频');
+      triedLive=false;
+      syncLiveCapture();
       return;
     }
     if(saveRecording && simulatesRecording()){
@@ -428,10 +432,19 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     void toggle(false);
   }
   live.onclick=()=>{
-    const active=(starting || stream) && !recording;
-    liveEnabled=!active;
-    triedLive=true;
-    void toggle(false);
+    if ((starting || stream) && !recording) {
+      liveEnabled=false;
+      stop();
+      status.textContent='等待跟唱';
+      return;
+    }
+    liveEnabled=true;
+    triedLive=false;
+    if (audio.paused) {
+      void audio.play().then(syncLiveCapture,()=>notify('无法播放伴奏，请重试'));
+    } else {
+      syncLiveCapture();
+    }
   };
   audio.addEventListener('playing',syncLiveCapture);
   audio.addEventListener('pause',syncLiveCapture);
