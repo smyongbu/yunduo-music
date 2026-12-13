@@ -55,7 +55,7 @@ class DevEntryTests(unittest.TestCase):
         ready, advance, advanced, finish = (threading.Event() for _ in range(4))
         audio = b'corrected wav'
 
-        def correct(command, **kwargs):
+        def correct(command, cancel):
             progress = Path(command[command.index('--progress-file') + 1])
             ready.set()
             if not advance.wait(5):
@@ -80,7 +80,7 @@ class DevEntryTests(unittest.TestCase):
         self.assertEqual(404, self.request(status_url)[0])
         with (patch.object(server_module, 'pitcher_reference', return_value=Path('reference.wav')),
               patch.object(server_module, 'pitcher_runtime', return_value=('python', 'checkout', 'weights')),
-              patch.object(server_module.subprocess, 'run', side_effect=correct),
+              patch.object(server_module, 'run_pitcher', side_effect=correct),
               ThreadPoolExecutor(max_workers=1) as pool):
             response = pool.submit(post)
             try:
@@ -99,6 +99,24 @@ class DevEntryTests(unittest.TestCase):
             self.assertEqual((200, 'audio/wav', audio), response.result(5))
             with server_module._pitcher_lock:
                 self.assertEqual(404, self.request(status_url)[0])
+
+    def test_cancel_only_stops_the_requested_pitcher_worker(self):
+        import sys
+        job = 'c2e8695d-cfa0-4d12-9ccf-8c4ca504937f'
+        cancel = threading.Event()
+        with tempfile.TemporaryDirectory() as folder, server_module.track_pitcher_progress(job, Path(folder), cancel):
+            def stop(key):
+                with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=3)) as client:
+                    client.request('POST', '/dev-local/diff-pitcher/cancel/'+key,
+                                   headers={'X-Karaoke-Diff-Pitcher':'1'})
+                    return client.getresponse().status
+            self.assertEqual(404, stop(job[:-1]+'0'))
+            self.assertFalse(cancel.is_set())
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                result = pool.submit(server_module.run_pitcher, [sys.executable,'-c','import time; time.sleep(5)'], cancel)
+                self.assertEqual(204, stop(job))
+                self.assertIsNone(result.result(2))
+        self.assertEqual(404, stop(job))
 
     def test_default_entry_runs_the_android_html_directly(self):
         with urllib.request.urlopen(f'http://127.0.0.1:{self.server.server_port}/', timeout=3) as response:

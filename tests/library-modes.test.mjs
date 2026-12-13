@@ -37,6 +37,13 @@ function installBridge() {
     request(raw) {
       const {id, action, args} = JSON.parse(raw);
       this.calls.push({action, args});
+      if (action === 'recordCorrect') {
+        this.correcting = id;
+        return;
+      }
+      if (action === 'recordCancel') {
+        setTimeout(() => window.NativeMusic.receive('reply', {id:this.correcting,ok:false,error:'已取消修音'}), 10);
+      }
       const data = action === 'navidromeSongPage'
         ? {songs:args.home ? songs : songs.map(({id, title}) => ({id, title}))}
         : replies[action] ?? true;
@@ -129,6 +136,10 @@ async function checkRecordingCorrection() {
       actions[0].click();
       const request = window.MusicHost.calls.find(item => item.action === 'recordCorrect');
       expect(request?.args.id === id && !('neural' in request.args), '修音请求只传录音 ID');
+      (await find('.take-correct-cancel:not([hidden])')).click();
+      expect(window.MusicHost.calls.find(item => item.action === 'recordCancel')?.args.id === id,'取消当前录音的修音任务');
+      await find('.take-correction .take-run:not([hidden])');
+      expect(sheet.querySelector('.take-correct-cancel').hidden,'取消后可再修音');
     }
   }
 }

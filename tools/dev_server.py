@@ -48,14 +48,14 @@ _PITCHER_JOB_ID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 
 @contextmanager
-def track_pitcher_progress(job_id, folder):
+def track_pitcher_progress(job_id, folder, cancel):
     if job_id is None:
         yield None
         return
     path = folder / 'progress'
     path.touch()
     with _pitcher_jobs_lock:
-        _pitcher_jobs[job_id] = path
+        _pitcher_jobs[job_id] = (path, cancel)
     try:
         yield path
     finally:
@@ -66,15 +66,38 @@ def track_pitcher_progress(job_id, folder):
 
 def pitcher_progress(job_id):
     with _pitcher_jobs_lock:
-        path = _pitcher_jobs.get(job_id)
-        if path is None:
+        job = _pitcher_jobs.get(job_id)
+        if job is None:
             return None
+        path, _ = job
         lines = path.read_text(encoding='ascii').split('\n')
     # Ignore an unfinished line while the worker is publishing its latest block.
     if len(lines) == 1:
         return {'processed': 0, 'total': None}
     processed, total = map(int, lines[-2].split('/'))
     return {'processed': processed / PITCHER_RATE, 'total': total / PITCHER_RATE}
+
+
+def run_pitcher(command, cancel):
+    if cancel.is_set():
+        return None
+    with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as worker:
+        try:
+            for _ in range(14400):
+                if cancel.is_set():
+                    worker.kill()
+                    worker.communicate()
+                    return None
+                try:
+                    _, errors = worker.communicate(timeout=.25)
+                    return subprocess.CompletedProcess(command, worker.returncode, stderr=errors)
+                except subprocess.TimeoutExpired:
+                    continue
+            raise subprocess.TimeoutExpired(command, 3600)
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+                worker.communicate()
 
 
 def pitcher_runtime():
@@ -156,6 +179,18 @@ def shell():
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        match = re.fullmatch(r'/dev-local/diff-pitcher/cancel/(' + _PITCHER_JOB_ID + r')', urlsplit(self.path).path)
+        if match:
+            if self.headers.get('X-Karaoke-Diff-Pitcher') != '1':
+                self.send_error(403)
+                return
+            with _pitcher_jobs_lock:
+                job = _pitcher_jobs.get(match.group(1))
+                if job:
+                    job[1].set()
+            self.send_response(204 if job else 404)
+            self.end_headers()
+            return
         if urlsplit(self.path).path == '/dev-local/export-audio':
             self.export_audio()
             return
@@ -268,9 +303,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(409)
             return
         try:
+            cancel = threading.Event()
             python, checkout, weights = pitcher_runtime()
             with (tempfile.TemporaryDirectory(prefix='karaoke-diff-pitcher-') as tmp,
-                  track_pitcher_progress(job_id, Path(tmp)) as progress):
+                  track_pitcher_progress(job_id, Path(tmp), cancel) as progress):
                 folder = Path(tmp)
                 voice, output = folder / 'voice', folder / 'corrected.wav'
                 command = [str(python), '-X', 'utf8', str(ROOT / 'tools/diff_pitcher.py'),
@@ -286,7 +322,11 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError('录音上传不完整')
                         target.write(chunk)
                         remaining -= len(chunk)
-                result = subprocess.run(command, capture_output=True, timeout=3600)
+                result = run_pitcher(command, cancel)
+                if result is None or cancel.is_set():
+                    self.send_response(204)
+                    self.end_headers()
+                    return
                 if result.returncode:
                     logging.error('Diff-Pitcher 运行失败：%s',
                                   result.stderr.decode('utf-8', errors='replace')[-5000:])

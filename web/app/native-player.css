@@ -2031,6 +2031,11 @@
 }
 .take-correct-close.is-minimize span {font-size:.9rem}
 .take-correction[data-state="running"] .take-status-head {padding-right:4.6rem}
+#phoneApp .take-correct-cancel {
+  width:100%;min-height:48px;margin-top:8px;border:0;border-radius:14px;
+  color:inherit;background:color-mix(in srgb,currentColor 9%,transparent);font-size:.95rem;
+}
+#phoneApp .take-correct-cancel:is(:active,:disabled) {opacity:.6}
 .take-correct-progress {margin:6px 0 2px}
 .take-correct-progress-label {display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:.85rem}
 .take-correct-percent {font-variant-numeric:tabular-nums;font-weight:600}

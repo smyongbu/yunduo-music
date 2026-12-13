@@ -1836,6 +1836,14 @@
       }
       if (!controller.signal.aborted) pollTimer = setTimeout(poll,750);
     }
+    const stopWorker = () => {
+      fetch('/dev-local/diff-pitcher/cancel/'+id, {
+        method:'POST',headers:{'X-Karaoke-Diff-Pitcher':'1'}
+      }).then(response => {
+        if (!response.ok) toast('已停止接收结果，本机任务可能仍在运行');
+      }).catch(() => toast('未能确认本机修音已停止'));
+    };
+    signal.addEventListener('abort',stopWorker,{once:true});
     pollTimer = setTimeout(poll,350);
     try {
       const response = await fetch('/dev-local/diff-pitcher', {
@@ -1854,8 +1862,25 @@
         throw Error('请检查参考人声、录音时长和本机推理环境后重试。');
       return await response.blob();
     } finally {
+      signal.removeEventListener('abort',stopWorker);
       controller.abort();
       clearTimeout(pollTimer);
+    }
+  }
+  async function cancelTakeCorrection(id) {
+    const job = correctionJobs.get(id);
+    if (!job || job.cancelling || job.saving) return;
+    job.cancelling = true;
+    onCorrectionProgress?.(id);
+    if (!native) {
+      job.controller.abort();
+      return;
+    }
+    const accepted = await perform('recordCancel',{id});
+    if (!accepted && correctionJobs.get(id) === job) {
+      job.cancelling = false;
+      onCorrectionProgress?.(id);
+      if (accepted === false) toast('任务状态已变化，请稍后重试');
     }
   }
   async function runTakeCorrection(row, voice, store) {
@@ -1883,6 +1908,7 @@
         corrected = await requestDesktopCorrection(row,voice,job.controller.signal);
         job.controller.signal.throwIfAborted();
         job.saving = true;
+        onCorrectionProgress?.(row.id);
         const total = correctionJobs.get(row.id).progress?.total ?? row.duration;
         updateCorrectionProgress(row.id,{processed:total,total});
         await store.saveCorrection(row.id, corrected);
@@ -1892,6 +1918,7 @@
       corrected = null;
       if (job.controller.signal.aborted || error.message === '已取消修音') {
         changes = {};
+        toast('已取消修音');
       } else {
         changes = {correctionError:error instanceof TypeError ? '无法连接本机修音服务，请检查连接后重试。' :
           error instanceof DOMException ? '修音结果保存失败，请检查浏览器存储空间。' : error.message || '修音失败，请重试。'};
@@ -2392,7 +2419,9 @@
       progressArea.setAttribute('aria-live','off');
       const run = button('开始修音', () => runTakeCorrection(row,voice,store));
       run.className = 'take-run';
-      panel.append(statusHead,message,progressArea,run);
+      const cancel = button('取消修音',() => cancelTakeCorrection(row.id));
+      cancel.className = 'take-correct-cancel';
+      panel.append(statusHead,message,progressArea,run,cancel);
 
       const closeButton = button('×',()=>correctionDialog.close());
       closeButton.setAttribute('aria-label','关闭');
@@ -2456,7 +2485,11 @@
         const running = state === 'running';
         const complete = state === 'ready' && completedHere;
         progressArea.hidden = !running && !complete;
-        const progress = correctionJobs.get(row.id)?.progress;
+        const job = correctionJobs.get(row.id);
+        cancel.hidden = !running || !!job?.saving;
+        cancel.disabled = !!job?.cancelling;
+        cancel.textContent = cancel.disabled ? '正在取消…' : '取消修音';
+        const progress = job?.progress;
         const percent = complete ? 100 : progress?.percent ?? (row.example ? 0 : null);
         editorPlayer.setCorrecting(running,percent);
         if (progressArea.hidden) return;
@@ -3308,14 +3341,13 @@
         const next = queueExamples.find(item => item.state === 'waiting');
         if (next) Object.assign(next,{state:'running',percent:0});
       }
+    } else if (task.kind === 'correction') {
+      return cancelTakeCorrection(task.id);
     } else if (native) {
-      const accepted = await perform(task.kind === 'correction' ? 'recordCancel' : 'separationCancel',
+      const accepted = await perform('separationCancel',
         {id:task.id,lyricsOnly:!!task.lyricsOnly});
       if (accepted) toast('正在取消');
       return;
-    } else if (task.kind === 'correction') {
-      const job = correctionJobs.get(task.id);
-      if (job && !job.saving) job.controller.abort();
     } else if (task.kind === 'lyrics') {
       lyricJobs.get(task.media)?.abort();
       lyricJobs.delete(task.media);
