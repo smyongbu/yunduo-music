@@ -116,11 +116,12 @@ class ComposeActivity : BaseMusicActivity() {
             .onFailure{emit("notice",it.message?:"无法开始实时跟唱")}
         else if(songId!=null)emit("notice","请允许麦克风权限后重试")
     }
-    private data class AudioExport(val file:File,val tags:ByteArray?)
+    private data class VocalEdit(val trim:remix.myplayer.karaoke.RecordingWorkAudio.Trim?,val denoise:Boolean,val gain:Double)
+    private data class AudioExport(val file:File,val tags:ByteArray?,val edit:VocalEdit?)
     private var exportingAudio:AudioExport?=null
-    private fun saveAudioFile(file:File,name:String,tags:ByteArray?=null) {
+    private fun saveAudioFile(file:File,name:String,tags:ByteArray?=null,edit:VocalEdit?=null) {
         check(exportingAudio==null) { "请先完成上一次保存" }
-        exportingAudio=AudioExport(file,tags)
+        exportingAudio=AudioExport(file,tags,edit)
         val intent=Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
             .setType(remix.myplayer.karaoke.NativeWorkAudio.mime(name)).putExtra(Intent.EXTRA_TITLE,name)
         try { saveAudio.launch(intent) } catch(e:Exception) {
@@ -133,10 +134,18 @@ class ComposeActivity : BaseMusicActivity() {
         val pending=exportingAudio
         exportingAudio=null
         if(uri!=null && pending!=null) lifecycleScope.launch {
-          val (file,tags)=pending
+          val (file,tags,edit)=pending
           val success=withContext(Dispatchers.IO) {
             runCatching { contentResolver.openOutputStream(uri)?.use { output ->
-            java.io.DataInputStream(file.inputStream()).use { input ->
+            if (edit != null) {
+                val temp = File.createTempFile("edited-vocal-", ".wav", cacheDir)
+                try {
+                    remix.myplayer.karaoke.RecordingWorkAudio.write(file,null,
+                        remix.myplayer.karaoke.RecordingWorkAudio.Timing(0.0,1.0,0.0),
+                        edit.trim,byteArrayOf(),temp,edit.denoise,edit.gain)
+                    temp.inputStream().use { it.copyTo(output) }
+                } finally { temp.delete() }
+            } else java.io.DataInputStream(file.inputStream()).use { input ->
                 if (tags!=null) {
                     val header=ByteArray(8)
                     input.readFully(header)
@@ -837,15 +846,27 @@ class ComposeActivity : BaseMusicActivity() {
                             check(exportingAudio==null){"请先完成上一次保存"}
                             val id=args.getString("id")
                             val kind=args.getString("kind")
+                            val edit=args.optJSONObject("vocalEdit")?.let { settings ->
+                                require(kind=="voice" || kind=="tuned")
+                                val trim=settings.optJSONObject("trim")?.let {
+                                    val start=it.getDouble("start")
+                                    val end=it.getDouble("end")
+                                    require(start>=0 && start<end && end.isFinite()) { "录音选段无效" }
+                                    remix.myplayer.karaoke.RecordingWorkAudio.Trim(start,end)
+                                }
+                                val gain=settings.getDouble("gain")
+                                require(gain in 0.0..2.0) { "人声音量无效" }
+                                VocalEdit(trim,settings.optBoolean("denoise"),gain)
+                            }
                             val (file,name)=withContext(Dispatchers.IO){
-                                val name=when(kind) {
+                                val name=if(edit!=null) "K歌录音-${id.take(8)}-修改后的清唱.wav" else when(kind) {
                                     "work" -> karaoke.workName(id)
                                     "backing" -> "K歌录音-${id.take(8)}-伴奏.wav"
                                     else -> "K歌录音-${id.take(8)}-$kind.wav"
                                 }
                                 karaoke.audioFile(id,kind) to name
                             }
-                            saveAudioFile(file,name)
+                            saveAudioFile(file,name,edit=edit)
                             true
                         }
                         "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudioFile(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}

@@ -68,6 +68,16 @@ class RecordingWorkAudioTest {
         for (i in pcm.indices) assertEquals(4500.0,data.getShort(44+2*i).toDouble(),10.0)
     }
 
+    @Test fun exportsEditedVocalWithTrimGainAndClipping() {
+        val voice = wave("vocal.wav", shortArrayOf(10,20,100,-200,20000,-20000,70,80))
+        val result = folder.newFile("edited.wav")
+        RecordingWorkAudio.write(voice,null,RecordingWorkAudio.Timing(0.0,1.0,0.0),
+            RecordingWorkAudio.Trim(1/44100.0,3/44100.0),byteArrayOf(),result,gain=2.0)
+        val data=ByteBuffer.wrap(result.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        assertEquals(8,data.getInt(40))
+        assertArrayEquals(shortArrayOf(200,-400,32767,-32768),ShortArray(4) { data.getShort(44+2*it) })
+    }
+
     private fun wave(name:String, pcm:ShortArray):File = folder.newFile(name).apply {
         RandomAccessFile(this,"rw").use { file ->
             AudioFiles.wavHeader(file,pcm.size.toLong()/2)

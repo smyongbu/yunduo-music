@@ -261,6 +261,8 @@ async function verifyTimeline(recordingPlayer) {
     original.click();
     adjust(150);
     check('原唱',100,100);
+    const edit = mixer.getVocalEdit();
+    expect(edit.kind==='tuned' && edit.gain===2,'对比原唱时仍导出已调音量的修音清唱');
     adjust(33);
     const [dry, singer, music] = root.querySelectorAll('audio');
     near(singer.volume,.33,.001,'原唱音量');

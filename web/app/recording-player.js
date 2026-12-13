@@ -315,12 +315,13 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   const tracks = new Map();
   let context, frame, disposed = false;
-  let selectedVoice = 'raw';
+  let selectedVoice = 'raw', editedVoice = 'raw';
   let backingOn = false;
   const isOn = key => key === 'backing' ? backingOn : selectedVoice === key;
   const voicePanel = find('.take-voice-volume');
   const voiceSlider = voicePanel.querySelector('input');
   function dismissVoiceVolume(event) {
+    if (event.target.closest('.take-denoise')) return;
     if (event.target.closest('.take-listen-lyrics,.take-plot,.take-scope-head')) closeVoiceVolume();
   }
   root.addEventListener('pointerdown',dismissVoiceVolume);
@@ -352,6 +353,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const changed = selectedVoice !== key;
     if (closeVoiceVolume() && !changed) return;
     selectedVoice = key;
+    if (key !== 'reference') editedVoice = key;
     const track = tracks.get(key);
     voiceLabel.textContent = track.label + '音量';
     voiceSlider.min = key === 'tuned' ? 50 : 0;
@@ -365,7 +367,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   function fallback(key) {
     if (key === 'backing') backingOn = false;
-    else if (key === selectedVoice) { closeVoiceVolume(); selectedVoice = 'raw'; }
+    else {
+      if (key === editedVoice) editedVoice = 'raw';
+      if (key === selectedVoice) { closeVoiceVolume(); selectedVoice = 'raw'; }
+    }
   }
 
   function addButton(key, label, missing) {
@@ -703,6 +708,10 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   return {
     refreshLyrics,
     isDenoised: () => filtered,
+    getVocalEdit() {
+      return {kind:editedVoice === 'tuned' ? 'tuned' : 'voice',gain:tracks.get(editedVoice).level/100,
+        denoise:filtered,trim:selection && {...selection}};
+    },
     getTrim() { return selection && {...selection}; },
     setCorrecting(value,percent = null) {
       const label = percent === null ? '修音中' : percent+'%';

@@ -2449,7 +2449,26 @@
       const exportTuned = action(more,'导出修音清唱', () => native
         ? perform('recordExport',{id:row.id,kind:'tuned'})
         : download(row.title + ' - 修音清唱.wav',corrected));
-      more.prepend(...more.querySelectorAll('.take-export-backing'),exportBacking,exportVoice,exportTuned);
+      const exportEdited = action(more,'导出修改后的清唱',async () => {
+        const {kind,...vocalEdit} = editorPlayer.getVocalEdit();
+        const source = kind === 'tuned' ? corrected : voice;
+        exportEdited.disabled = true;
+        try {
+          if (native) {
+            await perform('recordExport',{id:row.id,kind,vocalEdit});
+          } else {
+            const {renderWave} = await import('./work-export.js');
+            const wav = await renderWave(source,'',row,new Uint8Array(),vocalEdit.trim,vocalEdit.denoise,vocalEdit.gain);
+            download(row.title+' - 修改后的清唱.wav',wav);
+          }
+        } catch (error) {
+          toast(error.message || '清唱导出失败');
+        } finally {
+          exportEdited.disabled = false;
+        }
+      });
+      exportEdited.classList.add('take-export-edited');
+      more.prepend(...more.querySelectorAll('.take-export-backing'),exportBacking,exportVoice,exportTuned,exportEdited);
       const remove = action(more,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => openRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');

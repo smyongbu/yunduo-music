@@ -57,7 +57,8 @@ internal object RecordingWorkAudio {
 
     data class CaptureStart(val skip: Int, val position: Double)
 
-    fun write(voice: File, backing: File?, timing: Timing, trim: Trim?, tags: ByteArray, target: File, denoise: Boolean = false): Long {
+    fun write(voice: File, backing: File?, timing: Timing, trim: Trim?, tags: ByteArray, target: File, denoise: Boolean = false, gain: Double = 1.0): Long {
+        require(gain in 0.0..2.0) { "人声音量无效" }
         val filter = if (denoise) VocalFilter() else null
         val voiceFrames = (voice.length() - headerBytes) / frameBytes
         val start = if (trim != null) (trim.start * sampleRate).roundToLong()
@@ -83,6 +84,10 @@ internal object RecordingWorkAudio {
                         val count = minOf(blockFrames.toLong(),end-frame).toInt()
                         input.readFully(raw.array(),0,count * frameBytes)
                         filter?.process(raw, count)
+                        if (gain != 1.0) repeat(count * 2) { i ->
+                            val sample = (raw.getShort(i * 2) * gain).roundToLong().coerceIn(-32768,32767)
+                            raw.putShort(i * 2, sample.toShort())
+                        }
                         if (music == null) {
                             output.write(raw.array(),0,count * frameBytes)
                         } else {

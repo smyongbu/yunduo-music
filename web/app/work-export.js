@@ -50,7 +50,7 @@ export async function coverJpeg(url,preset) {
   ctx.drawImage(img,x,y,size,size,0,0,384,384);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b ? resolve(b) : reject(Error('封面读取失败')),'image/jpeg',.88));
 }
-export async function renderWave(voice,backingUrl,row,tags,trim,denoise=false) {
+export async function renderWave(voice,backingUrl,row,tags,trim,denoise=false,vocalGain=1) {
   const rate = 44100;
   const decoder = new OfflineAudioContext(2,1,rate);
   let audio = await decoder.decodeAudioData(await voice.arrayBuffer());
@@ -91,7 +91,7 @@ export async function renderWave(voice,backingUrl,row,tags,trim,denoise=false) {
   for (let start=0;start<frameCount;start+=32768) {
     const frames=Math.min(32768,frameCount-start), pcm=new DataView(new ArrayBuffer(frames*block));
     for(let i=0;i<frames;i++) for(let c=0;c<channels.length;c++){
-      const sample=Math.max(-1,Math.min(1,channels[c][startFrame+start+i]));
+      const sample=Math.max(-1,Math.min(1,channels[c][startFrame+start+i]*vocalGain));
       pcm.setInt16(i*block+c*2,Math.round(sample*(sample<0?32768:32767)),true);
     }
     parts.push(pcm);

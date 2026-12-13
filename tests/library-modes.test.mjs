@@ -151,8 +151,11 @@ async function checkRecordingCorrection() {
       expect(!document.querySelector('.take-management select') && !visibleAction('重新修音'),'去掉音轨下拉框和重新修音入口');
       visibleAction('导出清唱').click();
       visibleAction('导出修音清唱').click();
+      visibleAction('导出修改后的清唱').click();
+      const edited = window.MusicHost.calls.find(item=>item.args.vocalEdit);
+      expect(edited?.args.kind==='voice' && edited.args.vocalEdit.gain===1,'导出修改后的清唱附带编辑设置');
       const kinds = window.MusicHost.calls.filter(item=>item.action==='recordExport').map(item=>item.args.kind);
-      expect(kinds.join(',')==='voice,tuned','两种清唱分别导出原始和修音人声');
+      expect(kinds.join(',')==='voice,tuned,voice','两种清唱分别导出原始和修音人声');
     }
   }
 }
