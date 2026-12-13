@@ -1068,15 +1068,6 @@
 #musicTools[data-title="演唱设置"] #toolBody>.lyric-style-control+.lyric-style-control{border-top:1px solid #8883}
 #musicTools[data-title="演唱设置"] input[role=switch]{justify-self:end}
 #musicTools[data-title="演唱设置"] select{min-height:48px;padding:0 10px;border:1px solid #8885;border-radius:9px;background:transparent;color:inherit;font:inherit}
-#musicTools[data-title="演唱设置"] .delay-value{
-  box-sizing:border-box;width:100%;min-height:48px;border:1px solid #8885;border-radius:9px;
-  background:#80808812;color:inherit;padding:0 10px;font:inherit
-}
-#musicTools[data-title="演唱设置"] .delay-value{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px}
-#musicTools[data-title="演唱设置"] .delay-value input[type=number]{width:0;flex:1;min-width:0;height:46px;padding:0;border:0;background:transparent;color:inherit;font-size:14px}
-
-#musicTools .delay-slider{width:100%;min-width:0;height:48px;margin:0;accent-color:var(--player-accent,#00e887)}
-
 #musicTools .playlist-pick{display:flex;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere}
 #musicTools .playlist-pick:has(:disabled){opacity:.6}
 #phoneApp .vocal-comparison[hidden],#phoneApp .vocal-comparison:has(output:empty){display:none}
@@ -1103,9 +1094,8 @@
 #musicTools .lyric-style-control button{min-height:48px;border:1px solid #8885;border-radius:9px;background:#80808812;color:inherit}
 #musicTools .lyric-style-control button[aria-pressed=true]{border-color:var(--player-accent,#00e887);background:#00e88722}
 #phoneApp #musicTools[data-title="演唱设置"]>.row:first-child{background:transparent;color:inherit}
-#phoneApp #musicTools[data-title="演唱设置"] :is(.lyric-style-control button,.delay-value){border:1px solid #fff3;border-radius:12px;background:#ffffff14}
+#phoneApp #musicTools[data-title="演唱设置"] .lyric-style-control button{border:1px solid #fff3;border-radius:12px;background:#ffffff14}
 #phoneApp #musicTools[data-title="演唱设置"] .lyric-style-control button[aria-pressed=true]{border-color:#cec6ff8c;background:#a89aff4d}
-#phoneApp #musicTools[data-title="演唱设置"] .delay-slider{accent-color:#bcb6ff}
 #phoneApp #musicTools .scan-size-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 8px}
 #phoneApp .scan-size-field output{white-space:nowrap;font-variant-numeric:tabular-nums}
 #phoneApp .scan-size-field input[type=range]{grid-column:1/-1;min-width:0;min-height:48px}

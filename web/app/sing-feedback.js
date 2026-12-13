@@ -383,8 +383,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
         if(id!==take)return;
         if(timing)setRecordingControl('recording',(audio.currentTime-timing.position)/timing.rate);
         if(!audio.paused && !audio.seeking && audio.readyState>=3){
-          const delay=timing?.delay ?? (Number(localStorage.getItem('sing-delay-ms'))||0)/1000;
-          const t=audio.currentTime-(delay+samples.length/(2*context.sampleRate))*audio.playbackRate;
+          const t=audio.currentTime-samples.length/(2*context.sampleRate)*audio.playbackRate;
           const i=Math.round(t/step);
           if(i>=0 && i!==last){
             analyser.getFloatTimeDomainData(samples);

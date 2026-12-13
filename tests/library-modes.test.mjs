@@ -27,6 +27,7 @@ function installBridge() {
     navidromeDownloads:{songs:[{id:'remote-13'}]}
   };
   localStorage.setItem('karaoke-player-v1', JSON.stringify({karaoke:true}));
+  localStorage.setItem('sing-delay-ms','230');
   window.MusicHost = {
     calls:[],
     request(raw) {
@@ -81,6 +82,14 @@ async function checkLibrary() {
   row('云端已就绪').querySelector('.library-song-head').click();
   await wait(() => call('separationPlay'), '伴奏就绪后应开始演唱');
   expect(call('separationPlay').id === '-13', '演唱应传就绪歌曲的原生 ID');
+  await wait(() => !document.querySelector('#homePage').hidden, '打开演唱页');
+  document.querySelector('#homePage button[aria-label="演唱设置"]').click();
+  const settings = document.querySelector('#musicTools[data-title="演唱设置"][open]');
+  expect(settings?.querySelector('select[aria-label="音准显示样式"]'), '演唱设置应保留音准样式');
+  expect(!settings.querySelector('input[type="number"], input[type="range"]'), '演唱设置应移除延迟数字框和滑杆');
+  expect(!call('karaokeDelay'), '启动时不应再次应用旧版保存的校准值');
+  settings.querySelector('#toolClose').click();
+  expect(!settings.open, '可正常关闭演唱设置');
   const queue = call('separationPlay').queue;
   expect(queue.length === 2 && queue.includes('11') && queue.includes('-13'), '演唱队列只应包含已就绪的本地和云端歌曲');
 }

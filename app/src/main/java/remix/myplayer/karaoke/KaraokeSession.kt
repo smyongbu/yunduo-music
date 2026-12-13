@@ -76,7 +76,7 @@ class KaraokeSession private constructor(private val context:Context){
       check(routeReady || ++routeAttempts<12){"系统未使用所选麦克风，请重新选择"}
       if(!routeReady)continue
      }
-     val time=position()-microphoneDelayMs/1000.0-count/(2.0*44100)
+     val time=position()-count/(2.0*44100)
      if(time<0){livePitch=0.0;continue}
      val hz=AudioMath.pitch(samples,count).hz
      val level=sqrt((0 until count).sumOf{samples[it].toDouble()*samples[it]}/count)/32768
@@ -145,7 +145,6 @@ class KaraokeSession private constructor(private val context:Context){
   microphoneId=id
   return microphones()
  }
- @Volatile var microphoneDelayMs=0
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
  @Volatile private var monitorRoute=""
  @Volatile private var monitorError=false
@@ -291,7 +290,7 @@ class KaraokeSession private constructor(private val context:Context){
   check(selectedMicrophone==0 || inputDevices().any{it.id==selectedMicrophone}){"麦克风已断开，请在调音中重新选择"}
   source.put("microphoneId",selectedMicrophone)
   val id=UUID.randomUUID().toString();val dir=File(root,id).apply{mkdirs()}
-  File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("rate",speed).put("delayMs",microphoneDelayMs).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
+  File(dir,"record.json").writeText(source.put("id",id).put("songId",songId).put("title",title).put("accompaniment",accompaniment.path).put("offset",position.coerceAtLeast(0.0)).put("rate",speed).put("delayMs",0).put("lyricTimes",JSONArray(lyricTimes)).put("created",System.currentTimeMillis()).put("status","recording").toString())
   reserved=true;state=JSONObject().put("status","starting").put("id",id).put("title",title);return id
  }
  fun failStart(message:String){reserved=false;state=JSONObject().put("status","failed").put("error",message)}
@@ -303,7 +302,6 @@ class KaraokeSession private constructor(private val context:Context){
    val requestedStart=meta.getDouble("offset")
    var position=requestedStart
    var speed=meta.optDouble("rate",1.0)
-   val delay=meta.optInt("delayMs")/1000.0
    val cues=meta.getJSONArray("lyricTimes")
    val scoring=KaraokeNoteScore(reference,(0 until cues.length()).map{cues.getDouble(it)})
    val monitor=KaraokeMonitor()
@@ -372,7 +370,7 @@ class KaraokeSession private constructor(private val context:Context){
       val pcm=ByteBuffer.allocate(n*4).order(ByteOrder.LITTLE_ENDIAN);var level=0.0
       for(i in 0 until n){pcm.putShort(input[i]);pcm.putShort(input[i]);level+=input[i].toDouble()*input[i]};out.write(pcm.array());frames+=n
       val pitch=AudioMath.pitch(input,n)
-      val sampleTime=position+((frames-n)/44100.0-delay)*speed
+      val sampleTime=position+(frames-n)/44100.0*speed
       scoring.capture(sampleTime,pitch.hz)
       if(frames>=nextScore || frames==n.toLong()){
        if(Build.VERSION.SDK_INT>=23)actual=recorder.routedDevice

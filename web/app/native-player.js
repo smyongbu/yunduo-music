@@ -681,29 +681,6 @@
         (nativeFeedback||practice)?.setPitchStyle(pitchStyleSelect.value);
       };
       pitchStyle.append('音准样式',pitchStyleSelect);body.append(pitchStyle);
-      const delay=input(body,'麦克风延迟校准',localStorage.getItem('sing-delay-ms')||'0','number');
-      const valueBox=document.createElement('span');
-      valueBox.className='delay-value';
-      delay.before(valueBox);
-      valueBox.append(delay,'毫秒');
-      delay.min=0;delay.max=800;delay.step=10;
-      const slider=document.createElement('input');
-      slider.type='range';slider.min=delay.min;slider.max=delay.max;slider.step=delay.step;
-      slider.value=delay.value;
-      slider.className='delay-slider';
-      slider.setAttribute('aria-label','麦克风延迟校准（毫秒）');
-      body.append(slider);
-      function saveDelay(value){
-        delay.value=slider.value=value;
-        slider.setAttribute('aria-valuetext',value+' 毫秒');
-        localStorage.setItem('sing-delay-ms',value);
-        if(native)void perform('karaokeDelay',{milliseconds:Number(value)});
-      }
-      slider.setAttribute('aria-valuetext',slider.value+' 毫秒');
-      slider.oninput=()=>saveDelay(slider.value);
-      delay.oninput=()=>{if(delay.value && delay.validity.valid)saveDelay(delay.value);};
-      delay.onchange=()=>saveDelay(Math.min(800,Math.max(0,Math.round(Number(delay.value)/10)*10)));
-
     }
   }
   let lyricWork=Promise.resolve();
@@ -4922,8 +4899,6 @@
       nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform,notify:toast,setNoticeHint:setStageNoticeHint});
       if(player.song)renderKaraoke(player,Number(player.position)||0);
     }).catch(()=>toast('音准与节奏界面加载失败'));
-    const delay=Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0));
-    if(delay)void perform('karaokeDelay',{milliseconds:delay});
   }
   appRoot.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
     const popover=$('#volumePopover');

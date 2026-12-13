@@ -107,8 +107,7 @@ export function setupComparison(settings, audio, notify, effects) {
     if (!window.MediaRecorder) { notify('当前浏览器不支持录后试听'); return; }
     try {
       const recorder = new MediaRecorder(stream);
-      const timing = {position:audio.currentTime, rate:audio.playbackRate,
-        delay:Math.min(800,Math.max(0,Number(localStorage.getItem('sing-delay-ms'))||0))/1000};
+      const timing = {position:audio.currentTime, rate:audio.playbackRate};
       const session = {recorder, chunks:[], url:audio.currentSrc, ...timing,
         version, keep:false};
       recorder.ondataavailable = ({data}) => { if (data.size) session.chunks.push(data); };
@@ -127,7 +126,7 @@ export function setupComparison(settings, audio, notify, effects) {
         }
         if (decoded.length < decoded.sampleRate * 3) { notify('录音不足 3 秒，未保存'); return; }
         const meta = {...song, id:crypto.randomUUID(), created, offset:session.position,
-          duration:decoded.duration, delay:session.delay, rate:session.rate};
+          duration:decoded.duration, delay:0, rate:session.rate};
         saveTake(meta, voice).then(() => notify('已保存到「我的录音」','recording-saved'))
           .catch(() => notify('录音保存失败，请检查浏览器存储空间'));
         prepare(session, decoded);
@@ -172,7 +171,7 @@ export function setupComparison(settings, audio, notify, effects) {
     setPlaybackAvailability(false);
     status.textContent = '正在更新试听';
     try {
-      const rendered = await renderComparison(voice,backing,session.position,session.rate,session.delay,effects());
+      const rendered = await renderComparison(voice,backing,session.position,session.rate,0,effects());
       if(session.version!==version || request!==revision)return;
       buffers = rendered;
       setPlaybackAvailability(true);

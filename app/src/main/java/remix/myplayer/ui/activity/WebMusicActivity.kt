@@ -739,12 +739,6 @@ class ComposeActivity : BaseMusicActivity() {
                             true
                         }
                         "karaokeAnalysis" -> withContext(Dispatchers.IO) { karaoke.analysisFor(args.getLong("revision")) }
-                        "karaokeDelay" -> {
-                            val delay=args.getInt("milliseconds")
-                            require(delay in 0..800){"延迟校准值无效"}
-                            karaoke.microphoneDelayMs=delay
-                            true
-                        }
                         "karaokeMicrophones" -> karaoke.microphones()
                         "karaokeSelectMicrophone" -> {
                             check(!karaoke.isRecording()){"请先结束录音"}
