@@ -1236,6 +1236,48 @@
     remove.className = 'take-batch-delete';
     batch.append(count,cancel,remove);
     list.before(batch);
+
+    // 长按后会重建列表，抬手产生的点击不能落到新行或批量操作栏上。
+    const rowForItem = new WeakMap();
+    let hold, held = false;
+    function clearHold() {
+      clearTimeout(hold?.timer);
+      hold = null;
+    }
+    list.addEventListener('pointerdown', event => {
+      clearHold();
+      held = false;
+      if (selecting || activeFilter !== 'pending' || !event.isPrimary || event.button !== 0) return;
+      const item = event.target.closest('.take-row');
+      if (!item || !list.contains(item) || item.dataset.state === 'running') return;
+      const row = rowForItem.get(item);
+      if (!row) return;
+      item.setPointerCapture(event.pointerId);
+      hold = {id:event.pointerId,x:event.clientX,y:event.clientY,timer:setTimeout(() => {
+        clearHold();
+        if (!item.isConnected || !sheet.open || sheet.inert || takeState(row) === 'running') return;
+        held = true;
+        selecting = true;
+        selected.set(row.id,row);
+        renderRows();
+        list.querySelector('.take-selectable[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+      },500)};
+    },true);
+    list.addEventListener('pointermove',event => {
+      if (hold && Math.hypot(event.clientX-hold.x,event.clientY-hold.y)>10) clearHold();
+    });
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+      list.addEventListener(name,event => { if (hold?.id === event.pointerId) clearHold(); });
+    }
+    list.addEventListener('click',event => {
+      if (!held || !event.detail) return;
+      held = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },true);
+    list.addEventListener('contextmenu',event => {
+      if (activeFilter === 'pending' && event.target.closest('.take-row')) event.preventDefault();
+    });
     function updateSelection() {
       batch.hidden = !selecting;
       count.textContent = deleting ? '正在删除录音…' : confirming ? '删除所选 '+selected.size+' 条？' : '已选 '+selected.size+' 条';
@@ -1328,6 +1370,7 @@
           else openRecording(row, back, forSong && (id => recordingsSheet({...view, filter:'ready', id})));
         });
         item.className = 'take-row';
+        rowForItem.set(item,row);
         item.dataset.take = row.id;
         const state = takeState(row);
         item.dataset.state = state;
