@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_navy">#11172A</color>
+    <item name="ic_app" type="mipmap">@mipmap/ic_launcher</item>
+</resources>

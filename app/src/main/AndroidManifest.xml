@@ -42,7 +42,7 @@
   <application
     android:enableOnBackInvokedCallback="true"
     android:allowBackup="false"
-    android:icon="@mipmap/ic_launcher"
+    android:icon="@mipmap/ic_app"
     android:label="人声分离"
     android:name=".App"
     android:supportsRtl="true"
