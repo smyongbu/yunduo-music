@@ -232,6 +232,7 @@ async function verifyTimeline(recordingPlayer) {
     };
     const check = (label, max, value) => {
       expect(!panel.hidden && panel.querySelector('label').textContent === label + '音量', '显示对应人声音量');
+      expect(+level.min === (label === '修音' ? 50 : 0), label + '的最低音量');
       expect(+level.max === max && +level.value === value, label + '的范围和独立音量');
       expect(panel.querySelector('output').value === value + '%', '实时显示百分比');
     };
@@ -243,7 +244,13 @@ async function verifyTimeline(recordingPlayer) {
     adjust(150);
     backingSwitch.click();
     tuned.click();
-    adjust(200);
+    check('修音',200,100);
+    adjust(0);
+    check('修音',200,50);
+    expect(level.style.getPropertyValue('--played') === '0%', '修音最低音量对应滑杆起点');
+    adjust(220);
+    check('修音',200,200);
+    expect(level.style.getPropertyValue('--played') === '100%', '修音最高音量对应滑杆终点');
     original.click();
     adjust(150);
     check('原唱',100,100);

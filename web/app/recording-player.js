@@ -331,7 +331,9 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     const percent = voiceSlider.value + '%';
     voiceValue.value = percent;
     voiceSlider.setAttribute('aria-valuetext',percent);
-    voiceSlider.style.setProperty('--played',100 * voiceSlider.valueAsNumber / Number(voiceSlider.max) + '%');
+    const min = Number(voiceSlider.min);
+    const fraction = (voiceSlider.valueAsNumber - min) / (Number(voiceSlider.max) - min);
+    voiceSlider.style.setProperty('--played',100 * fraction + '%');
   }
   voiceSlider.oninput = () => {
     tracks.get(selectedVoice).level = voiceSlider.valueAsNumber;
@@ -352,6 +354,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     selectedVoice = key;
     const track = tracks.get(key);
     voiceLabel.textContent = track.label + '音量';
+    voiceSlider.min = key === 'tuned' ? 50 : 0;
     voiceSlider.max = key === 'reference' || !window.AudioContext ? 100 : 200;
     voiceSlider.value = track.level;
     displayLevel();
