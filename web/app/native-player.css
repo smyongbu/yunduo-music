@@ -1967,9 +1967,6 @@
   .take-extra-actions .tool-action {grid-column:span 4;margin:0}
   .take-extra-actions.two-columns > .tool-action,
   .take-extra-actions > .tool-action.take-export-edited {grid-column:span 6}
-  .take-extra-actions .take-export-backing[aria-pressed=true] {border-color:currentColor;background:var(--take-raised)}
-  .take-export-backing::before {content:"";display:inline-block;box-sizing:border-box;width:12px;height:12px;margin-inline-end:5px;vertical-align:-1px;border:1px solid var(--take-muted);border-radius:50%}
-  .take-export-backing[aria-pressed=true]::before {border-color:currentColor;background:radial-gradient(circle,currentColor 2.5px,transparent 3px)}
   .take-extra-actions > .tool-action:is(.take-edit-lyrics,.take-delete) {grid-column:span 3}
   .take-extra-actions .take-delete {color:var(--take-warning)}
   .take-export-format {min-width:0;margin:20px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}

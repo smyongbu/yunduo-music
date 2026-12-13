@@ -66,7 +66,7 @@ export async function renderWave(voice,backingUrl,row,tags,trim,denoise=false,vo
   }
   if (backingUrl) {
     const response = await fetch(backingUrl);
-    if (!response.ok) throw Error('伴奏读取失败，可取消「加入伴奏」后导出人声。');
+    if (!response.ok) throw Error('伴奏读取失败，请重试或单独导出清唱。');
     const backing = await decoder.decodeAudioData(await response.arrayBuffer());
     const delay = Math.min(Math.max(row.delay || 0,0),audio.duration);
     const begin=trim ? first/rate : delay;

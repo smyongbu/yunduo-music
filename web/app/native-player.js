@@ -1768,7 +1768,7 @@
     const publish=action(exportArea,saveLabel,async()=>{
       const format = exportFormat;
       const denoise = isDenoised();
-      const track = getTrack(denoise,includeBacking);
+      const track = getTrack(denoise);
       publish.disabled=true;
       publish.textContent='正在生成音乐文件…';
       try {
@@ -1796,14 +1796,14 @@
           const parts=[];
           for(let i=0;i<tags.length;i+=8192) parts.push(String.fromCharCode(...tags.subarray(i,i+8192)));
           const id=await request('recordPublish',{id:row.id,kind:track.key,name,work:completedWork,
-            includeBacking:includeBacking && Boolean(backingUrl),tags:btoa(parts.join(''))});
+            includeBacking:Boolean(backingUrl),tags:btoa(parts.join(''))});
           if (publish.isConnected && sheet.open) {
             if (onPublished) await onPublished(id);
             else await recordingsSheet({filter:'ready',id});
           }
           return;
         } else {
-          const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim,completedWork.denoise);
+          const wave = await renderWave(track.audio,backingUrl,row,tags,work.trim,completedWork.denoise);
           let file = wave;
           if (format !== 'wav') {
             const response = await fetch('/dev-local/export-audio',{
@@ -1814,7 +1814,7 @@
           }
           const id = crypto.randomUUID();
           const duration = work.trim ? work.trim.end-work.trim.start :
-            recordingDuration - (includeBacking && backingUrl ? Math.min(Math.max(row.delay || 0,0),recordingDuration) : 0);
+            recordingDuration - (backingUrl ? Math.min(Math.max(row.delay || 0,0),recordingDuration) : 0);
           await (await import('./recorded-songs.js')).saveTake({
             id, title:work.title, songId:row.songId, created:Date.now(), duration,
             completedFile:name, customCover:picture ? 'photo:saved' : '', work:completedWork
@@ -1836,15 +1836,6 @@
     });
     publish.classList.add('take-work-export');
     exportArea.append(feedback);
-    let includeBacking = Boolean(backingUrl);
-    if (backingUrl) {
-      const backing = action(more,'加入伴奏',() => {
-        includeBacking = !includeBacking;
-        backing.setAttribute('aria-pressed',String(includeBacking));
-      });
-      backing.classList.add('take-export-backing');
-      backing.setAttribute('aria-pressed','true');
-    }
   }
   async function requestDesktopCorrection(row,voice,signal) {
     const id = crypto.randomUUID();
@@ -2458,9 +2449,9 @@
       sound.append(playerBox);
       const details = recordingEditors(body,sound,editorPlayer.pause,editorPlayer.refreshLyrics);
       const more = takeElement('div','take-extra-actions');
-      function getTrack(denoise,withBacking) {
+      function getTrack(denoise) {
         if (corrected) return {key:'tuned',audio:corrected};
-        if (native && row.mixed && !denoise && (withBacking || !backingUrl)) return {key:'mix'};
+        if (native && row.mixed && !denoise) return {key:'mix'};
         return {key:'voice',audio:voice};
       }
       renderWorkFields(details,row,getTrack,editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),onPublished);
@@ -2511,7 +2502,7 @@
         }
       });
       exportEdited.classList.add('take-export-edited');
-      more.prepend(...more.querySelectorAll('.take-export-backing'),exportBacking,exportVoice,exportTuned,exportEdited);
+      more.prepend(exportBacking,exportVoice,exportTuned,exportEdited);
       const remove = action(more,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => openRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
@@ -2573,7 +2564,7 @@
         run.textContent = native ? (state === 'failed' ? '重试 Diff-Pitcher 修音' : 'Diff-Pitcher 模型修音') :
           state === 'failed' ? '重试修音' : state === 'ready' ? '重新修音' : '一键修音';
         exportTuned.hidden = !corrected;
-        more.classList.toggle('two-columns',Boolean(corrected) === Boolean(backingUrl));
+        more.classList.toggle('two-columns',!corrected);
         remove.disabled = state === 'running';
         refreshProgress();
       }
