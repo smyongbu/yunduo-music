@@ -1641,7 +1641,7 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,versions,editor,more,backingUrl,player,trimSource,timeline,onPublished) {
+  function renderWorkFields(container,row,getTrack,editor,more,backingUrl,player,trimSource,timeline,onPublished) {
     const {getTrim,isDenoised}=player;
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
@@ -1692,23 +1692,6 @@
     });
     const exportArea=takeElement('section','take-management');
     container.append(exportArea,formatGroup);
-    const audioField=takeElement('label','tool-field','导出音轨');
-    const version=document.createElement('select');
-    let chosenVersion=false;
-    version.onchange=()=>{ chosenVersion=true; };
-    function updateVersions(items) {
-      const selected=version.value;
-      versions=items;
-      version.replaceChildren(...items.map(item=>new Option(item.label,item.key)));
-      audioField.hidden=items.length<2;
-      if (chosenVersion && items.some(item=>item.key===selected)) version.value=selected;
-    }
-    updateVersions(versions);
-    trimSource.addEventListener('denoisechange',() => {
-      if (!chosenVersion && versions[0].key==='mix') version.value=isDenoised() ? 'voice' : 'mix';
-    });
-    audioField.append(version);
-    exportArea.append(audioField);
     const feedback=takeElement('p','take-meta');
     feedback.setAttribute('role','status');
     let pendingSave=Promise.resolve();
@@ -1741,6 +1724,8 @@
     trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,saveLabel,async()=>{
       const format = exportFormat;
+      const denoise = isDenoised();
+      const track = getTrack(denoise,includeBacking);
       publish.disabled=true;
       publish.textContent='正在生成音乐文件…';
       try {
@@ -1761,13 +1746,13 @@
           try { picture=await coverJpeg(url,sleeveIndex(row)); }
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
-        const completedWork = {...work,lyrics:lyricsForTrim(work.trim),denoise:isDenoised() && version.value!=='mix'};
+        const completedWork = {...work,lyrics:lyricsForTrim(work.trim),denoise};
         const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
           const parts=[];
           for(let i=0;i<tags.length;i+=8192) parts.push(String.fromCharCode(...tags.subarray(i,i+8192)));
-          const id=await request('recordPublish',{id:row.id,kind:version.value,name,work:completedWork,
+          const id=await request('recordPublish',{id:row.id,kind:track.key,name,work:completedWork,
             includeBacking:includeBacking && Boolean(backingUrl),tags:btoa(parts.join(''))});
           if (publish.isConnected && sheet.open) {
             if (onPublished) await onPublished(id);
@@ -1775,7 +1760,6 @@
           }
           return;
         } else {
-          const track=versions.find(v=>v.key===version.value);
           const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim,completedWork.denoise);
           let file = wave;
           if (format !== 'wav') {
@@ -1818,7 +1802,6 @@
       backing.classList.add('take-export-backing');
       backing.setAttribute('aria-pressed','true');
     }
-    return updateVersions;
   }
   async function requestDesktopCorrection(row,voice,signal) {
     const id = crypto.randomUUID();
@@ -2432,17 +2415,17 @@
       sound.append(playerBox);
       const details = recordingEditors(body,sound,editorPlayer.pause,editorPlayer.refreshLyrics);
       const more = takeElement('div','take-extra-actions');
-      const versions=()=>[
-        ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
-        ...(row.mixed ? [{key:'mix',label:'已生成的混音（不再降噪）'}] : []),
-        {key:'voice',label:'原声',audio:voice}
-      ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),onPublished);
+      function getTrack(denoise,withBacking) {
+        if (corrected) return {key:'tuned',audio:corrected};
+        if (native && row.mixed && !denoise && (withBacking || !backingUrl)) return {key:'mix'};
+        return {key:'voice',audio:voice};
+      }
+      renderWorkFields(details,row,getTrack,editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),onPublished);
       details.insertBefore(more,details.querySelector('.take-export-format'));
-      const exportVoice = action(more,'导出原声',() => {
+      const exportVoice = action(more,'导出清唱',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
-        download(row.title + ext, voice);
+        download(row.title + ' - 清唱' + ext, voice);
       });
       const exportBacking = action(more,'导出伴奏',async () => {
         if (native) return perform('recordExport',{id:row.id,kind:'backing'});
@@ -2463,7 +2446,10 @@
         finally { exportBacking.disabled = !backingUrl && !demoStems; }
       });
       exportBacking.disabled = !backingUrl && !demoStems;
-      more.prepend(...more.querySelectorAll('.take-export-backing'),exportVoice,exportBacking);
+      const exportTuned = action(more,'导出修音清唱', () => native
+        ? perform('recordExport',{id:row.id,kind:'tuned'})
+        : download(row.title + ' - 修音清唱.wav',corrected));
+      more.prepend(...more.querySelectorAll('.take-export-backing'),exportBacking,exportVoice,exportTuned);
       const remove = action(more,'删除录音', () => {
         const confirm = settingsPage('删除录音', () => openRecording(row,back),'返回作品');
         info(confirm, '删除这次录制的《'+row.title+'》？');
@@ -2475,10 +2461,6 @@
         });
       });
       remove.classList.add('take-delete');
-      const exportTuned = action(more,'导出修音版 WAV', () => native
-        ? perform('recordExport',{id:row.id,kind:'tuned'})
-        : download(row.title + ' - 修音.wav',corrected));
-      const repeat = action(more,'重新修音',showCorrection);
       let completedHere = false;
       function refreshProgress() {
         const state = takeState(row);
@@ -2529,13 +2511,12 @@
         run.textContent = native ? (state === 'failed' ? '重试 Diff-Pitcher 修音' : 'Diff-Pitcher 模型修音') :
           state === 'failed' ? '重试修音' : state === 'ready' ? '重新修音' : '一键修音';
         exportTuned.hidden = !corrected;
-        repeat.hidden = !canCorrect(row) || (state !== 'running' && !corrected);
-        repeat.textContent = state === 'running' ? '查看修音进度' : '重新修音';
+        more.classList.toggle('two-columns',Boolean(corrected) === Boolean(backingUrl));
         remove.disabled = state === 'running';
         refreshProgress();
       }
       refresh();
-      if (native) addNativeMixTools(more,row,versions,updateVersions);
+      if (native) addNativeMixTools(more,row);
       onRecordingChange = (id, changes, result) => {
         if (id !== row.id) return;
         Object.assign(row,changes);
@@ -2543,14 +2524,13 @@
           completedHere = true;
           corrected = result;
           editorPlayer.setCorrection(result);
-          updateVersions(versions());
         }
         refresh();
       };
       onCorrectionProgress = id => { if (id === row.id) refreshProgress(); };
     } catch { if (playerBox.isConnected && sheet.open) playerBox.textContent = '录音读取失败，请返回后重试。'; }
   }
-  function addNativeMixTools(more, row, versions, updateVersions) {
+  function addNativeMixTools(more, row) {
     if (row.noteScore) info(more,'跟唱得分 ' + row.noteScore.score + ' / 10000');
     if (!row.backingAvailable && !row.mixed) return;
     const b = document.createElement('details');
@@ -2576,7 +2556,6 @@
         if (result !== null) {
           row.mixed = true;
           play.hidden = exportMix.hidden = false;
-          updateVersions(versions());
         }
       });
     }

@@ -462,7 +462,6 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     } finally {
       denoise.setAttribute('aria-checked',String(filtered));
       denoise.disabled = false;
-      if (!disposed) root.dispatchEvent(new Event('denoisechange'));
     }
   };
 

@@ -140,6 +140,19 @@ async function checkRecordingCorrection() {
       expect(window.MusicHost.calls.find(item => item.action === 'recordCancel')?.args.id === id,'取消当前录音的修音任务');
       await find('.take-correction .take-run:not([hidden])');
       expect(sheet.querySelector('.take-correct-cancel').hidden,'取消后可再修音');
+      const more = await find('.take-extra-actions');
+      const visibleAction = name => [...more.querySelectorAll('button:not([hidden])')].find(b=>b.textContent===name);
+      expect(!visibleAction('导出修音清唱'),'未生成修音时隐藏修音清唱');
+      actions[0].click();
+      window.NativeMusic.receive('reply',{id:window.MusicHost.correcting,ok:true,data:123});
+      await find('.take-correction[data-state="ready"]');
+      sheet.querySelector('[aria-label="关闭"]').click();
+      await new Promise(resolve=>setTimeout(resolve,30));
+      expect(!document.querySelector('.take-management select') && !visibleAction('重新修音'),'去掉音轨下拉框和重新修音入口');
+      visibleAction('导出清唱').click();
+      visibleAction('导出修音清唱').click();
+      const kinds = window.MusicHost.calls.filter(item=>item.action==='recordExport').map(item=>item.args.kind);
+      expect(kinds.join(',')==='voice,tuned','两种清唱分别导出原始和修音人声');
     }
   }
 }
