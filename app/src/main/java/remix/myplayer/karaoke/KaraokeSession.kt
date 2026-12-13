@@ -522,7 +522,7 @@ class KaraokeSession private constructor(private val context:Context){
   cancelCorrectionRequested=true
   return true
  }
- fun correct(id:String, neural:Boolean, onProgress:(processed:Double,total:Double)->Unit):Long {
+ fun correct(id:String, onProgress:(processed:Double,total:Double)->Unit):Long {
   synchronized(this){
    check(correctingId==null){"已有录音正在修音，请稍后重试"}
    cancelCorrectionRequested=false
@@ -537,7 +537,7 @@ class KaraokeSession private constructor(private val context:Context){
    try {
     NativeWorkAudio.correct(
      file(id,"voice"),audioFile(id,"reference"),timing,part,
-     if(neural) correctionPack.verifiedFolder() else null
+     correctionPack.verifiedFolder()
     ){processed,total->
      check(!cancelCorrectionRequested){"已取消修音"}
      onProgress(processed,total)

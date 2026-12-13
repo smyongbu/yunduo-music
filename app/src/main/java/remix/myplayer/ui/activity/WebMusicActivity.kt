@@ -785,7 +785,7 @@ class ComposeActivity : BaseMusicActivity() {
                         }
                         "recordCorrect" -> withContext(Dispatchers.IO) {
                             val recordingId = args.getString("id")
-                            karaoke.correct(recordingId, args.optBoolean("neural",false)) { processed, total ->
+                            karaoke.correct(recordingId) { processed, total ->
                                 emit("recordCorrectionProgress", JSONObject()
                                     .put("id",recordingId).put("processed",processed).put("total",total))
                             }

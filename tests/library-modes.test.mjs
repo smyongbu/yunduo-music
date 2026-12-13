@@ -24,7 +24,11 @@ function installBridge() {
     library:{songs:[local], playlists:[], history:[]},
     webSettings:{}, playbackSettings:{显示云端歌曲:true}, playbackOptions:{},
     navidromeState:{address:'https://music.invalid'},
-    navidromeDownloads:{songs:[{id:'remote-13'}]}
+    navidromeDownloads:{songs:[{id:'remote-13'}]},
+    recordings:[
+      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true},
+      {id:'missing-model', title:'缺模型', songId:'11', created:1, duration:2, referenceAvailable:true, pitcherInstalled:false}
+    ]
   };
   localStorage.setItem('karaoke-player-v1', JSON.stringify({karaoke:true}));
   localStorage.setItem('sing-delay-ms','230');
@@ -92,9 +96,44 @@ async function checkLibrary() {
   expect(!settings.open, '可正常关闭演唱设置');
   const queue = call('separationPlay').queue;
   expect(queue.length === 2 && queue.includes('11') && queue.includes('-13'), '演唱队列只应包含已就绪的本地和云端歌曲');
+  window.NativeMusic.back();
 }
 
-test('安卓曲库仅收到查询回复时保留本地歌，云端歌曲支持菜单和模式切换', {
+async function checkRecordingCorrection() {
+  const expect = (value, label) => { if (!value) throw Error(label); };
+  const find = async selector => {
+    const end = performance.now() + 4000;
+    for (;;) {
+      const element = document.querySelector(selector);
+      if (element) return element;
+      expect(performance.now() < end, '未找到 ' + selector);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  };
+  (await find('#libraryMenu')).click();
+  const recordings = [...document.querySelectorAll('#libraryDrawer button')].find(button => button.textContent === '我的录音');
+  expect(recordings, '存在我的录音入口');
+  recordings.click();
+  for (const id of ['missing-model','has-model']) {
+    (await find('.take-row[data-take="' + id + '"]')).click();
+    (await find('.take-voices button:nth-child(2)')).click();
+    const sheet = await find('.take-correct-window[open]');
+    const actions = [...sheet.querySelectorAll('.take-correction button:not([hidden])')];
+    if (id === 'missing-model') {
+      expect(!actions.length && sheet.textContent.includes('从文件夹安装修音模型'), '缺少资源时只提示安装');
+      sheet.querySelector('[aria-label="关闭"]').click();
+      await new Promise(resolve => setTimeout(resolve, 30));
+      (await find('#toolClose')).click();
+    } else {
+      expect(actions.length === 1 && actions[0].textContent === 'Diff-Pitcher 模型修音', '只提供 Diff-Pitcher 修音');
+      actions[0].click();
+      const request = window.MusicHost.calls.find(item => item.action === 'recordCorrect');
+      expect(request?.args.id === id && !('neural' in request.args), '修音请求只传录音 ID');
+    }
+  }
+}
+
+test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
   skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000
 }, async () => {
   const temp = await realpath(tmpdir());
@@ -120,7 +159,7 @@ test('安卓曲库仅收到查询回复时保留本地歌，云端歌曲支持�
         body = body.toString().replace('<head>', `<head><script>(${installBridge})();</script>`)
           .replace('</body>', `<script>
             const report = body => fetch('/result', {method:'POST', body});
-            (${checkLibrary})().then(() => report('通过'), error => report(error.stack));
+            (${checkLibrary})().then(${checkRecordingCorrection}).then(() => report('通过'), error => report(error.stack));
           </script></body>`);
       }
       res.setHeader('Content-Type', type + '; charset=utf-8');

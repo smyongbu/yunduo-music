@@ -26,7 +26,6 @@ internal object NativeWorkAudio {
         catch (error: UnsatisfiedLinkError) { throw IOException("音频处理组件无法加载，请重新安装应用", error) }
     }
 
-    private external fun retune(voice: ShortArray, guide: ShortArray, referenceStart: Double, speed: Double): ShortArray
     private external fun mp3(wave: String, target: String, frames: Long, tags: ByteArray)
 
     private external fun openPitcher(folder: String): Long
@@ -35,7 +34,7 @@ internal object NativeWorkAudio {
 
     fun correct(
         voice: File, reference: File, timing: RecordingWorkAudio.Timing, target: File,
-        modelFolder: File?, onProgress: (processed: Double, total: Double) -> Unit
+        modelFolder: File, onProgress: (processed: Double, total: Double) -> Unit
     ) {
         nativeLibrary
         val frames = (voice.length() - headerBytes) / frameBytes
@@ -50,7 +49,7 @@ internal object NativeWorkAudio {
         var overlap = ShortArray(0)
         var start = 0L
         var changed = false
-        val handle = modelFolder?.let { openPitcher(it.absolutePath) } ?: 0L
+        val handle = openPitcher(modelFolder.absolutePath)
         try {
             RandomAccessFile(voice, "r").use { input ->
                 RandomAccessFile(reference, "r").use { guide ->
@@ -68,8 +67,7 @@ internal object NativeWorkAudio {
                             val corrected = if (last - first >= rate / 5) {
                                 val referenceBlock = mono(guide, first, (last - first).toInt())
                                 val referenceOffset = guideStart - first.toDouble() / rate
-                                if (handle == 0L) retune(dry, referenceBlock, referenceOffset, timing.rate)
-                                else retunePitcher(handle, dry, referenceBlock, referenceOffset, timing.rate)
+                                retunePitcher(handle, dry, referenceBlock, referenceOffset, timing.rate)
                             } else dry
                             val startIndex = (start - left).toInt()
                             val finishIndex = (finish - left).toInt()
@@ -94,7 +92,7 @@ internal object NativeWorkAudio {
                     }
                 }
             }
-        } finally { if (handle != 0L) closePitcher(handle) }
+        } finally { closePitcher(handle) }
         check(changed) { "未检测到可修正的音高，请确认录音和原唱包含清晰的人声" }
     }
 
