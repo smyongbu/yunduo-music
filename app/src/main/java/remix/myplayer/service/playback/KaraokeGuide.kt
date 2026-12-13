@@ -22,6 +22,18 @@ internal class KaraokeGuide(
     private val checkPosition = Runnable { sync() }
     private val clock = KaraokeGuideClock()
     private var settleUntil = 0L
+    private var masterVolume = backing.volume
+    private var backingGain = 1f
+
+    fun setBackingGain(value: Float) {
+        backingGain = value.coerceIn(0f, 1f)
+        applyBackingVolume()
+    }
+
+    private fun applyBackingVolume() {
+        val isAccompaniment = files.containsKey(backing.currentMediaItem?.mediaId)
+        backing.volume = if (isAccompaniment) masterVolume * backingGain else masterVolume
+    }
     var gain: Float = 0f
         set(value) {
             field = value.coerceIn(0f, 1f)
@@ -47,6 +59,7 @@ internal class KaraokeGuide(
 
     private fun sync(forceSeek: Boolean = false) {
         handler.removeCallbacks(checkPosition)
+        applyBackingVolume()
         val file = files[backing.currentMediaItem?.mediaId]
         if (file == null || gain == 0f) {
             player?.release()
@@ -58,7 +71,7 @@ internal class KaraokeGuide(
             it.setAudioAttributes(backing.audioAttributes, false)
             player = it
         }
-        guide.volume = gain * backing.volume
+        guide.volume = gain * masterVolume
         if (activeFile != file) {
             activeFile = file
             guide.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)), backing.currentPosition)
@@ -93,8 +106,10 @@ internal class KaraokeGuide(
         settleUntil = SystemClock.elapsedRealtime() + 750
     }
 
-    fun updateBackingVolume() {
-        player?.volume = gain * backing.volume
+    fun setMasterVolume(value: Float) {
+        masterVolume = value.coerceIn(0f, 1f)
+        applyBackingVolume()
+        player?.volume = gain * masterVolume
     }
 
     fun release() {

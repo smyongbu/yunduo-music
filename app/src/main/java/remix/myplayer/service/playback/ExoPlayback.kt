@@ -163,6 +163,10 @@ class ExoPlayback(
     karaokeGuide.replaceFiles(files, initialGain)
   }
 
+  fun setKaraokeBackingGain(value: Float) {
+    karaokeGuide.setBackingGain(value)
+  }
+
   fun setKaraokeGuideGain(value: Float) {
     karaokeGuide.gain = value
   }
@@ -472,8 +476,7 @@ class ExoPlayback(
   }
 
   override fun setVolume(volume: Float) {
-    player.volume = volume
-    karaokeGuide.updateBackingVolume()
+    karaokeGuide.setMasterVolume(volume)
   }
 
   override fun applyReplayGain() {

@@ -69,6 +69,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   let monitor, warmth, clarity, compressor, wet;
   function updateEffects(){
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
+    room.disabled=tone==='off';
     room.nextElementSibling.textContent=room.value+'%';
     if(!monitor)return;
     const now=context.currentTime;

@@ -73,6 +73,7 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
   room.value=localStorage.getItem('sing-reverb')??vocalPresets[tone].room;
   function sendMonitorSettings() {
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
+    room.disabled=tone==='off';
     room.nextElementSibling.textContent=room.value+'%';
     void perform('karaokeMonitor',{
       preset:tone,reverb:Number(room.value)/100,enabled:listen.checked,

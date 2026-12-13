@@ -4,7 +4,8 @@ export const vocalPresets = {
   natural: {name:'自然', low:0, high:0, threshold:-19, ratio:2, room:12},
   warm: {name:'温暖', low:3, high:-1.5, threshold:-22, ratio:2.4, room:18},
   bright: {name:'明亮', low:-2, high:3, threshold:-21, ratio:2.6, room:10},
-  ktv: {name:'KTV', low:1, high:1, threshold:-24, ratio:3, room:35}
+  ktv: {name:'KTV', low:1, high:1, threshold:-24, ratio:3, room:35},
+  off: {name:'关闭', low:0, high:0, threshold:0, ratio:1, room:0}
 };
 
 const tail = 0.75;
@@ -25,7 +26,7 @@ export async function renderComparison(vocal, backing, position, rate, delay, {t
     singer.buffer = vocal;
     vocalGain.gain.value = .72;
     vocalGain.connect(ctx.destination);
-    if (enhanced) {
+    if (enhanced && tone !== 'off') {
       const preset = vocalPresets[tone];
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = preset.threshold;

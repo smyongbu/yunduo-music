@@ -182,6 +182,7 @@ class KaraokeSession private constructor(private val context:Context){
  internal fun monitorSettings() = monitorSettings
  fun setMonitor(preset:String,reverb:Double,enabled:Boolean,denoise:Boolean,volume:Double) {
   val tone=when(preset) {
+   "off" -> KaraokeMonitor.Tone(0.0,0.0,0.0,1.0)
    "natural" -> KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0)
    "warm" -> KaraokeMonitor.Tone(3.0,-1.5,-22.0,2.4)
    "bright" -> KaraokeMonitor.Tone(-2.0,3.0,-21.0,2.6)

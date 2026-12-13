@@ -39,6 +39,7 @@ export function mountStageControls(page, setNoticeHint, monitorHelp='戴上耳�
         实时耳返
       </label>
     </div>
+    <label>伴奏音量<input type="range" min="0" max="100" step="1" value="100" data-backing-volume aria-label="伴奏音量"><output>100%</output></label>
     <label>耳返音量<input type="range" min="0" max="300" step="5" value="175" data-monitor-volume><output>175%</output></label>`;
   const listen=settings.querySelector('[data-monitor]');
   const micStatus=settings.querySelector('.microphone-status');

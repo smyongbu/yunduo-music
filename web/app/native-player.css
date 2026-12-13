@@ -841,15 +841,15 @@
   position:absolute;
   z-index:4;
   bottom:calc(100% + 12px);
-  left:8%;
+  left:0;
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  width:min(260px,92%);
+  width:min(380px,100%);
   container:tuning / inline-size;
   box-sizing:border-box;
   padding:14px;
   gap:4px;
-  max-height:60dvh;
+  max-height:70dvh;
   overflow-y:auto;
   overscroll-behavior:contain;
   scrollbar-width:none;
@@ -966,7 +966,9 @@
   padding:0;
   border:0;
 }
-#phoneApp .vocal-presets {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#phoneApp .vocal-presets {grid-template-columns:repeat(5,minmax(48px,1fr));gap:6px}
+#phoneApp .latency-popover .vocal-presets button[data-preset] {padding-inline:2px}
+#phoneApp .latency-popover label:has([data-reverb]:disabled) {opacity:.55}
 #phoneApp .microphone-options {
   grid-auto-flow:column;
   grid-auto-columns:minmax(48px,1fr);
@@ -995,8 +997,8 @@
 }
 #phoneApp .latency-popover button:enabled:active {background:#a89aff80;color:#fff}
 #phoneApp .latency-popover button:focus-visible {outline:2px solid #e1dcff;outline-offset:2px}
-@container tuning (max-width:209px) {
-  #phoneApp .vocal-presets {grid-template-columns:repeat(2,minmax(0,1fr))}
+@container tuning (max-width:263px) {
+  #phoneApp .vocal-presets {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 #phoneApp .monitor-controls {
   display:flex;

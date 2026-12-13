@@ -93,6 +93,7 @@ class ComposeActivity : BaseMusicActivity() {
     private val generatedSources=mutableMapOf<Long,Long>()
     private val karaokeTracks=mutableMapOf<Long,String>()
     private var karaokeGuideGain = 0f
+    private var karaokeBackingGain = 1f
     private val karaokeAudioPrefs by lazy { getSharedPreferences("karaoke_audio", MODE_PRIVATE) }
     private var karaokeVocalFiles = emptyMap<Long, File>()
     private var analyzedSongId:Long? = null
@@ -540,7 +541,10 @@ class ComposeActivity : BaseMusicActivity() {
                 generatedSources[track.id]=sourceId
                 karaokeTracks[track.id]="accompaniment"
                 karaokeVocalFiles=karaokeVocalFiles+(track.id to vocals)
-                MusicServiceRemote.service?.playback?.setKaraokeGuideFiles(karaokeVocalFiles.mapKeys { it.key.toString() },karaokeGuideGain)
+                MusicServiceRemote.service?.playback?.apply {
+                    setKaraokeBackingGain(karaokeBackingGain)
+                    setKaraokeGuideFiles(karaokeVocalFiles.mapKeys { it.key.toString() },karaokeGuideGain)
+                }
             }
         }
     }
@@ -588,6 +592,7 @@ class ComposeActivity : BaseMusicActivity() {
         }
         karaokeVocalFiles=guideFiles.mapKeys{it.key.toLong()}
         analyzedSongId=null
+        service.playback.setKaraokeBackingGain(karaokeBackingGain)
         service.playback.setKaraokeGuideFiles(guideFiles, karaokeGuideGain)
         if (autoplay) {
             service.setPlayQueue(items,Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,order.indexOfFirst{it.id==original.id}.coerceAtLeast(0)))
@@ -700,6 +705,13 @@ class ComposeActivity : BaseMusicActivity() {
                             playKaraoke(original,"accompaniment",0,order.ifEmpty{listOf(original)});true
                         }
                         "karaokeTrack" -> {val current=MusicStateSource.currentPlaybackUiState.song;val wasPlaying=MusicStateSource.currentPlaybackUiState.isPlaying;val id=generatedSources[current.id]?:separation.originalId(current)?:current.id;playKaraoke(resolve(id.toString()),args.getString("track"),MusicStateSource.currentProgressState.position);if(!wasPlaying)MusicServiceRemote.service?.playback?.pause();true}
+                        "karaokeBacking" -> {
+                            val gain=args.getDouble("gain")
+                            require(gain in 0.0..1.0) { "伴奏音量无效" }
+                            karaokeBackingGain=gain.toFloat()
+                            MusicServiceRemote.service?.playback?.setKaraokeBackingGain(karaokeBackingGain)
+                            true
+                        }
                         "karaokeGuide" -> {
                             val gain=args.getDouble("gain")
                             require(gain in 0.0..1.0){"音量无效"}

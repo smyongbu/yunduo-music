@@ -13,6 +13,27 @@
   const guideGainKey = 'karaoke-guide-gain';
   let guideLevel = Math.max(0, Math.min(1, Number(localStorage.getItem(guideGainKey)) || 0));
   let guideUrl = '';
+  let masterVolume = fileAudio.volume;
+  let backingGain = 1;
+  function applyTrackVolumes() {
+    fileAudio.volume = fileAudio._karaokeTrack === 'accompaniment' ? masterVolume * backingGain : masterVolume;
+    guideAudio.volume = guideLevel * masterVolume;
+  }
+  function bindBackingVolume() {
+    const slider = $('#homePage [data-backing-volume]');
+    slider.value = localStorage.getItem('sing-backing-volume') ?? '100';
+    function update() {
+      const percent = slider.value + '%';
+      slider.nextElementSibling.textContent = percent;
+      slider.setAttribute('aria-valuetext',percent);
+      backingGain = slider.valueAsNumber / 100;
+      if (native) void perform('karaokeBacking',{gain:backingGain});
+      else applyTrackVolumes();
+    }
+    slider.addEventListener('input',update);
+    slider.addEventListener('change',()=>localStorage.setItem('sing-backing-volume',slider.value));
+    update();
+  }
   let practice;
   let nativeFeedback;
   let stageRecording = false;
@@ -37,7 +58,7 @@
     }
     alignGuide();
     guideAudio.playbackRate = fileAudio.playbackRate;
-    guideAudio.volume = guideLevel * fileAudio.volume;
+    guideAudio.volume = guideLevel * masterVolume;
     if (guideAudio.paused) guideAudio.play().catch(error => {
       if (error.name !== 'AbortError') toast('原唱人声无法播放');
     });
@@ -4781,7 +4802,7 @@
     const current=track(activeId);
     switch(action){
       case 'library':applyLibrary({songs:tracks,playlists:listRows,history:browserHistories});return true;
-      case 'karaokeTrack':{const song=track(activeId),position=fileAudio.currentTime,wasPlaying=!fileAudio.paused,url=args.track==='original'?song?.url:fileAudio._karaokeBackingUrl||song?.accompaniment?.url;if(!url)throw Error('音轨不可用');fileAudio._sourceSongId=song.id;fileAudio._karaokeTrack=args.track;fileAudio.src=url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(position,fileAudio.duration||position);if(wasPlaying)fileAudio.play().catch(e=>toast(e.message));browserState()},{once:true});return true;}
+      case 'karaokeTrack':{const song=track(activeId),position=fileAudio.currentTime,wasPlaying=!fileAudio.paused,url=args.track==='original'?song?.url:fileAudio._karaokeBackingUrl||song?.accompaniment?.url;if(!url)throw Error('音轨不可用');fileAudio._sourceSongId=song.id;fileAudio._karaokeTrack=args.track;applyTrackVolumes();fileAudio.src=url;fileAudio.addEventListener('loadedmetadata',()=>{fileAudio.currentTime=Math.min(position,fileAudio.duration||position);if(wasPlaying)fileAudio.play().catch(e=>toast(e.message));browserState()},{once:true});return true;}
       case 'separationPlay':
       case 'play': {
         const song=track(args.id);
@@ -4800,6 +4821,7 @@
         fileAudio._sourceSongId=accompaniment?song.id:null;
         fileAudio._karaokeBackingUrl=accompaniment?url:null;
         fileAudio._karaokeTrack=accompaniment?'accompaniment':'original';
+        applyTrackVolumes();
         fileAudio.src=url;
         demoNavidromeAudioUrl=song.navidromeDemo?url:'';
         if(previousDemoUrl)URL.revokeObjectURL(previousDemoUrl);
@@ -4862,7 +4884,7 @@
       case 'playlistDelete':listRows=listRows.filter(l=>l.id!==args.id);save();renderLibrary();return true;
       case 'clearHistory':browserHistories=[];save();renderLibrary();return true;
       case 'speed':fileAudio.playbackRate=args.value;browserSpeed=args.value;save();return true;
-      case 'volume':fileAudio.volume=args.value;return true;
+      case 'volume':masterVolume=args.value;applyTrackVolumes();return true;
       case 'sleep':clearTimeout(sleepTimer);if(args.minutes)sleepTimer=setTimeout(()=>fileAudio.pause(),args.minutes*60000);toast(args.minutes?'将在 '+args.minutes+' 分钟后暂停':'已取消定时');return true;
       case 'tagSave':Object.assign(current?.id===args.id?current:tracks.find(t=>t.id===args.id),args);await persistFile(tracks.find(t=>t.id===args.id),browserFiles.get(args.id));renderLibrary();browserState();return true;
       case 'eq':{await initBrowserEq();return {min:-1200,max:1200,enabled:true,values:browserEq.map(f=>({hz:f.frequency.value*1000,level:f.gain.value*100}))};}
@@ -4968,6 +4990,7 @@
         songInfo:()=>{const s=track(fileAudio._sourceSongId || activeId) || {};
           return {songId:s.id,title:s.title,artist:s.artist,album:s.album,genre:s.genre,sourceCover:s.cover || '',backingUrl:fileAudio._karaokeBackingUrl || s.accompaniment?.url};},
         lyrics:()=>fileAudio._lyric || [],offset:()=>lyricOffset,notify:toast,setNoticeHint:setStageNoticeHint});
+      bindBackingVolume();
       practice.source(guideUrl);
       practice.setReferenceArtist(player.song?.artist);
       button.onclick=practice.toggle;
@@ -4976,6 +4999,7 @@
     $('#recordButton').onclick=()=>perform(['starting','recording'].includes(player.karaoke?.status)?'recordStop':'recordStart');
     import('./sing-native-feedback.js').then(({setupNativeFeedback})=>{
       nativeFeedback=setupNativeFeedback({page:$('#homePage'),panel:$('.pitch-panel'),request,perform,notify:toast,setNoticeHint:setStageNoticeHint});
+      bindBackingVolume();
       if(player.song)renderKaraoke(player,Number(player.position)||0);
     }).catch(()=>toast('音准与节奏界面加载失败'));
   }
