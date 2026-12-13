@@ -2564,7 +2564,7 @@
         run.textContent = native ? (state === 'failed' ? '重试 Diff-Pitcher 修音' : 'Diff-Pitcher 模型修音') :
           state === 'failed' ? '重试修音' : state === 'ready' ? '重新修音' : '一键修音';
         exportTuned.hidden = !corrected;
-        more.classList.toggle('two-columns',!corrected);
+        more.classList.toggle('two-columns',Boolean(corrected));
         remove.disabled = state === 'running';
         refreshProgress();
       }

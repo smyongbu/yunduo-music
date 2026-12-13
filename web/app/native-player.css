@@ -1964,10 +1964,9 @@
   .take-management .take-meta:empty {display:none}
   .take-extra-actions {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px 8px;margin-top:12px}
   :is(.take-extra-actions .tool-action,.take-management .take-edit-lyrics) {width:100%;min-height:48px;padding:4px 2px;border:1px solid var(--take-line);border-radius:12px;background:var(--take-surface);color:var(--take-ink);font-size:.85rem;text-align:center;justify-content:center}
-  .take-extra-actions .tool-action {grid-column:span 4;margin:0}
+  .take-extra-actions .tool-action {grid-column:span 3;margin:0}
   .take-extra-actions.two-columns > .tool-action,
-  .take-extra-actions > .tool-action.take-export-edited {grid-column:span 6}
-  .take-extra-actions > .tool-action:is(.take-edit-lyrics,.take-delete) {grid-column:span 3}
+  .take-extra-actions > .tool-action:is(.take-export-edited,.take-edit-lyrics,.take-delete) {grid-column:span 6}
   .take-extra-actions .take-delete {color:var(--take-warning)}
   .take-export-format {min-width:0;margin:20px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
   .take-export-choices {display:flex;gap:8px;margin-top:6px}
