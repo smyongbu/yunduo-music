@@ -2374,7 +2374,9 @@
 
       const panel = takeElement('section','take-correction');
       const statusHead = takeElement('div','take-status-head');
-      statusHead.append(takeElement('h3','',native ? '自动修音' : 'AI 人声修音'),takeBadge(row));
+      const title = takeElement('h3','',native ? '自动修音' : 'AI 人声修音');
+      title.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/></svg>');
+      statusHead.append(title,takeBadge(row));
       const message = takeElement('p','take-description');
       const progressArea = takeElement('div','take-correct-progress');
       const progressLabel = takeElement('span','');
@@ -2472,6 +2474,7 @@
         editorPlayer.setCorrecting(state === 'running');
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
+          available:missingModel ? '' : '跟随原唱校准音高，保留原声供对比。',
           ready:row.example ? '示例试听已就绪，真实录音可使用修音模型。' : '修音已完成，可以切换原声和修音版试听。',
           running:native ? '正在手机上修音，可返回列表。请保持应用运行。' :
             row.example ? '正在为示例生成修音版…' : '本机正在处理，可返回列表。请保持网页和开发服务运行。',
