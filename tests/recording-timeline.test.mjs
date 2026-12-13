@@ -239,6 +239,13 @@ async function verifyTimeline(recordingPlayer) {
     tuned.click();
     expect(correctionOpened && panel.hidden, '未生成时打开修音窗口');
     mixer.setCorrection(demo);
+    correctionOpened = false;
+    mixer.setCorrecting(true,37);
+    expect(tuned.querySelector('small').textContent === '37%','底部显示重新修音进度');
+    tuned.click();
+    expect(correctionOpened && panel.hidden,'重新修音中点修音可恢复进度窗口');
+    mixer.setCorrecting(false);
+    expect(!tuned.hasAttribute('aria-haspopup') && !tuned.querySelector('small').textContent,'完成后恢复试听');
     raw.click();
     check('原声',200,100);
     adjust(150);

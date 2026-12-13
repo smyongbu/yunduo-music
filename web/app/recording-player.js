@@ -378,7 +378,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     find(key === 'backing' ? '.take-channels' : '.take-voices').append(button);
     tracks.set(key,{button, missing, label, level:key === 'backing' ? 45 : 100});
     button.onclick = () => {
-      if (key === 'tuned' && !tracks.get(key).audio && openCorrection) {
+      if (key === 'tuned' && (correcting || !tracks.get(key).audio) && openCorrection) {
         closeVoiceVolume();
         return openCorrection();
       }
@@ -390,7 +390,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   addButton('raw','原声','无录音');
   addButton('tuned','修音','未生成');
-  let correcting = false;
+  let correcting = false, correctionLabel = '';
   addButton('reference','原唱','缺少原唱');
   addButton('backing','伴奏','缺少伴奏');
 
@@ -608,16 +608,20 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     range.setAttribute('aria-valuetext',elapsed.textContent+' / '+total.textContent);
     play.disabled = !!master.error;
     for (const [key,t] of tracks) {
-      const opensDialog = key === 'tuned' && !t.audio && !!openCorrection;
-      t.button.disabled = (!t.audio && !opensDialog) || !!t.audio?.error;
+      const opensDialog = key === 'tuned' && (correcting || !t.audio) && !!openCorrection;
+      t.button.disabled = !opensDialog && (!t.audio || !!t.audio.error);
       if (key !== 'backing' && !opensDialog && !t.button.disabled) {
         t.button.setAttribute('aria-controls',voicePanel.id);
         t.button.setAttribute('aria-expanded',String(isOn(key) && !voicePanel.hidden));
       }
-      if (opensDialog) t.button.setAttribute('aria-haspopup','dialog');
+      if (opensDialog) {
+        t.button.removeAttribute('aria-controls');
+        t.button.removeAttribute('aria-expanded');
+        t.button.setAttribute('aria-haspopup','dialog');
+      }
       else t.button.removeAttribute('aria-haspopup');
       t.button.setAttribute('aria-pressed',String(isOn(key) && !t.button.disabled));
-      t.button.querySelector('small').textContent = key === 'tuned' && correcting ? '修音中' : (t.button.disabled || opensDialog ? t.missing : '');
+      t.button.querySelector('small').textContent = key === 'tuned' && correcting ? correctionLabel : (t.button.disabled || opensDialog ? t.missing : '');
     }
     const playing = !master.paused && !master.ended;
     if (root.dataset.playing !== String(playing)) {
@@ -701,9 +705,11 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     refreshLyrics,
     isDenoised: () => filtered,
     getTrim() { return selection && {...selection}; },
-    setCorrecting(value) {
-      if (correcting === value) return;
+    setCorrecting(value,percent = null) {
+      const label = percent === null ? '修音中' : percent+'%';
+      if (correcting === value && (!value || correctionLabel === label)) return;
       correcting = value;
+      correctionLabel = label;
       render();
     },
     setCorrection(blob) {

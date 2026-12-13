@@ -2025,6 +2025,12 @@
   background:var(--tune-action);color:var(--tune-label);font-size:1rem;font-weight:600;
 }
 #phoneApp .take-correction .take-run:active,#phoneApp .take-correct-close:active {opacity:.76}
+#phoneApp .take-correct-close.is-minimize {
+  width:auto;min-width:72px;padding:0 10px;background:none;color:var(--tune-accent);
+  font-weight:500;white-space:nowrap;
+}
+.take-correct-close.is-minimize span {font-size:.9rem}
+.take-correction[data-state="running"] .take-status-head {padding-right:4.6rem}
 .take-correct-progress {margin:6px 0 2px}
 .take-correct-progress-label {display:flex;justify-content:space-between;gap:8px;margin-bottom:7px;font-size:.85rem}
 .take-correct-percent {font-variant-numeric:tabular-nums;font-weight:600}

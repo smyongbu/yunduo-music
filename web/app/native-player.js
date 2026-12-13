@@ -1871,10 +1871,11 @@
         changes = {correctionVersion, hasCorrection:true, correctionError:''};
         corrected = recordingAudio({...row,correctionVersion},'tuned');
       } else if (row.example) {
-        for (let step = 1; step <= 10; step++) {
+        const steps = 100; // 示例约 20 秒，真实任务使用模型上报的进度。
+        for (let step = 1; step <= steps; step++) {
           await new Promise(resolve => setTimeout(resolve,200));
           job.controller.signal.throwIfAborted();
-          updateCorrectionProgress(row.id,{processed:step,total:10});
+          updateCorrectionProgress(row.id,{processed:step,total:steps});
         }
         corrected = row.useRealStems && row.referenceUrl ? voice : previewAudioBlob(row.index + 1, Math.min(row.duration, 8));
         changes = {example:'ready',hasCorrection:true,correctionError:''};
@@ -2455,9 +2456,10 @@
         const running = state === 'running';
         const complete = state === 'ready' && completedHere;
         progressArea.hidden = !running && !complete;
-        if (progressArea.hidden) return;
         const progress = correctionJobs.get(row.id)?.progress;
         const percent = complete ? 100 : progress?.percent ?? (row.example ? 0 : null);
+        editorPlayer.setCorrecting(running,percent);
+        if (progressArea.hidden) return;
         if (percent === null) progressBar.removeAttribute('value');
         else progressBar.value = percent;
         progressValue.textContent = percent === null ? '' : percent+'%';
@@ -2471,7 +2473,11 @@
         const startFocused = document.activeElement === run;
         const missingModel = native && canCorrect(row) && !row.pitcherInstalled && state !== 'running';
         panel.dataset.state = state;
-        editorPlayer.setCorrecting(state === 'running');
+        const running = state === 'running';
+        if (running) closeButton.replaceChildren(takeElement('span','','最小化'));
+        else closeButton.textContent = '×';
+        closeButton.setAttribute('aria-label',running ? '最小化' : '关闭');
+        closeButton.classList.toggle('is-minimize',running);
         statusHead.lastChild.replaceWith(takeBadge(row));
         const descriptions = {
           available:missingModel ? '' : '跟随原唱校准音高，保留原声供对比。',
