@@ -480,7 +480,7 @@ class LyricManager @Inject constructor(
         // 分离文件仍沿用原曲的内嵌歌词、本地LRC、偏移和在线检索标识。
         val separation = remix.myplayer.karaoke.LocalSeparation.get(context)
         val sourceId = separation.originalId(song)
-        val lyricSong = sourceId?.let { songRepository.song(it) } ?: song
+        val lyricSong = sourceId?.let { if (it < 0) separation.restoreCloudSong(it) else songRepository.song(it) } ?: song
         val s = lyricSearcher.getLyricsAndOffset(lyricSong, provider)
         ensureActive()
         val searched = LrcParser.mergeTranslations(s.first, lyricPrefs.translationEnabled)

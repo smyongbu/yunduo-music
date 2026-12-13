@@ -535,7 +535,7 @@ class ComposeActivity : BaseMusicActivity() {
             }
         }
     }
-    private suspend fun refresh(): JSONObject {
+    private suspend fun refresh(notify: Boolean = true, cloudIds: JSONArray? = null): JSONObject {
         check(hasPermission) { "请先允许读取手机音乐" }
         val data = withContext(Dispatchers.IO) {
             knownSongs = songs.allSongs().filter { it.id.toString() !in prefs.deleteIds && prefs.blacklist.none { path -> it.data == path || it.data.startsWith(path.trimEnd('/') + "/") } }
@@ -549,7 +549,16 @@ class ComposeActivity : BaseMusicActivity() {
             remoteSongs[song.id.toString()] = song
             data.getJSONArray("songs").put(songJson(song))
         }
-        emit("library", data); return data
+        // 主动请求直接由 reply 交付。页面尚未触发 onPageFinished 时，普通事件会被过滤。
+        if (cloudIds != null) {
+            val page = List(minOf(cloudIds.length(), 80)) { cloudIds.getString(it) }
+                .mapNotNull { remoteSongs[it] }.filter { it.contentUri.scheme == Navidrome.scheme && Navidrome.isConnectedTo(it.contentUri) }
+            data.put("cloudSongs", withContext(Dispatchers.IO) {
+                JSONArray(page.map { JSONObject().put("id", it.id.toString()).put("accompaniment", separation.result(it)) })
+            })
+        }
+        if (notify) emit("library", data)
+        return data
     }
     private suspend fun playKaraoke(original:Song,kind:String,position:Long,order:List<Song> = listOf(original),autoplay:Boolean = true){
         require(kind in setOf("original","accompaniment")){"音轨类型无效"}
@@ -581,6 +590,8 @@ class ComposeActivity : BaseMusicActivity() {
     private fun startLiveFeedback(songId:Long,monitorOnly:Boolean=false) {
         check(MusicStateSource.currentPlaybackUiState.song.id==songId && generatedSources.containsKey(songId)){"请先开始演唱"}
         val playback=MusicServiceRemote.service?.playback?:error("播放服务尚未就绪")
+        // 自动跟唱请求可能晚于用户的暂停操作或系统权限弹窗返回，不能反过来启动播放。
+        if (!monitorOnly && !playback.isPlaying) return
         karaoke.startLive(songId.toString(), position={
             withContext(Dispatchers.Main.immediate){
                 if(playback.currentSong?.id==songId && playback.isPlaying)
@@ -588,7 +599,6 @@ class ComposeActivity : BaseMusicActivity() {
             }
         }, onError={emit("notice",it)})
         takePreview.stop()
-        if(!monitorOnly && !playback.isPlaying)playback.start()
     }
 
     private suspend fun startRecording(original:Song){
@@ -623,7 +633,18 @@ class ComposeActivity : BaseMusicActivity() {
         val source=generatedSources[song.id]?:separation.originalId(song)
         return if(source!=null)resolve(source.toString())else song
     }
-    private suspend fun resolve(id: String): Song = remoteSongs[id] ?: withContext(Dispatchers.IO) { songs.song(id.toLong()) } ?: error("歌曲已不存在")
+    private suspend fun resolve(id: String): Song {
+        val key = id.toLong()
+        val current = MusicStateSource.currentPlaybackUiState.song
+        val song = remoteSongs[id] ?: current.takeIf { it.id == key && it.contentUri.scheme == Navidrome.scheme }
+            ?: withContext(Dispatchers.IO) {
+                if (key < 0) separation.restoreCloudSong(key) else songs.song(key)
+            } ?: error("歌曲已不存在，请刷新曲库")
+        if (song.contentUri.scheme == Navidrome.scheme) {
+            check(navidrome().owns(song.contentUri)) { "请连接这首歌曲所属的 Navidrome 账号" }
+        }
+        return song
+    }
 
     inner class Bridge {
         @JavascriptInterface fun request(raw: String) {
@@ -831,7 +852,7 @@ class ComposeActivity : BaseMusicActivity() {
                             true
                         }
                         "separationExport" -> {check(exportingAudio==null){"请先完成上一次保存"};val song=resolve(args.getString("id"));val kind=args.getString("kind");require(kind in setOf("vocals","accompaniment"));val file=withContext(Dispatchers.IO){if(kind=="vocals")separation.vocals(song)else separation.accompaniment(song)};saveAudioFile(file,song.title.take(100)+if(kind=="vocals")"-人声.wav"else"-伴奏.wav");true}
-                        "library" -> refresh()
+                        "library" -> refresh(notify = false, cloudIds = args.optJSONArray("cloudIds"))
                         "importAudio" -> { audioImportMode = args.optString("mode", "copy"); require(audioImportMode in setOf("copy", "move", "link")); pickAudio.launch(arrayOf("audio/*")); JSONObject().put("pending", true) }
                         "importText" -> { check(documentRequestId == null) { "已有文件选择窗口" }; documentRequestId = id; pickText.launch(arrayOf("text/*", "application/octet-stream", "audio/x-mpegurl")); return@launch }
                         "exportText" -> { check(!exporting) { "已有导出窗口" }; val text=args.getString("text"); require(text.toByteArray(Charsets.UTF_8).size <= 2_000_000); exportContent = text; exporting=true; saveText.launch(args.getString("name")); JSONObject().put("pending", true) }
@@ -944,10 +965,28 @@ class ComposeActivity : BaseMusicActivity() {
                             if (MusicStateSource.currentPlaybackUiState.song.contentUri.scheme==Navidrome.scheme) {
                                 MusicServiceRemote.service?.playback?.pause()
                             }
-                            withContext(Dispatchers.IO) { Navidrome.disconnect(this@ComposeActivity) }; true
+                            withContext(Dispatchers.IO) { Navidrome.disconnect(this@ComposeActivity) }
+                            remoteSongs.values.removeAll { it.contentUri.scheme == Navidrome.scheme }
+                            true
                         }
-                        "navidromeSongPage" -> withContext(Dispatchers.IO) {
-                            navidrome().songPage(args.optString("query").trim(), args.optInt("offset"))
+                        "navidromeSongPage" -> {
+                            val session = navidrome()
+                            val (page, sources) = withContext(Dispatchers.IO) {
+                                val page = session.songPage(args.optString("query").trim(), args.optInt("offset"))
+                                val rows = page.getJSONArray("songs")
+                                val sources = if (args.optBoolean("home")) {
+                                    val ids = List(rows.length()) { rows.getJSONObject(it).getString("id") }
+                                    session.queue(ids).onEachIndexed { index, song ->
+                                        // 保留服务端 ID 用于串流，分轨与录音沿用播放器的歌曲 ID。
+                                        rows.getJSONObject(index).put("sourceId", song.id.toString())
+                                            .put("accompaniment", separation.result(song))
+                                    }
+                                } else emptyList()
+                                page to sources
+                            }
+                            check(session === navidrome()) { "账号已切换，请刷新曲库" }
+                            sources.forEach { remoteSongs[it.id.toString()] = it }
+                            page
                         }
                         "navidromeAlbums" -> withContext(Dispatchers.IO) {
                             navidrome().albums(args.optInt("offset"))

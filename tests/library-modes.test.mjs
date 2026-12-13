@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {mkdtemp, readFile, realpath, rm} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {dirname, extname, join} from 'node:path';
+import test from 'node:test';
+
+const chrome = [
+  process.env.CHROME_PATH,
+  process.env.ProgramFiles && join(process.env.ProgramFiles, 'Google/Chrome/Application/chrome.exe'),
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].find(path => path && existsSync(path));
+
+// 模拟 WebView 启动阶段。此时原生端允许 reply，但可能还未发送 library 事件。
+function installBridge() {
+  const local = {id:'11', title:'本地歌曲', accompaniment:{status:'ready'}};
+  const songs = [
+    {id:'remote-12', sourceId:'-12', title:'云端待准备', accompaniment:{status:'missing'}},
+    {id:'remote-13', sourceId:'-13', title:'云端已就绪', accompaniment:{status:'ready'}}
+  ];
+  const replies = {
+    library:{songs:[local], playlists:[], history:[]},
+    webSettings:{}, playbackSettings:{显示云端歌曲:true}, playbackOptions:{},
+    navidromeState:{address:'https://music.invalid'},
+    navidromeDownloads:{songs:[{id:'remote-13'}]}
+  };
+  localStorage.setItem('karaoke-player-v1', JSON.stringify({karaoke:true}));
+  window.MusicHost = {
+    calls:[],
+    request(raw) {
+      const {id, action, args} = JSON.parse(raw);
+      this.calls.push({action, args});
+      const data = action === 'navidromeSongPage'
+        ? {songs:args.home ? songs : songs.map(({id, title}) => ({id, title}))}
+        : replies[action] ?? true;
+      setTimeout(() => window.NativeMusic.receive('reply', {id, ok:true, data}), 0);
+    }
+  };
+}
+
+async function checkLibrary() {
+  const expect = (value, label) => { if (!value) throw Error(label); };
+  const wait = async (predicate, label) => {
+    const until = performance.now() + 4000;
+    while (!predicate()) {
+      expect(performance.now() < until, '等待超时，' + label);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  };
+  const row = title => [...document.querySelectorAll('#libraryList .library-song')]
+    .find(el => el.querySelector('h3')?.textContent === title);
+  const call = action => window.MusicHost.calls.find(item => item.action === action)?.args;
+  const toggle = document.querySelector('#karaokeModeToggle');
+  await wait(() => row('云端待准备') && row('云端已就绪'), '云端歌曲应显示');
+  await wait(() => row('本地歌曲'), '收到曲库查询回复后本地歌曲应显示');
+  await wait(() => row('云端已就绪').querySelector('.cloud-song-source')?.textContent === '已下载', '应用服务端 ID 匹配下载记录');
+  expect(row('云端待准备').querySelector('.cloud-song-source')?.textContent === '云端', '未下载的歌曲保留云端标记');
+  for (const [title, command] of [['本地歌曲','开始K歌'], ['云端待准备','演唱素材准备'], ['云端已就绪','开始K歌']]) {
+    const menu = row(title).querySelector('.song-more');
+    expect(menu?.offsetWidth >= 48 && menu.offsetHeight >= 48, title + '的三点菜单缺失或难以点按');
+    menu.click();
+    const panel = document.querySelector('#musicTools[open]');
+    expect(panel?.querySelector('#toolTitle').textContent === title, '菜单应针对当前歌曲');
+    expect(panel.querySelector('#toolBody button')?.textContent === command, title + '的首项应为' + command);
+    if (title === '云端待准备') {
+      expect(!panel.textContent.includes('设为铃声'), '云端菜单不能提供仅限本地文件的操作');
+      panel.querySelector('#toolBody button').click();
+      await wait(() => call('separationStart'), '从云端歌曲菜单准备演唱');
+    } else panel.close();
+  }
+  expect(call('separationStart').id === '-12' && !call('navidromePlay'), '准备时应传原生曲目 ID，不能播放原曲');
+  toggle.click();
+  await wait(() => toggle.getAttribute('aria-checked') === 'false', '切换到听歌');
+  row('云端待准备').querySelector('.library-song-head').click();
+  await wait(() => call('navidromePlay'), '听歌模式应串流播放');
+  expect(call('navidromePlay').id === 'remote-12', '串流应传服务端曲目 ID');
+  toggle.click();
+  await wait(() => toggle.getAttribute('aria-checked') === 'true', '切回 K 歌');
+  row('云端已就绪').querySelector('.library-song-head').click();
+  await wait(() => call('separationPlay'), '伴奏就绪后应开始演唱');
+  expect(call('separationPlay').id === '-13', '演唱应传就绪歌曲的原生 ID');
+  const queue = call('separationPlay').queue;
+  expect(queue.length === 2 && queue.includes('11') && queue.includes('-13'), '演唱队列只应包含已就绪的本地和云端歌曲');
+}
+
+test('安卓曲库仅收到查询回复时保留本地歌，云端歌曲支持菜单和模式切换', {
+  skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000
+}, async () => {
+  const temp = await realpath(tmpdir());
+  const profile = await mkdtemp(join(temp, 'library-modes-'));
+  const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml'};
+  let finish;
+  const result = new Promise(resolve => { finish = resolve; });
+  const server = createServer(async (req, res) => {
+    if (req.method === 'POST' && req.url === '/result') {
+      let message = '';
+      req.setEncoding('utf8');
+      for await (const chunk of req) message += chunk;
+      res.end();
+      finish(message);
+      return;
+    }
+    const path = new URL(req.url, 'http://localhost').pathname;
+    const type = types[extname(path)];
+    if (!type || !/^\/app\/[\w.-]+$/.test(path)) return res.writeHead(404).end();
+    try {
+      let body = await readFile(new URL('../web' + path, import.meta.url));
+      if (path === '/app/index.html') {
+        body = body.toString().replace('<head>', `<head><script>(${installBridge})();</script>`)
+          .replace('</body>', `<script>
+            const report = body => fetch('/result', {method:'POST', body});
+            (${checkLibrary})().then(() => report('通过'), error => report(error.stack));
+          </script></body>`);
+      }
+      res.setHeader('Content-Type', type + '; charset=utf-8');
+      res.end(body);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
+  const browser = spawn(chrome, [
+    '--headless', '--mute-audio', '--no-first-run', '--window-size=400,920', '--user-data-dir=' + profile,
+    'http://127.0.0.1:' + server.address().port + '/app/index.html'
+  ], {stdio:'ignore', windowsHide:true});
+  const exited = new Promise((resolve, reject) => { browser.once('exit', resolve); browser.once('error', reject); });
+  let timer;
+  try {
+    assert.equal(await Promise.race([
+      result, exited.then(code => { throw Error('无头 Chrome 提前退出 ' + code); }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(Error('未收到测试结果')), 24000); })
+    ]), '通过');
+  } finally {
+    clearTimeout(timer);
+    server.closeAllConnections();
+    server.close();
+    browser.kill();
+    await exited.catch(() => {});
+    if (dirname(profile) === temp && await realpath(profile) === profile) {
+      await rm(profile, {recursive:true, force:true, maxRetries:5});
+    }
+  }
+});

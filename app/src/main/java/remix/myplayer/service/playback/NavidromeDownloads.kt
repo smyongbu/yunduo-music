@@ -43,6 +43,51 @@ internal object NavidromeDownloads {
         DownloadSource(ctx.applicationContext, song)
     }
 
+    /** MediaExtractor 需要可定位的完整文件。沿用播放数据源，已有片段直接读取，缺失部分才请求服务器。 */
+    fun copyForSeparation(ctx: Context, song: Song.Remote, target: File,
+                          checkpoint: () -> Unit, progress: (Double) -> Unit) {
+        val uri = song.contentUri
+        check(uri.scheme == Navidrome.scheme && Navidrome.current(ctx)?.owns(uri) == true) {
+            "请先登录歌曲所属的 Navidrome 账号"
+        }
+        val source = factory(ctx, song).createDataSource()
+        try {
+            try {
+                checkpoint()
+                val length = source.open(DataSpec(uri))
+                val expected = if (length > 0) length else song.size
+                val buffer = ByteArray(128 * 1024)
+                var total = 0L
+                var nextUpdate = 0L
+                target.outputStream().use { output ->
+                    while (true) {
+                        checkpoint()
+                        val count = source.read(buffer, 0, buffer.size)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        total += count
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now >= nextUpdate) {
+                            check(Navidrome.isConnectedTo(uri)) { "请重新登录歌曲所属的 Navidrome 账号" }
+                            check(ctx.noBackupFilesDir.usableSpace > 32L * 1024 * 1024) { "手机剩余空间不足，无法读取云端歌曲" }
+                            progress(if (expected > 0) (total.toDouble() / expected).coerceAtMost(1.0) else 0.0)
+                            nextUpdate = now + 250
+                        }
+                    }
+                }
+                check(total > 0 && (expected <= 0 || total == expected)) { "云端歌曲不完整，请重试" }
+            } finally {
+                source.close()
+            }
+        } catch (error: IOException) {
+            // 超时也可能是 InterruptedIOException，只有用户请求暂停才向分离队列传递暂停状态。
+            checkpoint()
+            throw IOException("读取云端歌曲失败，请检查网络和手机剩余空间后重试")
+        }
+        checkpoint()
+        check(Navidrome.isConnectedTo(uri)) { "请重新登录歌曲所属的 Navidrome 账号" }
+    }
+
     private class DownloadSource(val ctx: Context, val song: Song.Remote) : DataSource {
         private val safe = song.contentUri
         private val key = safe.toString()

@@ -10,6 +10,8 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import remix.myplayer.data.model.audio.Song
+import remix.myplayer.service.playback.Navidrome
+import remix.myplayer.service.playback.NavidromeDownloads
 import java.io.*
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,6 +22,8 @@ import kotlin.math.*
 /** 所有路径均为应用消费副本；不触及Windows共享模型仓库和原始歌曲。 */
 class LocalSeparation private constructor(private val context:Context) {
  private val root=File(context.noBackupFilesDir,"karaoke").apply{mkdirs()}
+ // 分离队列串行执行。进程被终止后也不保留上次解码用的临时原曲。
+ private val cloudInput=File(root,"navidrome-source.part").apply{delete()}
  private val catalog=JSONObject(context.assets.open("app/separation-model.json").bufferedReader().use{it.readText()})
  private val senseVoiceModel=JSONObject(context.assets.open("app/lyric-model.json").bufferedReader().use{it.readText()})
  private val whisperModel by lazy { JSONObject(context.assets.open("app/whisper-model.json").bufferedReader().use{it.readText()}) }
@@ -104,12 +108,53 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun checkStop(){if(stop.get())throw InterruptedIOException("任务已暂停")}
  private fun update(status:String,message:String,progress:Double=0.0){task=JSONObject().put("status",status).put("modelId",selected).put("songId",queued?.optString("id","")?:"").put("title",queued?.optString("title","")?:"").put("message",message).put("progress",progress);onUpdate?.invoke(message)}
  @Synchronized fun snapshot():JSONObject=JSONObject().put("whisperLyrics",whisperSelected).put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("existingLyricsTask",existingLyricsTask).put("revision",revision).put("held",JSONArray(held)).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
- private fun descriptor(song:Song):JSONObject {
-  require(song.isLocal()){ "请先将远程歌曲下载到手机，再生成伴奏" }
+ // 只持久化当前账号内部的曲目标识。真实的流地址及其鉴权参数由播放数据源临时解析。
+ private fun connectedCloudUri(uri:Uri):Boolean =
+  uri.scheme==Navidrome.scheme && uri.encodedAuthority==uri.host && uri.pathSegments.size==1 &&
+   uri.fragment==null && uri.queryParameterNames.all{it=="cover"||it=="bitRate"} &&
+   Navidrome.current(context)?.owns(uri)==true
 
-  return JSONObject().put("id",song.id.toString()).put("title",song.title).put("uri",song.contentUri.toString()).put("modified",song.dateModified).put("size",song.size).put("duration",song.duration).put("modelId",selected)
+ private fun supported(song:Song):Boolean = song.isLocal() ||
+  (song is Song.Remote && song.id<0 && connectedCloudUri(song.contentUri))
+
+ private fun descriptor(song:Song):JSONObject {
+  require(supported(song)){ "请先连接歌曲所属的 Navidrome 账号，或导入本地音频" }
+  val source=JSONObject().put("id",song.id.toString()).put("title",song.title).put("uri",song.contentUri.toString()).put("modified",song.dateModified).put("size",song.size).put("duration",song.duration).put("modelId",selected)
+  if(song is Song.Remote)source.put("album",song.album).put("artist",song.artist).put("genre",song.genre)
+   .put("year",song.year).put("track",song.track)
+  return source
  }
- private fun key(source:JSONObject):String {val raw=source.getString("id")+":"+source.getLong("modified")+":"+source.getLong("size")+":"+manifest.getString("sha256");return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}.take(24)}
+
+ private fun cloudSong(source:JSONObject):Song.Remote? {
+  val data=source.getString("uri")
+  if(!connectedCloudUri(Uri.parse(data)))return null
+  return Song.Remote(source.getString("title"),source.optString("album"),source.optString("artist"),
+   source.getLong("duration"),data,source.getLong("size"),source.optString("year"),source.optString("genre"),
+   source.optString("track"),source.getLong("modified"),"","").takeIf{it.id.toString()==source.getString("id")}
+ }
+
+ /** 在 IO 线程从当前账号的队列或已生成素材恢复原曲，不依赖打开过的曲库页。 */
+ @Synchronized fun restoreCloudSong(id:Long):Song.Remote? {
+  if(id>=0 || Navidrome.current(context)==null)return null
+  val pending=sequenceOf(queued).filterNotNull()+waiting.asSequence()+held.asSequence()
+  for(source in pending)if(source.optString("id")==id.toString())cloudSong(source)?.let{return it}
+  val results=File(root,"results/$id").listFiles() ?: return null
+  for(dir in results.sortedByDescending{it.lastModified()}){
+   val source=runCatching{JSONObject(File(dir,"ready.json").readText()).getJSONObject("source")}.getOrNull() ?: continue
+   if(source.optString("id")!=id.toString())continue
+   val song=runCatching{cloudSong(source)}.getOrNull() ?: continue
+   val expected=directory(source)
+   if(dir==expected || dir==previousDirectory(expected))return song
+  }
+  return null
+ }
+
+ private fun key(source:JSONObject):String {
+  val legacy=source.getString("id")+":"+source.getLong("modified")+":"+source.getLong("size")+":"+manifest.getString("sha256")
+  val uri=source.getString("uri")
+  val raw=if(uri.startsWith(Navidrome.scheme+":"))"$legacy:$uri" else legacy
+  return MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}.take(24)
+ }
  private fun directory(source:JSONObject)=File(root,"results/"+source.getString("id")+"/"+key(source))
  private fun previousDirectory(dir:File)=File(dir.parentFile,dir.name+".previous")
  @Synchronized private fun restoreResult(dir:File){
@@ -128,7 +173,7 @@ class LocalSeparation private constructor(private val context:Context) {
   previous.deleteRecursively()
  }
  @Synchronized fun result(song:Song):JSONObject {
-  if(!song.isLocal())return JSONObject().put("status","unavailable")
+  if(!supported(song))return JSONObject().put("status","unavailable")
   val source=descriptor(song);val dir=directory(source);restoreResult(dir);val meta=runCatching{JSONObject(File(dir,"ready.json").readText())}.getOrNull()
   if(meta!=null&&AudioFiles.validWav(File(dir,"accompaniment.wav"),meta.optLong("frames"))&&AudioFiles.validWav(File(dir,"vocals.wav"),meta.optLong("frames")))return JSONObject().put("status","ready").put("modelId",selected).put("duration",meta.getLong("frames")/44100.0)
   if(task.optString("songId")==song.id.toString()&&task.optString("status")!in setOf("idle","complete"))return JSONObject(task.toString())
@@ -139,7 +184,7 @@ class LocalSeparation private constructor(private val context:Context) {
  @Synchronized fun accompaniment(song:Song):File {check(result(song).optString("status")=="ready"){"伴奏尚未生成完成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"accompaniment.wav");check(sha(file)==meta.getString("accompanimentSha256")){"伴奏校验失败，请重新生成"};return file}
  @Synchronized fun vocals(song:Song):File {check(result(song).optString("status")=="ready"){"人声音轨尚未生成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"vocals.wav");check(sha(file)==meta.getString("vocalsSha256")){"人声音轨校验失败"};return file}
  fun originalId(song:Song):Long?=runCatching{val path=Uri.parse(song.data).takeIf{it.scheme=="file"}?.path?:return null;val file=File(path).canonicalFile;check(file.toPath().startsWith(File(root,"results").canonicalFile.toPath()));JSONObject(File(file.parentFile,"ready.json").readText()).getJSONObject("source").getString("id").toLong()}.getOrNull()
- fun lyricCache(song:Song):File? = if (song.isLocal()) File(directory(descriptor(song)),lyricCacheName) else null
+ fun lyricCache(song:Song):File? = if (supported(song)) File(directory(descriptor(song)),lyricCacheName) else null
  @Synchronized fun enqueueExistingLyrics(song:Song,retry:Boolean=false) {
   val cache=lyricCache(song)?:return
   if (cache.isFile || existingLyricsWorker?.isActive==true || (!retry && cache in attemptedLyrics) || result(song).optString("status")!="ready") return
@@ -205,9 +250,12 @@ class LocalSeparation private constructor(private val context:Context) {
    do {
     try {
     checkStop()
+    val source=if(action=="generate")checkNotNull(queued) else null
+    val remote=if(source!=null && Uri.parse(source.getString("uri")).scheme==Navidrome.scheme) {
+     checkNotNull(cloudSong(source)){"请先登录歌曲所属的 Navidrome 账号"}
+    } else null
     ensureModel()
-    if(action=="generate"){
-     val source=queued!!
+    if(source!=null){
      val resultDir=directory(source)
      val regenerate=source.optBoolean("regenerate")
      val dir=if(regenerate)File(resultDir.parentFile,resultDir.name+".regenerating")else resultDir
@@ -215,7 +263,7 @@ class LocalSeparation private constructor(private val context:Context) {
      if(!hasStems(dir)){
       val required=(source.optLong("duration")/1000.0*44100*16).toLong()+180_000_000
       check(root.usableSpace>required){"手机剩余空间不足，请至少预留临时音频及模型空间"}
-      generate(source,dir)
+      generate(source,dir,remote)
      }
      val cache=File(dir,lyricCacheName)
      synchronized(this@LocalSeparation){attemptedLyrics.add(cache)}
@@ -379,10 +427,37 @@ class LocalSeparation private constructor(private val context:Context) {
   }
   check(verifyModels()){"内置模型缺失或损坏"};modelReady=true;revision=System.currentTimeMillis()
  }
- private fun generate(source:JSONObject,dir:File){
+ private fun decodeSource(source:JSONObject,remote:Song.Remote?,pcm:File){
+  val part=File(pcm.parentFile,"source.pcm.part")
+  try {
+   val uri=if(remote==null) Uri.parse(source.getString("uri")) else {
+    update("decoding","正在读取云端歌曲")
+    NavidromeDownloads.copyForSeparation(context,remote,cloudInput,::checkStop){p->
+     update("decoding","正在读取云端歌曲",p*.05)
+    }
+    Uri.fromFile(cloudInput)
+   }
+   checkStop()
+   val start=if(remote==null)0.0 else .05
+   update("decoding","正在解码歌曲",start)
+   AudioFiles.decode(context,uri,part,source.getLong("duration"),::checkStop){p->
+    update("decoding","正在解码歌曲",start+p*(.15-start))
+   }
+   checkStop()
+   check(part.renameTo(pcm)){"无法保存解码音频"}
+  }finally{
+   if(remote!=null)cloudInput.delete()
+   part.delete()
+  }
+ }
+ private fun generate(source:JSONObject,dir:File,remote:Song.Remote?){
   dir.mkdirs()
   val pcm=File(dir,"source.pcm");val decoded=File(dir,"source.json");val checkpoint=File(dir,"checkpoint.json");val tailFile=File(dir,"tail.bin")
-  if(!decoded.isFile||!pcm.isFile){update("decoding","正在解码歌曲");val part=File(dir,"source.pcm.part");AudioFiles.decode(context,Uri.parse(source.getString("uri")),part,source.getLong("duration"),::checkStop){p->update("decoding","正在解码歌曲",p*.15)};check(part.renameTo(pcm));atomic(decoded,JSONObject().put("frames",pcm.length()/8));checkpoint.delete()}
+  if(!decoded.isFile||!pcm.isFile){
+   decodeSource(source,remote,pcm)
+   atomic(decoded,JSONObject().put("frames",pcm.length()/8))
+   checkpoint.delete()
+  }
   val frames=JSONObject(decoded.readText()).getLong("frames");check(frames>0&&pcm.length()==frames*8){"解码文件不完整，请重新生成"}
   val state=runCatching{JSONObject(checkpoint.readText())}.getOrNull();var start=state?.optLong("nextStart")?:0L;var written=state?.optLong("written")?:0L
   var tails=if(start>0&&tailFile.isFile)runCatching{AudioFiles.readTail(tailFile)}.getOrDefault(arrayOf(FloatArray(0),FloatArray(0)))else arrayOf(FloatArray(0),FloatArray(0));if(start>0&&tails[0].isEmpty()){start=0;written=0}

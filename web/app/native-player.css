@@ -415,7 +415,9 @@
 #phoneApp .nav-sleeve[data-sleeve="city"] {background-position:100% 0}
 #phoneApp .nav-sleeve[data-sleeve="sea"] {background-position:100% 100%}
 #phoneApp .nav-sleeve[data-sleeve="night"] {background-position:0 100%}
-#phoneApp .cloud-song-source {color:var(--player-accent);font-weight:600}
+#phoneApp .library-info .cloud-song-meta {display:flex;align-items:center;white-space:pre}
+#phoneApp .cloud-song-info {min-width:0;overflow:hidden;text-overflow:ellipsis}
+#phoneApp .cloud-song-source {flex:none;color:var(--player-accent);font-weight:600}
 #phoneApp #cloudSongStatus:not(:empty) {margin-top:12px}
 #phoneApp .nav-browser {
   & [hidden] {display:none}

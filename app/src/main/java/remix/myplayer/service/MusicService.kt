@@ -1223,7 +1223,8 @@ class MusicService : BaseService(),
       }
       // 暂停
       Command.PAUSE -> {
-        pause()
+        // 正在缓冲时 isPlaying 仍为 false，明确暂停也要撤销待播放状态。
+        if (playback.isPlaying) pause() else playback.pause()
       }
       // 继续播放
       Command.PLAY -> {
@@ -1303,8 +1304,13 @@ class MusicService : BaseService(),
   }
 
   private fun acceptCommand(command: Int): Boolean {
+    // 点歌和暂停是两个独立操作。播放刚开始时，也要接受播放键发出的暂停。
+    if (command == Command.PAUSE || (command == Command.PLAY_PAUSE && playback.isPlaying)) {
+      lastCommandTime = 0L
+      return true
+    }
     if (!shouldThrottleCommand(command)) return true
-    val now = System.currentTimeMillis()
+    val now = android.os.SystemClock.elapsedRealtime()
     if (now - lastCommandTime < INTERVAL_CONTROL) {
       Timber.w("ignore command")
       return false
@@ -1318,7 +1324,6 @@ class MusicService : BaseService(),
         || command == Command.SKIP_TO_PREVIOUS
         || command == Command.SKIP_TO_NEXT
         || command == Command.PLAY_PAUSE
-        || command == Command.PAUSE
         || command == Command.PLAY
   }
 
