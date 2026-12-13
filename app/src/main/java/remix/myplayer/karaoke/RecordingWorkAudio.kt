@@ -15,6 +15,35 @@ internal object RecordingWorkAudio {
     private const val headerBytes = 44L
     private const val blockFrames = 4096
 
+    // 与 web/app/vocal-filter.js 保持一致。跨数据块保留包络，左右声道共用增益。
+    private class VocalFilter {
+        private val pole = kotlin.math.exp(-2 * Math.PI * 65 / sampleRate)
+        private val release = kotlin.math.exp(-1.0 / (.100 * sampleRate))
+        private val attack = 1 - kotlin.math.exp(-1.0 / (.001 * sampleRate))
+        private val low = DoubleArray(2)
+        private var peak = 0.0
+        private var gain = .16
+
+        fun process(pcm: ByteBuffer, frames: Int) {
+            val high = DoubleArray(2)
+            repeat(frames) { frame ->
+                peak *= release
+                for (c in 0..1) {
+                    high[c] = pcm.getShort(frame * frameBytes + c * 2) / 32768.0 - low[c]
+                    low[c] += (1 - pole) * high[c]
+                    peak = maxOf(peak, kotlin.math.abs(high[c]))
+                }
+                val t = ((peak - .004) / .016).coerceIn(0.0, 1.0)
+                val target = .16 + .84 * t * t * (3 - 2 * t)
+                gain += (target - gain) * attack
+                for (c in 0..1) {
+                    val value = (high[c] * gain * 32768).roundToLong().coerceIn(-32768,32767)
+                    pcm.putShort(frame * frameBytes + c * 2, value.toShort())
+                }
+            }
+        }
+    }
+
     data class Timing(val offset:Double, val rate:Double, val delay:Double)
     data class Trim(val start:Double, val end:Double)
 
@@ -28,7 +57,8 @@ internal object RecordingWorkAudio {
 
     data class CaptureStart(val skip: Int, val position: Double)
 
-    fun write(voice: File, backing: File?, timing: Timing, trim: Trim?, tags: ByteArray, target: File): Long {
+    fun write(voice: File, backing: File?, timing: Timing, trim: Trim?, tags: ByteArray, target: File, denoise: Boolean = false): Long {
+        val filter = if (denoise) VocalFilter() else null
         val voiceFrames = (voice.length() - headerBytes) / frameBytes
         val start = if (trim != null) (trim.start * sampleRate).roundToLong()
             else if (backing != null) minOf((timing.delay * sampleRate).roundToLong(), voiceFrames - 1)
@@ -52,6 +82,7 @@ internal object RecordingWorkAudio {
                     while (frame < end) {
                         val count = minOf(blockFrames.toLong(),end-frame).toInt()
                         input.readFully(raw.array(),0,count * frameBytes)
+                        filter?.process(raw, count)
                         if (music == null) {
                             output.write(raw.array(),0,count * frameBytes)
                         } else {

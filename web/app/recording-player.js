@@ -11,7 +11,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   root.innerHTML = `
     <section class="take-listen-lyrics" aria-label="试听歌词"><div></div></section>
     <div class="take-scope">
-      <div class="take-scope-head"><span>原声波形</span></div>
+      <div class="take-scope-head"><span>原声波形</span>
+        <button type="button" class="take-denoise" role="switch" aria-checked="false">人声降噪</button></div>
       <div class="take-plot" aria-hidden="true"></div>
       <div class="take-scope-head"><span>原唱波形</span><small class="take-reference-status"></small></div>
       <div class="take-plot take-reference-plot" aria-hidden="true"></div>
@@ -411,7 +412,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
     };
     if (key !== 'raw') audio.addEventListener('loadedmetadata',() => sync(true));
     root.append(audio);
-    if (context) connect(t);
+    if (context) connect(t,key);
   }
   const songTrack = key => key === 'reference' || key === 'backing';
   attach('raw',voice);
@@ -424,10 +425,50 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   attach('reference',reference);
   attach('backing',backing);
 
-  function connect(t) {
+  const denoise = root.querySelector('.take-denoise');
+  let filtered = false, loaded = false;
+  function routeVoice(t) {
+    t.node.disconnect();
+    t.filter?.port.postMessage('stop');
+    t.filter?.disconnect();
+    if (filtered) {
+      t.filter = new AudioWorkletNode(context,'vocal-filter',{outputChannelCount:[2]});
+      t.node.connect(t.filter).connect(t.gain);
+    } else {
+      t.filter = null;
+      t.node.connect(t.gain);
+    }
+  }
+  denoise.onclick = async () => {
+    denoise.disabled = true;
+    try {
+      if (!loaded) {
+        await initAudio();
+        await context.audioWorklet.addModule(new URL('./vocal-filter.js',import.meta.url));
+        if (disposed) return;
+        loaded = true;
+      }
+      filtered = !filtered;
+      for (const [key,t] of tracks) if (t.audio && !songTrack(key)) routeVoice(t);
+    } catch {
+      filtered = false;
+      loaded = false;
+      if (disposed) return;
+      for (const [key,t] of tracks) if (t.node && !songTrack(key)) routeVoice(t);
+      notify('当前环境无法启用人声降噪');
+    } finally {
+      denoise.setAttribute('aria-checked',String(filtered));
+      denoise.disabled = false;
+      if (!disposed) root.dispatchEvent(new Event('denoisechange'));
+    }
+  };
+
+  function connect(t,key) {
     t.node = context.createMediaElementSource(t.audio);
     t.gain = context.createGain();
-    t.node.connect(t.gain).connect(context.destination);
+    t.gain.connect(context.destination);
+    if (songTrack(key)) t.node.connect(t.gain);
+    else routeVoice(t);
   }
   function mix() {
     for (const [key,t] of tracks) {
@@ -441,7 +482,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   function initAudio() {
     if (!context && window.AudioContext) {
       context = new AudioContext();
-      for (const t of tracks.values()) if (t.audio) { t.audio.volume = 1; connect(t); }
+      for (const [key,t] of tracks) if (t.audio) { t.audio.volume = 1; connect(t,key); }
     }
     mix();
     return context?.resume();
@@ -604,7 +645,8 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   range.oninput = () => { master.currentTime = range.valueAsNumber; sync(true); render(); };
   function release(t) {
     t.audio.onerror = null;
-    t.audio.pause(); t.node?.disconnect(); t.gain?.disconnect();
+    t.filter?.port.postMessage('stop');
+    t.audio.pause(); t.node?.disconnect(); t.filter?.disconnect(); t.gain?.disconnect();
     t.audio.removeAttribute('src'); t.audio.load(); t.audio.remove();
     if (t.objectUrl) URL.revokeObjectURL(t.objectUrl);
   }
@@ -654,6 +696,7 @@ export function recordingPlayer(root, voice, duration, {clock, icon, beforePlay,
   }
   return {
     refreshLyrics,
+    isDenoised: () => filtered,
     getTrim() { return selection && {...selection}; },
     setCorrecting(value) {
       if (correcting === value) return;

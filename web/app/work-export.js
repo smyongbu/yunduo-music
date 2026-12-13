@@ -50,7 +50,7 @@ export async function coverJpeg(url,preset) {
   ctx.drawImage(img,x,y,size,size,0,0,384,384);
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b ? resolve(b) : reject(Error('封面读取失败')),'image/jpeg',.88));
 }
-export async function renderWave(voice,backingUrl,row,tags,trim) {
+export async function renderWave(voice,backingUrl,row,tags,trim,denoise=false) {
   const rate = 44100;
   const decoder = new OfflineAudioContext(2,1,rate);
   let audio = await decoder.decodeAudioData(await voice.arrayBuffer());
@@ -58,6 +58,12 @@ export async function renderWave(voice,backingUrl,row,tags,trim) {
   const last = trim ? Math.min(audio.length,Math.round(trim.end*rate)) : audio.length;
   if (last<=first) throw Error('选段超出音轨范围，请重新选择起止点。');
   let startFrame=first, frameCount=last-first;
+  if (denoise) {
+    const {VocalFilter} = await import('./vocal-filter.js');
+    const data = Array.from({length:Math.min(2,audio.numberOfChannels)},(_,c)=>audio.getChannelData(c));
+    const begin = backingUrl && !trim ? Math.round(Math.max(row.delay || 0,0)*rate) : first;
+    new VocalFilter(rate).process(data,data,begin,last);
+  }
   if (backingUrl) {
     const response = await fetch(backingUrl);
     if (!response.ok) throw Error('伴奏读取失败，可取消「加入伴奏」后导出人声。');

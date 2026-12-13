@@ -15,6 +15,18 @@ const chrome = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ].find(path => path && existsSync(path));
 
+test('人声降噪减弱停顿底噪，保留正常音量的歌声频段',async () => {
+  const {VocalFilter} = await import('../web/app/vocal-filter.js');
+  const data = Float32Array.from({length:44100},(_,i) =>
+    Math.sin(2*Math.PI*440*i/44100)*(i<22050 ? .002 : .1));
+  const before = data.slice();
+  const filter = new VocalFilter(44100);
+  for (let i=0;i<data.length;i+=128) filter.process([data],[data],i,Math.min(data.length,i+128));
+  const energy = range => range.reduce((sum,x)=>sum+x*x,0);
+  assert.ok(energy(data.slice(0,22050)) < .04*energy(before.slice(0,22050)));
+  assert.ok(energy(data.slice(23000)) > .90*energy(before.slice(23000)));
+});
+
 async function verifyTimeline(recordingPlayer) {
   const expect = (condition, message) => { if (!condition) throw new Error(message); };
   const near = (actual, expected, tolerance, label) =>
@@ -95,6 +107,10 @@ async function verifyTimeline(recordingPlayer) {
   try {
     player.refreshLyrics();
     await waitFor(settled, '音轨载入');
+    const toggle = root.querySelector('.take-denoise');
+    expect(!player.isDenoised(),'降噪默认关闭');
+    await toggle.onclick();
+    expect(player.isDenoised() && toggle.getAttribute('aria-checked')==='true','打开人声降噪');
     root.querySelector('.take-voices button:nth-child(3)').click();
     root.querySelector('.take-channels > button').click();
     await waitFor(settled, '原唱和伴奏载入');
@@ -145,6 +161,8 @@ async function verifyTimeline(recordingPlayer) {
     const trim = player.getTrim();
     near(trim.start, 2.25, .0001, '按第三拍歌词裁剪起点');
     near(trim.end, 3.05, .0001, '按第四拍歌词裁剪终点');
+    await toggle.onclick();
+    expect(!player.isDenoised(),'关闭人声降噪');
     await waitFor(settled, '歌词剪辑跳转');
     near(voice.currentTime, 2.25, .005, '按歌词选句试听位置');
     near(reference.currentTime, 4.5, .005, '选句后原唱时间');
@@ -251,7 +269,7 @@ async function verifyTimeline(recordingPlayer) {
 test('录音、原唱与逐字歌词在同一拍对齐', {skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000}, async () => {
   const temp = await realpath(tmpdir());
   const profile = await mkdtemp(join(temp, 'recording-timeline-'));
-  const modules = new Set(['recording-player', 'recording-timing', 'sing-rhythm']);
+  const modules = new Set(['recording-player', 'recording-timing', 'sing-rhythm', 'vocal-filter']);
   let respond;
   const finished = new Promise(resolve => { respond = resolve; });
   const server = createServer(async (req, res) => {

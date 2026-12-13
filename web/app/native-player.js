@@ -1641,7 +1641,8 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,versions,editor,more,backingUrl,getTrim,trimSource,timeline,onPublished) {
+  function renderWorkFields(container,row,versions,editor,more,backingUrl,player,trimSource,timeline,onPublished) {
+    const {getTrim,isDenoised}=player;
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
     const savedFormat = localStorage.getItem(formatKey);
@@ -1703,6 +1704,9 @@
       if (chosenVersion && items.some(item=>item.key===selected)) version.value=selected;
     }
     updateVersions(versions);
+    trimSource.addEventListener('denoisechange',() => {
+      if (!chosenVersion && versions[0].key==='mix') version.value=isDenoised() ? 'voice' : 'mix';
+    });
     audioField.append(version);
     exportArea.append(audioField);
     const feedback=takeElement('p','take-meta');
@@ -1757,7 +1761,7 @@
           try { picture=await coverJpeg(url,sleeveIndex(row)); }
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
-        const completedWork = {...work,lyrics:lyricsForTrim(work.trim)};
+        const completedWork = {...work,lyrics:lyricsForTrim(work.trim),denoise:isDenoised() && version.value!=='mix'};
         const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
@@ -1772,7 +1776,7 @@
           return;
         } else {
           const track=versions.find(v=>v.key===version.value);
-          const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim);
+          const wave = await renderWave(track.audio,includeBacking ? backingUrl : '',row,tags,work.trim,completedWork.denoise);
           let file = wave;
           if (format !== 'wav') {
             const response = await fetch('/dev-local/export-audio',{
@@ -2398,10 +2402,10 @@
       const more = takeElement('div','take-extra-actions');
       const versions=()=>[
         ...(corrected ? [{key:'tuned',label:'修音后',audio:corrected}] : []),
-        ...(row.mixed ? [{key:'mix',label:'已生成的混音'}] : []),
+        ...(row.mixed ? [{key:'mix',label:'已生成的混音（不再降噪）'}] : []),
         {key:'voice',label:'原声',audio:voice}
       ];
-      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer.getTrim,playerBox,recordingTiming(row),onPublished);
+      const updateVersions=renderWorkFields(details,row,versions(),editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),onPublished);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       const exportVoice = action(more,'导出原声',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});

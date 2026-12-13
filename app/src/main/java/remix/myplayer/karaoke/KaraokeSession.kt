@@ -571,7 +571,8 @@ class KaraokeSession private constructor(private val context:Context){
     source.optDouble("rate",1.0).coerceIn(.25,3.0),source.optInt("delayMs").coerceIn(0,800)/1000.0)
    val trim=fields.optJSONObject("trim")?.let { RecordingWorkAudio.Trim(it.getDouble("start"),it.getDouble("end")) }
    val wave=File(dir,"work.wav")
-   val frames=RecordingWorkAudio.write(voice,backing,timing,trim,if(extension=="wav") tags else byteArrayOf(),wave)
+   val frames=RecordingWorkAudio.write(voice,backing,timing,trim,if(extension=="wav") tags else byteArrayOf(),wave,
+    denoise=kind!="mix" && work.optBoolean("denoise",false))
    if(extension!="wav") {
     NativeWorkAudio.encode(wave,File(dir,"work.$extension"),extension,frames,tags)
     check(wave.delete()) { "无法清理编码临时文件" }

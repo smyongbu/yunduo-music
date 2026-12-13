@@ -54,6 +54,20 @@ class RecordingWorkAudioTest {
         assertEquals(12.0375, first.position, 1e-9)
     }
 
+    @Test fun denoisesQuietVoiceAcrossBlocksBeforeAddingBacking() {
+        val pcm = ShortArray(20000) { if (it % 4 < 2) 64 else -64 }
+        val voice = wave("quiet.wav",pcm)
+        val before = voice.readBytes()
+        val backing = wave("music.wav",ShortArray(pcm.size) { 10000 })
+        val result = folder.newFile("work.wav")
+        val frames = RecordingWorkAudio.write(voice,backing,RecordingWorkAudio.Timing(0.0,1.0,0.0),
+            null,byteArrayOf(),result,denoise=true)
+        assertEquals(10000L,frames)
+        assertArrayEquals(before,voice.readBytes())
+        val data = ByteBuffer.wrap(result.readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in pcm.indices) assertEquals(4500.0,data.getShort(44+2*i).toDouble(),10.0)
+    }
+
     private fun wave(name:String, pcm:ShortArray):File = folder.newFile(name).apply {
         RandomAccessFile(this,"rw").use { file ->
             AudioFiles.wavHeader(file,pcm.size.toLong()/2)
