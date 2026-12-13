@@ -765,7 +765,10 @@ class ComposeActivity : BaseMusicActivity() {
                             }
                         }
                         "karaokeMonitor" -> {
-                            karaoke.setMonitor(args.getString("preset"),args.getDouble("reverb"),args.getBoolean("enabled"),args.optBoolean("denoise"))
+                            karaoke.setMonitor(
+                                args.getString("preset"), args.getDouble("reverb"), args.getBoolean("enabled"),
+                                args.optBoolean("denoise"), args.optDouble("volume", karaoke.monitorSettings().volume)
+                            )
                             takePreview.configure(karaoke.monitorSettings())
                             true
                         }

@@ -18,7 +18,13 @@ import kotlin.math.sign
 
 internal class KaraokeMonitor : AutoCloseable {
     data class Tone(val lowDb: Double, val highDb: Double, val thresholdDb: Double, val ratio: Double)
-    data class Settings(val tone: Tone, val reverb: Double, val enabled: Boolean, val denoise: Boolean = false)
+    data class Settings(
+        val tone: Tone,
+        val reverb: Double,
+        val enabled: Boolean,
+        val denoise: Boolean = false,
+        val volume: Double = MonitorOutputGain.DEFAULT_VOLUME
+    )
 
     private companion object {
         const val INPUT_RATE = 44100
@@ -29,10 +35,13 @@ internal class KaraokeMonitor : AutoCloseable {
     private var denoiser: MonitorDenoiser? = null
     private var effects = KaraokeVocalEffects()
     private val gain = MonitorInputGain()
+    private val outputGain = MonitorOutputGain()
     private val output = ByteBuffer.allocateDirect(2 * FAST_RATE / 10).order(ByteOrder.nativeOrder())
     private val resampler = MonitorResampler()
     private var lastWrite = 0L
     var route = ""
+        private set
+    var volumeLimit = MonitorOutputGain.limitFor(false)
         private set
 
     fun write(input: ShortArray, offset: Int, count: Int, settings: Settings) {
@@ -61,7 +70,10 @@ internal class KaraokeMonitor : AutoCloseable {
         effects.configure(settings)
         if (!settings.denoise) denoiser = null
         else if (denoiser == null) denoiser = MonitorDenoiser()
-        val voice = gain.prepare(input, offset, count, wired || bluetooth)
+        val headphones = wired || bluetooth
+        volumeLimit = MonitorOutputGain.limitFor(headphones)
+        outputGain.configure(settings.volume, headphones)
+        val voice = gain.prepare(input, offset, count, headphones)
         val filtered = denoiser?.filter(voice, count)
         // 非阻塞写可能只接收一部分。保留尾帧，不让耳返阻塞录音或无限积压。
         val convert = audio.sampleRate == FAST_RATE
@@ -73,8 +85,8 @@ internal class KaraokeMonitor : AutoCloseable {
             output.compact()
         }
         for (i in 0 until count) {
-            val sample = (effects.process(filtered?.get(i) ?: (voice[i] / 32768.0)) * 32768)
-                .roundToInt().coerceIn(-32768, 32767).toShort()
+            val processed = effects.process(filtered?.get(i) ?: (voice[i] / 32768.0))
+            val sample = (outputGain.process(processed) * 32768).roundToInt().toShort()
             if (convert) resampler.append(sample, output) else output.putShort(sample)
         }
         output.flip()
@@ -128,6 +140,7 @@ internal class KaraokeMonitor : AutoCloseable {
         output.clear()
         resampler.reset()
         gain.reset()
+        outputGain.reset()
         runCatching { audio.pause(); audio.flush() }
         audio.release()
         effects = KaraokeVocalEffects()
@@ -169,6 +182,42 @@ internal class MonitorInputGain {
             voice[i] = (sample * gain).roundToInt().toShort()
         }
         return voice
+    }
+}
+
+/** 在降噪、压缩和混响之后调节监听音量，避免同时改变录音、评分或预设。 */
+internal class MonitorOutputGain {
+    companion object {
+        const val DEFAULT_VOLUME = 1.75
+        const val MAX_VOLUME = 3.0
+        private const val SPEAKER_LIMIT = 1.25
+        private const val KNEE = .60
+        private const val HEADROOM = .28
+
+        fun limitFor(headphones: Boolean) = if (headphones) MAX_VOLUME else SPEAKER_LIMIT
+    }
+
+    private val smoothing = 1 - exp(-1.0 / (AudioFiles.RATE * .018))
+    private var current = 0.0
+    private var target = 0.0
+
+    fun configure(volume: Double, headphones: Boolean) {
+        val limit = limitFor(headphones)
+        // 设备切回扬声器时，立即把原来的耳机增益收回到扬声器上限。
+        current = current.coerceAtMost(limit)
+        target = volume.coerceIn(0.0, limit)
+    }
+
+    fun process(sample: Double): Double {
+        current += (target - current) * smoothing
+        val value = sample * current
+        val excess = abs(value) - KNEE
+        return if (excess <= 0) value else sign(value) * (KNEE + HEADROOM * excess / (HEADROOM + excess))
+    }
+
+    fun reset() {
+        current = 0.0
+        target = 0.0
     }
 }
 

@@ -1,4 +1,4 @@
-import { mountStageControls, showMicrophones } from './sing-controls.js';
+import { bindMonitorVolume, mountStageControls, showMicrophones } from './sing-controls.js';
 import { setupComparison, vocalPresets } from './sing-comparison.js';
 import { measure, PitchDetector, scoreNotes, step } from './sing-analysis.js';
 import { vocalEnvelope } from './sing-rhythm.js';
@@ -60,7 +60,8 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     if (referenceName.textContent !== label) referenceName.textContent = label;
   }
   const presets=settings.querySelectorAll('[data-preset]');
-  const room=settings.querySelector('[type=range]');
+  const room=settings.querySelector('[data-reverb]');
+  const monitorVolume=bindMonitorVolume(settings,updateEffects,200);
   const savedTone=localStorage.getItem('sing-tone');
   let tone=Object.hasOwn(vocalPresets,savedTone)?savedTone:'natural';
   room.value=localStorage.getItem('sing-reverb') ?? vocalPresets[tone].room;
@@ -68,7 +69,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
   let monitor, warmth, clarity, compressor, wet;
   function updateEffects(){
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
-    settings.querySelector('output').textContent=room.value+'%';
+    room.nextElementSibling.textContent=room.value+'%';
     if(!monitor)return;
     const now=context.currentTime;
     const preset=vocalPresets[tone];
@@ -77,7 +78,7 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
     compressor.threshold.setTargetAtTime(preset.threshold,now,.025);
     compressor.ratio.setTargetAtTime(preset.ratio,now,.025);
     wet.gain.setTargetAtTime(Number(room.value)/100*.65,now,.025);
-    monitor.gain.setTargetAtTime(listen.checked ? 1 : 0,now,.025);
+    monitor.gain.setTargetAtTime(listen.checked ? monitorVolume()/100 : 0,now,.018);
   }
   for(const preset of presets)preset.onclick=()=>{
     tone=preset.dataset.preset;
@@ -352,7 +353,14 @@ export function setup({audio, page, panel, showStageScore, setRecordingControl, 
         }
       };
       compressor.connect(reverb).connect(wet).connect(monitor);
-      monitor.connect(context.destination);
+      const limiter=context.createWaveShaper();
+      const curve=Float32Array.from({length:1025},(_,i)=>{
+        const sample=(i-512)/512;
+        const excess=Math.abs(sample)-.6;
+        return excess<=0?sample:Math.sign(sample)*(.6+.28*excess/(.28+excess));
+      });
+      limiter.curve=curve;
+      monitor.connect(limiter).connect(context.destination);
       updateEffects();
       await context.resume();if(id!==take)return;
       void updateDenoise();

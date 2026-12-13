@@ -1,6 +1,6 @@
 import { drawKaraokeChart, mountKaraokeFeedback, referenceNotes } from './sing-chart.js';
 import { vocalEnvelope } from './sing-rhythm.js';
-import { mountStageControls, showMicrophones } from './sing-controls.js';
+import { bindMonitorVolume, mountStageControls, showMicrophones } from './sing-controls.js';
 import { mountVocalComparison, vocalPresets } from './sing-comparison.js';
 
 export function setupNativeFeedback({page, panel, request, perform, notify, setNoticeHint}) {
@@ -44,7 +44,15 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     }
   }
   micOptions.addEventListener('microphone-select',event=>refreshMicrophones('karaokeSelectMicrophone',{id:Number(event.detail)}));
-  const room=settings.querySelector('[type=range]');
+  const room=settings.querySelector('[data-reverb]');
+  let volumeFrame=0;
+  const monitorVolume=bindMonitorVolume(settings,()=>{
+    if(volumeFrame)return;
+    volumeFrame=requestAnimationFrame(()=>{
+      volumeFrame=0;
+      sendMonitorSettings();
+    });
+  });
   const denoise=settings.querySelector('[data-deep-filter]');
   denoise.closest('label').hidden=false;
   denoise.checked=localStorage.getItem('sing-monitor-denoise')==='1';
@@ -65,8 +73,11 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
   room.value=localStorage.getItem('sing-reverb')??vocalPresets[tone].room;
   function sendMonitorSettings() {
     for(const preset of presets)preset.setAttribute('aria-pressed',String(preset.dataset.preset===tone));
-    settings.querySelector('output').textContent=room.value+'%';
-    void perform('karaokeMonitor',{preset:tone,reverb:Number(room.value)/100,enabled:listen.checked,denoise:denoise.checked});
+    room.nextElementSibling.textContent=room.value+'%';
+    void perform('karaokeMonitor',{
+      preset:tone,reverb:Number(room.value)/100,enabled:listen.checked,
+      denoise:denoise.checked,volume:monitorVolume()/100
+    });
   }
   async function setLiveCapture(start,monitorOnly=false){
     if(livePending)return;
@@ -262,8 +273,10 @@ export function setupNativeFeedback({page, panel, request, perform, notify, setN
     live.setAttribute('aria-pressed',String(liveActive));
     live.disabled=recording||livePending||microphoneSwitching;
     micOptions.disabled=recording||livePending||microphonePending;
+    const routeLimit=Number(session.monitorVolumeLimit);
+    const limited=routeLimit>0&&monitorVolume()>routeLimit;
     const route=listen.checked && session.monitorRoute
-      ? '耳返输出 · '+session.monitorRoute
+      ? '耳返输出 · '+session.monitorRoute+(limited?'（音量上限 '+routeLimit+'%）':'')
       : session.activeMicrophone ? '正在使用：'+session.activeMicrophone : '';
     micStatus.hidden=!route;
     if(micStatus.textContent!==route)micStatus.textContent=route;

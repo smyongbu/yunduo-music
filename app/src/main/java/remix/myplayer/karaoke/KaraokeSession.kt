@@ -149,6 +149,7 @@ class KaraokeSession private constructor(private val context:Context){
  @Volatile private var monitorSettings=KaraokeMonitor.Settings(KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0),.12,false)
  @Volatile private var monitorRoute=""
  @Volatile private var monitorError=false
+ @Volatile private var monitorVolumeLimit=0
 
  // 采集时每 10 毫秒交给耳返一次，音准、录音时间轴仍使用 50 毫秒窗口。
  private fun readMicrophone(recorder: AudioRecord, samples: ShortArray, size: Int,
@@ -166,6 +167,7 @@ class KaraokeSession private constructor(private val context:Context){
    if (!monitorError && monitorSettings.enabled) {
     try {
      monitor.write(samples,offset,count,settings)
+     monitorVolumeLimit=(monitor.volumeLimit*100).toInt()
      monitorRoute=monitor.route
     } catch (failure: Exception) {
      monitor.close()
@@ -179,7 +181,7 @@ class KaraokeSession private constructor(private val context:Context){
   return offset
  }
  internal fun monitorSettings() = monitorSettings
- fun setMonitor(preset:String,reverb:Double,enabled:Boolean,denoise:Boolean) {
+ fun setMonitor(preset:String,reverb:Double,enabled:Boolean,denoise:Boolean,volume:Double) {
   val tone=when(preset) {
    "natural" -> KaraokeMonitor.Tone(0.0,0.0,-19.0,2.0)
    "warm" -> KaraokeMonitor.Tone(3.0,-1.5,-22.0,2.4)
@@ -189,7 +191,8 @@ class KaraokeSession private constructor(private val context:Context){
   }
   require(reverb in 0.0..1.0){"混响强度无效"}
   if(!enabled || !monitorSettings.enabled)monitorError=false
-  monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled,denoise)
+  require(volume in 0.0..MonitorOutputGain.MAX_VOLUME){"耳返音量无效"}
+  monitorSettings=KaraokeMonitor.Settings(tone,reverb,enabled,denoise,volume)
  }
  @Volatile private var state=JSONObject().put("status","idle")
  @Volatile private var reference=emptyList<Pair<Double,Double>>()
@@ -216,7 +219,9 @@ class KaraokeSession private constructor(private val context:Context){
  fun isRecording()=reserved||job?.isActive==true
  fun snapshot(position:Double):JSONObject {
   val data=JSONObject(state.toString())
-  data.put("monitorRoute",monitorRoute).put("monitorError",monitorError)
+  val route=monitorRoute
+  data.put("monitorRoute",route).put("monitorError",monitorError)
+   .put("monitorVolumeLimit",if(route.isEmpty())0 else monitorVolumeLimit)
   data.put("analysisRevision",analysis.revision)
   data.put("referenceStatus",referenceStatus)
   data.put("referenceEngine",referenceEngine)

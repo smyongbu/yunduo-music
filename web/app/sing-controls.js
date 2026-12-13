@@ -11,7 +11,7 @@ export function mountStageControls(page, setNoticeHint, monitorHelp='戴上耳�
   settings.innerHTML=`<div class="vocal-presets" role="group" aria-label="人声美化预设">${Object.entries(vocalPresets).map(([id,preset])=>
       `<button type="button" data-preset="${id}" aria-pressed="false">${preset.name}</button>`
     ).join('')}</div>
-    <label>混响<input type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
+    <label>混响<input data-reverb type="range" min="0" max="100" value="0" aria-label="混响强度"><output>0%</output></label>
     <div class="microphone-section">
       <div class="microphone-header">
         <h3 id="microphoneHeading">麦克风</h3>
@@ -38,7 +38,8 @@ export function mountStageControls(page, setNoticeHint, monitorHelp='戴上耳�
         </svg>
         实时耳返
       </label>
-    </div>`;
+    </div>
+    <label>耳返音量<input type="range" min="0" max="300" step="5" value="175" data-monitor-volume><output>175%</output></label>`;
   const listen=settings.querySelector('[data-monitor]');
   const micStatus=settings.querySelector('.microphone-status');
   const micOptions=settings.querySelector('.microphone-options');
@@ -68,6 +69,26 @@ export function mountStageControls(page, setNoticeHint, monitorHelp='戴上耳�
   });
   bar.append(tune,retry,settings);
   return {tune,retry,settings,micOptions,micStatus,listen,closeTune};
+}
+
+export function bindMonitorVolume(settings, onChange, max = 300) {
+  const slider = settings.querySelector('[data-monitor-volume]');
+  const value = slider.nextElementSibling;
+  slider.max = String(max);
+  slider.value = localStorage.getItem('sing-monitor-volume') ?? slider.value;
+  function update() {
+    value.textContent = slider.value + '%';
+    slider.setAttribute('aria-valuetext', value.textContent);
+  }
+  slider.addEventListener('input', () => {
+    update();
+    onChange();
+  });
+  slider.addEventListener('change', () => {
+    localStorage.setItem('sing-monitor-volume', slider.value);
+  });
+  update();
+  return () => Number(slider.value);
 }
 
 export function showMicrophones(list, devices, selected, emptyMessage='未检测到麦克风') {

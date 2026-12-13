@@ -21,6 +21,24 @@ class AudioMathTest {
   assertEquals(0,buffer.getShort(0).toInt())
  }
 
+ @Test fun monitorOutputVolumeRaisesQuietVoiceAndLimitsLoudPeaks() {
+  val gain = MonitorOutputGain()
+  fun settled(input: Double): Double {
+   repeat(9000) { gain.process(input) }
+   return gain.process(input)
+  }
+  gain.configure(MonitorOutputGain.DEFAULT_VOLUME, headphones = true)
+  assertEquals(.07, settled(.04), .0001)
+  gain.configure(MonitorOutputGain.MAX_VOLUME, headphones = true)
+  assertEquals(.12, settled(.04), .0001)
+  assertTrue(abs(gain.process(1.5)) in 0.60..0.88)
+  assertTrue(abs(gain.process(-1.5)) in 0.60..0.88)
+  gain.configure(MonitorOutputGain.MAX_VOLUME, headphones = false)
+  assertEquals(.05, gain.process(.04), .0001)
+  gain.configure(0.0, headphones = false)
+  assertEquals(0.0, settled(.04), .0001)
+ }
+
  @Test fun headphoneMonitorMakesQuietVoiceAudibleBeforeDenoising() {
   val input=ShortArray(2205){(78*sin(2*PI*220*it/44100)).roundToInt().toShort()}
   val original=input.copyOf()
