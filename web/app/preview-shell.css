@@ -79,3 +79,29 @@
   box-shadow: none;
 }
 .preview-notification{padding:18px;border-radius:16px;color:#fff}.preview-notification p{margin:8px 0}.preview-notification-controls{display:flex;justify-content:space-between;gap:8px}.preview-notification-controls button{min-height:48px;padding:8px;background:transparent;color:inherit}
+
+/* 手势区向上轻叠页面末端，让磨砂与封面底色连续。 */
+:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar {
+  position:relative;
+  z-index:2;
+  background:var(--recording-edge,#111318) !important;
+}
+:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar::before {
+  content:"";
+  position:absolute;
+  inset:-18px 0 0;
+  pointer-events:none;
+  background:linear-gradient(to bottom,transparent,var(--recording-edge,#111318) 72%);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);
+  backdrop-filter:blur(14px) saturate(140%);
+  mask-image:linear-gradient(to bottom,transparent,#000 64%);
+}
+:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar i {
+  position:relative;
+}
+@media (prefers-reduced-transparency:reduce) {
+  :root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar::before {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+}
