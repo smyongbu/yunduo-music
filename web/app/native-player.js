@@ -3930,7 +3930,7 @@
     }
     modelRow('人声与伴奏','Demucs v4 · htdemucs','分离原唱人声和伴奏，安卓端本地运行');
     modelRow('原唱参考音高','RMVPE',native?'进入演唱页后分析，模型不可用时使用本地音高估计':'用于音准线和跟唱评分，进入演唱页后分析');
-    modelRow('生成或对齐歌词',native?'SenseVoiceSmall INT8／Whisper Small INT8':'Whisper Small','在演唱素材准备中生成歌词或逐字对齐');
+    modelRow('生成或对齐歌词',native?'SenseVoiceSmall INT8':'Whisper Small','在演唱素材准备中生成歌词或逐字对齐');
     modelRow('录音修音','Diff-Pitcher + BigVGAN',native?'安装修音模型后，可在录音详情离线修音':'实际录音调用本机模型，开发示例使用模拟结果');
     body.append(modelList);
     if (native) {
@@ -3940,23 +3940,6 @@
         catch(error){toast(error.message);}
         finally {install.disabled=false;}
       });
-      const label=input(body,'歌词识别模型','');
-      const choice=document.createElement('select');
-      choice.append(new Option('SenseVoice · 逐字对齐','sensevoice'),new Option('Whisper Small · 分段识别','whisper'));
-      label.replaceWith(choice);
-      choice.setAttribute('aria-label','歌词识别模型');
-      choice.disabled=true;
-      request('separationStatus').then(status=>{
-        choice.value=status.whisperLyrics?'whisper':'sensevoice';
-        choice.disabled=false;
-      }).catch(error=>toast(error.message));
-      choice.onchange=async()=>{
-        const whisper=choice.value==='whisper';
-        choice.disabled=true;
-        try { await request('selectLyricEngine',{whisper}); }
-        catch(error){choice.value=whisper?'sensevoice':'whisper';toast(error.message);}
-        finally {choice.disabled=false;}
-      };
     }
   }
   async function settingCategory(id){

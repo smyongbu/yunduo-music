@@ -5,24 +5,17 @@
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_remix_myplayer_karaoke_KaraokeLyricDecoder_create(
-    JNIEnv* env, jobject, jstring model_path, jstring tokens_path, jstring decoder_path) {
+    JNIEnv* env, jobject, jstring model_path, jstring tokens_path) {
     const char* model = env->GetStringUTFChars(model_path, nullptr);
     if (!model) return 0;
     const char* tokens = env->GetStringUTFChars(tokens_path, nullptr);
     const SherpaOnnxOfflineRecognizer* recognizer = nullptr;
-    const char* decoder = decoder_path ? env->GetStringUTFChars(decoder_path, nullptr) : nullptr;
-    if (tokens && (!decoder_path || decoder)) {
+    if (tokens) {
         SherpaOnnxOfflineRecognizerConfig config{};
         config.feat_config.sample_rate = 16000;
         config.feat_config.feature_dim = 80;
-        if (decoder) {
-            config.model_config.whisper.encoder = model;
-            config.model_config.whisper.decoder = decoder;
-            config.model_config.whisper.task = "transcribe";
-        } else {
-            config.model_config.sense_voice.model = model;
-            config.model_config.sense_voice.language = "auto";
-        }
+        config.model_config.sense_voice.model = model;
+        config.model_config.sense_voice.language = "auto";
         config.model_config.tokens = tokens;
         config.model_config.provider = "cpu";
         config.model_config.num_threads = 2;
@@ -30,7 +23,6 @@ Java_remix_myplayer_karaoke_KaraokeLyricDecoder_create(
         recognizer = SherpaOnnxCreateOfflineRecognizer(&config);
     }
     if (tokens) env->ReleaseStringUTFChars(tokens_path, tokens);
-    if (decoder) env->ReleaseStringUTFChars(decoder_path, decoder);
     env->ReleaseStringUTFChars(model_path, model);
     return reinterpret_cast<jlong>(recognizer);
 }

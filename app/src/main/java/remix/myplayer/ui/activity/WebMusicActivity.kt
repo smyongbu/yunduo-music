@@ -45,6 +45,7 @@ import remix.myplayer.helper.EQHelper
 import remix.myplayer.helper.SleepTimer
 import remix.myplayer.lyric.LyricManager
 import remix.myplayer.lyric.LyricLine
+import remix.myplayer.karaoke.KaraokeLyrics
 import remix.myplayer.karaoke.KaraokeTakePreview
 import remix.myplayer.lyric.PerWordLyricLine
 import remix.myplayer.lyric.provider.ILyricsProvider
@@ -528,7 +529,7 @@ class ComposeActivity : BaseMusicActivity() {
                     lifecycleScope.launch { runCatching { separation.enqueueExistingLyrics(resolve(id.toString())) } }
                 }
             }
-            val cache = File(vocals.parentFile, separation.lyricCacheName)
+            val cache = File(vocals.parentFile, KaraokeLyrics.CACHE)
             if (generatedLyricFile != cache && cache.isFile) {
                 generatedLyricFile = cache
                 lyrics.updateLyrics(state.song, preserve = true)
@@ -697,11 +698,6 @@ class ComposeActivity : BaseMusicActivity() {
                     if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay","navidromePlay"))error("请先停止并保存录音")
                     if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","navidromePlay","background"))takePreview.stop()
                     val result: Any = when (action) {
-                        "selectLyricEngine" -> {
-                            separation.selectLyrics(args.getBoolean("whisper"))
-                            analyzedSongId = null
-                            true
-                        }
                         "separationStatus" -> {
                             if(args.optBoolean("resumeWaiting"))separation.resumeWaiting()
                             separation.snapshot()

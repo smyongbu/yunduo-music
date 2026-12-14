@@ -23,11 +23,10 @@ def main():
     registry = json.loads((args.model_root / '模型清单.json').read_bytes())['models']
     catalog = json.loads((ROOT / 'web/app/separation-model.json').read_bytes())
     lyric_model = json.loads((ROOT / 'web/app/lyric-model.json').read_bytes())
-    whisper_model = json.loads((ROOT / 'web/app/whisper-model.json').read_bytes())
     correction_model = json.loads((ROOT / 'web/app/correction-model.json').read_bytes())
     assets = [
         (f'{model["id"]}/{model["version"]}/{item["path"]}', item['bytes'], item['sha256'])
-        for model in [*catalog['models'], lyric_model, whisper_model, correction_model] for item in model['files']
+        for model in [*catalog['models'], lyric_model, correction_model] for item in model['files']
     ]
     kotlin = (ROOT / 'app/src/main/java/remix/myplayer/karaoke/RmvpeReference.kt').read_text(encoding='utf-8')
 

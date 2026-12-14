@@ -26,15 +26,6 @@ class LocalSeparation private constructor(private val context:Context) {
  private val cloudInput=File(root,"navidrome-source.part").apply{delete()}
  private val catalog=JSONObject(context.assets.open("app/separation-model.json").bufferedReader().use{it.readText()})
  private val senseVoiceModel=JSONObject(context.assets.open("app/lyric-model.json").bufferedReader().use{it.readText()})
- private val whisperModel by lazy { JSONObject(context.assets.open("app/whisper-model.json").bufferedReader().use{it.readText()}) }
- private val lyricPrefs=context.getSharedPreferences("karaoke-lyrics",Context.MODE_PRIVATE)
- private val whisperSelected get()=lyricPrefs.getBoolean("whisper",false)
- val lyricCacheName get()=if(whisperSelected) "whisper-small-int8-v1.json" else KaraokeLyrics.CACHE
- @Synchronized fun selectLyrics(whisper:Boolean):Boolean {
-  check(worker?.isActive!=true && existingLyricsWorker?.isActive!=true){"请等当前素材任务结束后再切换歌词模型"}
-  lyricPrefs.edit().putBoolean("whisper",whisper).apply()
-  return true
- }
  private val attemptedLyrics=mutableSetOf<File>()
  private val lyricInference=Mutex()
  @Volatile private var cancelLyrics=false
@@ -107,7 +98,7 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun verifyModels():Boolean {val files=manifest.getJSONArray("files");return (0 until files.length()).all{val spec=files.getJSONObject(it);val file=File(pack,spec.getString("path"));file.isFile&&file.length()==spec.getLong("bytes")&&sha(file)==spec.getString("sha256")}}
  private fun checkStop(){if(stop.get())throw InterruptedIOException("任务已暂停")}
  private fun update(status:String,message:String,progress:Double=0.0){task=JSONObject().put("status",status).put("modelId",selected).put("songId",queued?.optString("id","")?:"").put("title",queued?.optString("title","")?:"").put("message",message).put("progress",progress);onUpdate?.invoke(message)}
- @Synchronized fun snapshot():JSONObject=JSONObject().put("whisperLyrics",whisperSelected).put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("existingLyricsTask",existingLyricsTask).put("revision",revision).put("held",JSONArray(held)).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
+ @Synchronized fun snapshot():JSONObject=JSONObject().put("models",models).put("selectedModel",selected).put("model",JSONObject(manifest.toString()).put("ready",modelReady).put("bundled",manifest.optBoolean("bundled",true))).put("task",JSONObject(task.toString())).put("existingLyricsTask",existingLyricsTask).put("revision",revision).put("held",JSONArray(held)).put("queue",JSONArray(waiting.mapIndexed {index,item->JSONObject(item.toString()).put("songId",item.getString("id")).put("position",index+1)}))
  // 只持久化当前账号内部的曲目标识。真实的流地址及其鉴权参数由播放数据源临时解析。
  private fun connectedCloudUri(uri:Uri):Boolean =
   uri.scheme==Navidrome.scheme && uri.encodedAuthority==uri.host && uri.pathSegments.size==1 &&
@@ -184,7 +175,7 @@ class LocalSeparation private constructor(private val context:Context) {
  @Synchronized fun accompaniment(song:Song):File {check(result(song).optString("status")=="ready"){"伴奏尚未生成完成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"accompaniment.wav");check(sha(file)==meta.getString("accompanimentSha256")){"伴奏校验失败，请重新生成"};return file}
  @Synchronized fun vocals(song:Song):File {check(result(song).optString("status")=="ready"){"人声音轨尚未生成"};val dir=directory(descriptor(song));val meta=JSONObject(File(dir,"ready.json").readText());val file=File(dir,"vocals.wav");check(sha(file)==meta.getString("vocalsSha256")){"人声音轨校验失败"};return file}
  fun originalId(song:Song):Long?=runCatching{val path=Uri.parse(song.data).takeIf{it.scheme=="file"}?.path?:return null;val file=File(path).canonicalFile;check(file.toPath().startsWith(File(root,"results").canonicalFile.toPath()));JSONObject(File(file.parentFile,"ready.json").readText()).getJSONObject("source").getString("id").toLong()}.getOrNull()
- fun lyricCache(song:Song):File? = if (supported(song)) File(directory(descriptor(song)),lyricCacheName) else null
+ fun lyricCache(song:Song):File? = if (supported(song)) File(directory(descriptor(song)),KaraokeLyrics.CACHE) else null
  @Synchronized fun enqueueExistingLyrics(song:Song,retry:Boolean=false) {
   val cache=lyricCache(song)?:return
   if (cache.isFile || existingLyricsWorker?.isActive==true || (!retry && cache in attemptedLyrics) || result(song).optString("status")!="ready") return
@@ -265,7 +256,7 @@ class LocalSeparation private constructor(private val context:Context) {
       check(root.usableSpace>required){"手机剩余空间不足，请至少预留临时音频及模型空间"}
       generate(source,dir,remote)
      }
-     val cache=File(dir,lyricCacheName)
+     val cache=File(dir,KaraokeLyrics.CACHE)
      synchronized(this@LocalSeparation){attemptedLyrics.add(cache)}
      val message=try {
       if(!cache.isFile)generateLyrics(dir,cache,::update,::checkStop)
@@ -380,8 +371,8 @@ class LocalSeparation private constructor(private val context:Context) {
  private suspend fun generateLyrics(dir:File, cache:File, progress:(String,String,Double)->Unit, checkpoint:()->Unit)=lyricInference.withLock {
   checkpoint()
   if(cache.isFile)return@withLock
-  val whisper=cache.name != KaraokeLyrics.CACHE
-  val lyricModel=if(whisper) whisperModel else senseVoiceModel
+
+  val lyricModel=senseVoiceModel
   val folder=File(context.noBackupFilesDir,"resource-packs/${lyricModel.getString("id")}/${lyricModel.getString("version")}").apply{mkdirs()}
   val files=lyricModel.getJSONArray("files")
   progress("lyrics","正在准备歌词识别",.9)
@@ -394,8 +385,8 @@ class LocalSeparation private constructor(private val context:Context) {
     downloadModel(spec,target,"${lyricModel.getString("source")}/$name","歌词识别模型",true,progress,checkpoint)
    }
   }
-  val words=KaraokeLyrics.recognize(File(dir,"vocals.wav"),File(folder,if(whisper)"small-encoder.int8.onnx" else "model.int8.onnx"),
-   File(folder,if(whisper)"small-tokens.txt" else "tokens.txt"),if(whisper)File(folder,"small-decoder.int8.onnx") else null){ amount ->
+  val words=KaraokeLyrics.recognize(File(dir,"vocals.wav"),File(folder,"model.int8.onnx"),
+   File(folder,"tokens.txt")){ amount ->
    checkpoint()
    progress("lyrics","正在识别演唱歌词 · ${(amount*100).toInt()}%",.95+.05*amount)
   }
