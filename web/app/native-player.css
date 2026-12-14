@@ -2018,21 +2018,17 @@
 }
 #phoneApp[data-ui-theme="light"] .take-correct-shade .take-correct-window {background:#fcfbff;color:#202127}
 #phoneApp .take-correct-shade .take-correct-window:not(.take-lyrics-window) {
-  padding:24px 22px 22px;border-radius:26px;background:var(--tune-frosted-base);color:#faf9ff;
-  border:1px solid var(--tune-frosted-edge);
+  padding:24px 22px 22px;border-radius:26px;background:#22232d;color:#faf9ff;
   box-shadow:0 12px 36px #0003,inset 0 1px 0 #ffffff14;
-  --tune-frosted-base:linear-gradient(155deg,#3c4652,#232933 66%,#1b202e);
-  --tune-frosted-edge:rgb(230 244 255 / 22%);
   --tune-accent:#c4bbff;--tune-action:#cdc6ff;--tune-label:#201b3b;
 }
 #phoneApp[data-ui-theme="light"] .take-correct-shade .take-correct-window:not(.take-lyrics-window) {
-  --tune-frosted-base:linear-gradient(155deg,#fff,#efedf7 75%);
-  --tune-frosted-edge:rgb(96 80 190 / 15%);
-  color:#201f2b;--tune-accent:#6554c0;--tune-action:#6050be;--tune-label:white;
+  background:#fdfcff;color:#201f2b;--tune-accent:#6554c0;--tune-action:#6050be;--tune-label:white;
 }
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
   #phoneApp .take-correct-shade .take-correct-window:not(.take-lyrics-window) {
     background:linear-gradient(155deg,rgb(91 103 114 / 48%),rgb(29 34 46 / 76%) 70%);
+    border:1px solid rgb(230 244 255 / 22%);
     -webkit-backdrop-filter:blur(18px) saturate(140%);
     backdrop-filter:blur(18px) saturate(140%);
   }
@@ -2043,14 +2039,11 @@
 }
 @media (prefers-reduced-transparency:reduce) {
   #phoneApp .take-correct-shade .take-correct-window:not(.take-lyrics-window) {
-    background:var(--tune-frosted-base);
+    background:#22232d;
     -webkit-backdrop-filter:none;
     backdrop-filter:none;
   }
-  #phoneApp[data-ui-theme="light"] .take-correct-shade .take-correct-window:not(.take-lyrics-window) {
-    background:var(--tune-frosted-base);
-    border-color:var(--tune-frosted-edge);
-  }
+  #phoneApp[data-ui-theme="light"] .take-correct-shade .take-correct-window:not(.take-lyrics-window) {background:#fdfcff}
 }
 .take-correct-window .take-correction {display:grid;gap:12px}
 .take-correct-window .take-status-head {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-right:38px}
