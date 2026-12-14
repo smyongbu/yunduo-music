@@ -45,6 +45,7 @@ _pitcher_lock = threading.Lock()
 _pitcher_jobs_lock = threading.Lock()
 _pitcher_jobs = {}
 _PITCHER_JOB_ID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+_PITCHER_AUDIO_LIMIT = 32 * 1024 * 1024
 
 
 @contextmanager
@@ -288,14 +289,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get('Content-Length', 0))
+            reference_bytes = int(self.headers.get('X-Karaoke-Reference-Bytes', 0))
             offset = float(self.headers.get('X-Karaoke-Offset', 0))
             rate = float(self.headers.get('X-Karaoke-Rate', 1))
             job_id = self.headers.get('X-Karaoke-Job')
             if job_id is not None and not re.fullmatch(_PITCHER_JOB_ID, job_id):
                 raise ValueError()
-            if not 0 < length <= 32 * 1024 * 1024 or not math.isfinite(offset) or not 0 <= offset < 7200 or not 0.5 <= rate <= 2:
+            if (not 0 <= reference_bytes <= _PITCHER_AUDIO_LIMIT
+                    or not 0 < length - reference_bytes <= _PITCHER_AUDIO_LIMIT
+                    or not math.isfinite(offset) or not 0 <= offset < 7200 or not 0.5 <= rate <= 2):
                 raise ValueError()
-            stem = pitcher_reference(self.headers.get('X-Karaoke-Reference', ''))
+            stem = None if reference_bytes else pitcher_reference(self.headers.get('X-Karaoke-Reference', ''))
         except (ValueError, OSError):
             self.send_error(400)
             return
@@ -309,19 +313,15 @@ class Handler(BaseHTTPRequestHandler):
                   track_pitcher_progress(job_id, Path(tmp), cancel) as progress):
                 folder = Path(tmp)
                 voice, output = folder / 'voice', folder / 'corrected.wav'
+                self.read_pitcher_audio(voice, length - reference_bytes)
+                if reference_bytes:
+                    stem = folder / 'reference'
+                    self.read_pitcher_audio(stem, reference_bytes)
                 command = [str(python), '-X', 'utf8', str(ROOT / 'tools/diff_pitcher.py'),
                            str(voice), str(stem), str(output), str(checkout),
                            str(weights), '--offset', str(offset), '--rate', str(rate)]
                 if progress is not None:
                     command += ['--progress-file', str(progress)]
-                with voice.open('wb') as target:
-                    remaining = length
-                    while remaining:
-                        chunk = self.rfile.read(min(remaining, 65536))
-                        if not chunk:
-                            raise ValueError('录音上传不完整')
-                        target.write(chunk)
-                        remaining -= len(chunk)
                 result = run_pitcher(command, cancel)
                 if result is None or cancel.is_set():
                     self.send_response(204)
@@ -330,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
                 if result.returncode:
                     logging.error('Diff-Pitcher 运行失败：%s',
                                   result.stderr.decode('utf-8', errors='replace')[-5000:])
-                    self.send_error(503)
+                    self.send_error(422 if reference_bytes and result.returncode == 2 else 503)
                     return
                 self.send_response(200)
                 self.send_header('Content-Type', 'audio/wav')
@@ -348,6 +348,15 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             _pitcher_lock.release()
 
+    def read_pitcher_audio(self, path, remaining):
+        with path.open('wb') as target:
+            while remaining:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    raise ValueError('音频上传不完整')
+                target.write(chunk)
+                remaining -= len(chunk)
+
     def do_GET(self):
         route = unquote(urlsplit(self.path).path)
         try:
@@ -360,6 +369,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if route in ("/preview-archive", "/打开预览.html"):
                 data, mime = shell(), "text/html"
+            elif route in ('/pitch-lab', '/pitch-lab.css', '/pitch-lab.js'):
+                asset = 'pitch-lab.html' if route == '/pitch-lab' else route[1:]
+                data, mime = (ROOT / 'tools' / asset).read_bytes(), mimetypes.guess_type(asset)[0]
             elif match := re.fullmatch(r'/dev-local/diff-pitcher/progress/(' + _PITCHER_JOB_ID + r')', route):
                 progress = pitcher_progress(match[1])
                 if progress is None:

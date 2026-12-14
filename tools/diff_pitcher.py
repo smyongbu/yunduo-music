@@ -11,6 +11,28 @@ HOP = 256
 REVISION = '704569e1c55d472c0c2e2410c916dcabae278b9c'
 
 
+class InputAudioError(ValueError):
+    pass
+
+
+def input_format(path):
+    with path.open('rb') as stream:
+        header = stream.read(12)
+    if header.startswith(b'RIFF') and header[8:] == b'WAVE':
+        return 'wav'
+    if header.startswith(bytes.fromhex('1a45dfa3')):
+        return 'webm'
+    if header.startswith(b'OggS'):
+        return 'ogg'
+    if header[4:8] == b'ftyp':
+        return 'mov'
+    if header.startswith(b'fLaC'):
+        return 'flac'
+    if header.startswith(b'ID3') or (len(header) >= 2 and header[0] == 0xff and header[1] & 0xe0 == 0xe0):
+        return 'mp3'
+    raise InputAudioError('无法识别音频格式')
+
+
 def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0, progress_file=None):
     import librosa
     import numpy as np
@@ -34,25 +56,16 @@ def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0, p
             args += ['-af', f'atempo={speed}']
         if duration is not None:
             args += ['-t', str(duration)]
-        data = subprocess.run(args + ['-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
-                              capture_output=True, check=True, timeout=90).stdout
+        try:
+            data = subprocess.run(args + ['-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'],
+                                  capture_output=True, check=True, timeout=90).stdout
+        except subprocess.CalledProcessError as error:
+            raise InputAudioError('无法解码音频') from error
         return np.frombuffer(data, dtype='<f4').astype(np.float64)
 
-    with voice.open('rb') as stream:
-        header = stream.read(12)
-    if header.startswith(b'RIFF') and header[8:] == b'WAVE':
-        audio_format = 'wav'
-    elif header.startswith(bytes.fromhex('1a45dfa3')):
-        audio_format = 'webm'
-    elif header.startswith(b'OggS'):
-        audio_format = 'ogg'
-    elif header[4:8] == b'ftyp':
-        audio_format = 'mov'
-    else:
-        raise ValueError('无法识别录音格式')
-    singing = decode(voice, duration=601, audio_format=audio_format)
+    singing = decode(voice, duration=601, audio_format=input_format(voice))
     if not RATE // 2 <= len(singing) <= 600 * RATE or not np.isfinite(singing).all():
-        raise ValueError('录音时长须在 0.5 秒到 10 分钟之间')
+        raise InputAudioError('录音时长须在 0.5 秒到 10 分钟之间')
 
     def report_progress(written):
         line = f'{written}/{len(singing)}'
@@ -63,9 +76,9 @@ def correct(voice, reference, output, checkout, weights, offset=0.0, rate=1.0, p
 
     if progress_file is not None:
         report_progress(0)
-    guide = decode(reference, offset, len(singing) / RATE, rate)
+    guide = decode(reference, offset, len(singing) / RATE, rate, audio_format=input_format(reference))
     if len(guide) < RATE // 2 or not np.isfinite(guide).all():
-        raise ValueError('本次演唱缺少可用的参考人声')
+        raise InputAudioError('本次演唱缺少可用的参考人声')
     guide = guide[:len(singing)]
     guide = np.pad(guide, (0, len(singing) - len(guide)))
     torch.set_num_threads(min(8, os.cpu_count() or 1))
@@ -144,4 +157,7 @@ if __name__ == '__main__':
     parser.add_argument('--offset', type=float, default=0)
     parser.add_argument('--rate', type=float, default=1)
     parser.add_argument('--progress-file', type=Path)
-    correct(**vars(parser.parse_args()))
+    try:
+        correct(**vars(parser.parse_args()))
+    except InputAudioError as error:
+        parser.exit(2, f'{error}\n')

@@ -102,6 +102,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     button.onclick=()=>window.open(comparison.content,'_blank','noopener');
     actions.append(button);
   }
+  const desktopCorrection = document.createElement('button');
+  desktopCorrection.type = 'button';
+  desktopCorrection.textContent = '电脑修音';
+  desktopCorrection.onclick = () => window.open('/pitch-lab', '_blank', 'noopener');
+  actions.append(desktopCorrection);
   const test=document.createElement('button');
   test.type='button';test.id='previewRecordTest';
   function setTest(on){

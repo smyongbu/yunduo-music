@@ -1,0 +1,49 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  background: #14171c;
+  color: #edf0f4;
+  --muted: #adb6c5;
+  --line: #3a424f;
+  --accent: #a8e8d1;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { width: min(880px, 100% - 32px); margin: 56px auto; }
+header { margin-bottom: 28px; }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); }
+h2 { margin: 0 0 14px; font-size: 18px; }
+p, small { color: var(--muted); }
+header p { margin: 6px 0 0; }
+.panel { background: #1d222a; border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin: 0 0 16px; }
+.files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.files label { display: grid; gap: 5px; padding: 14px; background: #181d24; border: 1px solid var(--line); border-radius: 12px; font-weight: 600; }
+small { display: block; font-weight: normal; }
+input, button, a { font: inherit; }
+input[type=file] { max-width: 100%; font-size: .875rem; }
+input[type=file]::file-selector-button, button, a {
+  color: inherit; background: #28313e; border: 1px solid var(--line); border-radius: 8px;
+  cursor: pointer; padding: 8px 12px; text-decoration: none;
+}
+input[type=file]::file-selector-button { margin-right: 10px; }
+button:disabled { opacity: .55; cursor: default; }
+button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#start { background: var(--accent); color: #122820; font-weight: 700; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--muted); }
+details label { display: inline-block; margin: 8px 8px 8px 0; }
+#offset { width: 105px; padding: 6px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+form .actions { margin-top: 14px; }
+progress { width: 100%; margin-top: 15px; accent-color: var(--accent); }
+#status { margin: 10px 0 0; }
+#status:empty { margin: 0; }
+#download { margin-inline-start: auto; color: var(--accent); }
+audio { width: 100%; margin-top: 12px; display: block; }
+@media (max-width: 600px) {
+  main { margin: 28px auto; }
+  .panel { padding: 16px; }
+  .files { grid-template-columns: 1fr; }
+}

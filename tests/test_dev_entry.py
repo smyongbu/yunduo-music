@@ -100,6 +100,28 @@ class DevEntryTests(unittest.TestCase):
             with server_module._pitcher_lock:
                 self.assertEqual(404, self.request(status_url)[0])
 
+    def test_desktop_correction_stages_voice_and_reference_separately(self):
+        def correct(command, cancel):
+            self.assertEqual(b'voice', Path(command[4]).read_bytes())
+            self.assertEqual(b'guide', Path(command[5]).read_bytes())
+            self.assertEqual('original-weights', command[8])
+            Path(command[6]).write_bytes(b'corrected')
+            return server_module.subprocess.CompletedProcess(command, 0)
+
+        def post(reference_bytes):
+            with closing(http.client.HTTPConnection('127.0.0.1', self.server.server_port, timeout=3)) as client:
+                client.request('POST', '/dev-local/diff-pitcher', b'voiceguide', {
+                    'X-Karaoke-Diff-Pitcher': '1',
+                    'X-Karaoke-Reference-Bytes': str(reference_bytes),
+                })
+                response = client.getresponse()
+                return response.status, response.read()
+
+        self.assertEqual(400, post(10)[0])
+        with (patch.object(server_module, 'pitcher_runtime', return_value=('python', 'checkout', 'original-weights')),
+              patch.object(server_module, 'run_pitcher', side_effect=correct)):
+            self.assertEqual((200, b'corrected'), post(5))
+
     def test_cancel_only_stops_the_requested_pitcher_worker(self):
         import sys
         job = 'c2e8695d-cfa0-4d12-9ccf-8c4ca504937f'

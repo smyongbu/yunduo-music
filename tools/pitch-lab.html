@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人声修音</title>
+  <link rel="stylesheet" href="/pitch-lab.css">
+  <script src="/pitch-lab.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>人声修音</h1>
+      <p>用同一句参考人声校正音高，再切换试听原声和修音版。</p>
+    </header>
+    <form id="correction" class="panel">
+      <h2>导入音频</h2>
+      <div class="files">
+        <label for="voice">演唱录音
+          <small>要修音的纯人声，0.5 秒至 10 分钟</small>
+          <input id="voice" type="file" accept="audio/*,.webm" required>
+        </label>
+        <label for="reference">参考人声
+          <small>同一句原唱或演唱，最好与录音节奏一致</small>
+          <input id="reference" type="file" accept="audio/*,.webm" required>
+        </label>
+      </div>
+      <details>
+        <summary>调整参考起点</summary>
+        <label for="offset">参考音频跳过的秒数</label>
+        <input id="offset" type="number" min="0" max="7199.99" step="0.01" value="0">
+        <small>如果录音从参考音频第 12 秒开始唱，这里填 12。</small>
+      </details>
+      <div class="actions">
+        <button id="start" type="submit">开始修音</button>
+        <button id="cancel" type="button" hidden>取消</button>
+      </div>
+      <progress id="progress" max="100" hidden aria-label="修音进度"></progress>
+      <p id="status" role="status"></p>
+    </form>
+    <section class="panel" aria-labelledby="listen-title">
+      <h2 id="listen-title">试听对比</h2>
+      <div class="actions" aria-label="试听音轨">
+        <button id="original" type="button" aria-pressed="true" disabled>原声</button>
+        <button id="corrected" type="button" aria-pressed="false" disabled>修音版</button>
+        <a id="download" hidden>下载 WAV</a>
+      </div>
+      <audio id="player" controls preload="metadata" aria-label="原声与修音试听"></audio>
+    </section>
+  </main>
+</body>
+</html>
