@@ -1789,8 +1789,24 @@
   .take-feature .take-stage-backdrop {mask-image:none}
   .take-feature .take-stage-backdrop .take-art {inset:-40px;filter:blur(25px) saturate(1.15)}
   .take-feature .take-stage-backdrop::after {background:var(--stage-shade),#14191e38}
-  &:is([data-title="录音详情"],[data-title="剪辑录音"], [data-title="修改基本信息"]) > .row:first-child {
+  &:is([data-title="剪辑录音"], [data-title="修改基本信息"]) > .row:first-child {
     backdrop-filter:blur(22px);
+  }
+  &[data-title="录音详情"] > .row:first-child {
+    background:transparent;
+    color:var(--take-ink);
+    #toolTitle {font-size:calc(1rem * var(--lyric-font-scale,1));font-weight:400;letter-spacing:.04em}
+    /* 让封面底色连续穿过顶栏，滚动时只柔化标题背后的内容。 */
+    &::before {
+      content:"";position:absolute;inset:0 0 -14px;z-index:-1;pointer-events:none;
+      background:linear-gradient(color-mix(in srgb,var(--take-bg) 48%,transparent),transparent);
+      backdrop-filter:blur(16px);
+      mask-image:linear-gradient(#000 62%,transparent);
+      @media (prefers-reduced-transparency:reduce) {
+        background:linear-gradient(color-mix(in srgb,var(--take-bg) 72%,transparent),transparent);
+        backdrop-filter:blur(28px);
+      }
+    }
   }
   &:is([data-title="录音详情"],[data-title="剪辑录音"], [data-title="修改基本信息"]) #toolBody {margin-top:8px}
   &[open]:has(.take-sound-page:not([hidden],.take-swipe-preview)) {
@@ -1990,29 +2006,6 @@
   --lyric-active:#22212e;--lyric-inactive:#656371;
   --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;
   .take-play {background:#393644;color:white}
-}
-#phoneApp #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
-  --take-header-top:rgba(28,31,43,.88);
-  --take-header-bottom:rgba(24,28,37,.68);
-  --take-header-edge:rgba(220,225,252,.24);
-  background:
-    linear-gradient(90deg,transparent,var(--take-header-edge),transparent) bottom / 100% 1px no-repeat,
-    linear-gradient(180deg,var(--take-header-top),var(--take-header-bottom));
-  box-shadow:0 5px 14px #0a0d161f;
-  -webkit-backdrop-filter:blur(22px) saturate(1.15);
-  backdrop-filter:blur(22px) saturate(1.15);
-}
-#phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
-  --take-header-top:rgba(248,248,252,.96);
-  --take-header-bottom:rgba(241,242,249,.80);
-  --take-header-edge:rgba(70,76,108,.22);
-}
-@media (prefers-reduced-transparency:reduce) {
-  #phoneApp #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
-    background:var(--take-bg);
-    -webkit-backdrop-filter:none;
-    backdrop-filter:none;
-  }
 }
 #phoneApp .take-correct-shade {
   position:absolute;inset:0;z-index:5;display:grid;place-items:end center;
