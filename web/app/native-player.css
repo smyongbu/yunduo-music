@@ -1990,6 +1990,29 @@
   --take-glass-header:#f3f3f8e8;--take-dialog:#f5f4f9fa;
   .take-play {background:#393644;color:white}
 }
+#phoneApp #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
+  --take-header-top:rgba(28,31,43,.88);
+  --take-header-bottom:rgba(24,28,37,.68);
+  --take-header-edge:rgba(220,225,252,.24);
+  background:
+    linear-gradient(90deg,transparent,var(--take-header-edge),transparent) bottom / 100% 1px no-repeat,
+    linear-gradient(180deg,var(--take-header-top),var(--take-header-bottom));
+  box-shadow:0 5px 14px #0a0d161f;
+  -webkit-backdrop-filter:blur(22px) saturate(1.15);
+  backdrop-filter:blur(22px) saturate(1.15);
+}
+#phoneApp[data-ui-theme="light"] #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
+  --take-header-top:rgba(248,248,252,.96);
+  --take-header-bottom:rgba(241,242,249,.80);
+  --take-header-edge:rgba(70,76,108,.22);
+}
+@media (prefers-reduced-transparency:reduce) {
+  #phoneApp #musicTools.recording-page[data-title="录音详情"] > .row:first-child {
+    background:var(--take-bg);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+}
 #phoneApp .take-correct-shade {
   position:absolute;inset:0;z-index:5;display:grid;place-items:end center;
   padding:12px;box-sizing:border-box;background:rgb(0 0 0 / 42%);
