@@ -1316,7 +1316,6 @@
 #phoneApp .clip-editor .clip-lyrics .current,
 #phoneApp .take-listen-lyrics .current{color:var(--lyric-active,#f5f7fb)}
 @property --lyric-fill{syntax:'<percentage>';inherits:false;initial-value:0%}
-#phoneApp #musicPage.lyrics-view #musicLyricPanel .current span,
 #phoneApp .clip-editor .clip-lyrics .current span,
 #phoneApp .take-listen-lyrics .current span{
   color:transparent;background:linear-gradient(to right,var(--lyric-blue) var(--lyric-fill),var(--lyric-active,#f5f7fb) var(--lyric-fill));
@@ -1400,7 +1399,6 @@
   pointer-events: none;
   z-index: -1;
 }
-@media(prefers-reduced-motion:reduce){#phoneApp #musicPage #musicLyricPanel .current span{transition:none}}
 
 /* 手机播放队列 */
 #phoneApp .phone-dialog-layer:has([data-title="播放队列"],[data-title="演唱队列"]){align-items:flex-end;padding:0;background:#0009}

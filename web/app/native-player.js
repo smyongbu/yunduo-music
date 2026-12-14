@@ -565,7 +565,7 @@
       if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
       for(const line of lines){
         const row=button('',()=>{selectLyric(row); if (selectedLyric) alignLyric(row);});
-        populateLyricRow(row,line);
+        populateLyricRow(row,line,false);
         lyricPanel.append(row);
       }
     }
@@ -576,14 +576,10 @@
       row?.classList.add('current');
       if(row&&lyricVisible)centerMusicLyric('smooth');
     }
-    if(!row)return;
-    // 逐词歌词使用各词时间戳；普通 LRC 用相邻行的时间估算行内进度。
-    const end=Number(lines[index+1]?.time??player.duration);
-    paintLyricProgress(row,clock,end);
   }
-  function populateLyricRow(row,line) {
+  function populateLyricRow(row,line,wordTiming=true) {
     row.dataset.time = line.time;
-    const segments=line.words?.length?line.words:[line];
+    const segments=wordTiming&&line.words?.length?line.words:[line];
     for(const segment of segments){
       const span=document.createElement('span');
       span.textContent=segment.text;
