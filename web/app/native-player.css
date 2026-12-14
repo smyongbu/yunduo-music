@@ -1660,6 +1660,14 @@
   --take-blue:#514180;
   --take-blue-surface:#eee8ff;
 }
+/* 导航区只露出录音页的背景。弹窗和可滚动内容都停在安全区内。 */
+#phoneApp:not(:has(> .phone-dialog-layer > .take-detail-backdrop)) {
+  height:calc(100% - var(--navigation-bottom,0px));
+}
+#phoneApp .phone-dialog-layer:has(> .take-detail-backdrop) {
+  padding-bottom:var(--navigation-bottom,0px);
+  > .take-correct-shade {padding-bottom:calc(12px + var(--navigation-bottom,0px))}
+}
 #phoneApp .phone-dialog-layer > .take-detail-backdrop {
   position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;display:none;
   background:#171923;
@@ -1672,9 +1680,6 @@
 }
 #phoneApp :is(#musicTools .take-stage-backdrop,.take-detail-backdrop)::after {
   content:"";position:absolute;inset:0;background:var(--stage-shade)
-}
-#phoneApp .phone-dialog-layer > .take-detail-backdrop::after {
-  background:linear-gradient(to top,var(--recording-edge,#111318),transparent 92px),var(--stage-shade);
 }
 
 #phoneApp #musicTools.recording-page {

@@ -5,8 +5,6 @@ import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -14,12 +12,14 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.ContentValues
 import android.provider.MediaStore
 import android.os.Build
 import android.provider.OpenableColumns
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -167,18 +167,14 @@ class ComposeActivity : BaseMusicActivity() {
     }
     private val mediaScanner by lazy { MediaScanner(this) }
     private lateinit var web: WebView
-    private lateinit var navigationBackdrop: View
-    private fun setNavigationBackdrop(rgb: Int) {
-        val custom = rgb in 0..0xffffff
-        val color = if (custom) rgb or Color.BLACK else Color.rgb(13, 13, 13)
-        navigationBackdrop.setBackgroundColor(color)
-        // 旧版非全面屏窗口由系统填充导航栏，手势导航则显示底下的 View。
-        window.navigationBarColor = when {
-            custom -> color
-            themePrefs.coloredNaviBar -> themePrefs.primaryColor
-            else -> Color.rgb(21, 21, 21)
+    private var navigationBottom = 0
+
+    private fun applyLegacyNavigationColor() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            window.navigationBarColor = if (themePrefs.coloredNaviBar) themePrefs.primaryColor else Color.rgb(21, 21, 21)
         }
     }
+
     private var ready = false
     private var knownSongs = emptyList<Song>()
     private val remoteSongs = mutableMapOf<String, Song>()
@@ -308,30 +304,32 @@ class ComposeActivity : BaseMusicActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         karaokeGuideGain = karaokeAudioPrefs.getFloat("guide_gain", 0f)
-        window.statusBarColor = Color.rgb(13, 13, 13)
-        navigationBackdrop = View(this)
-        setNavigationBackdrop(-1)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            enableEdgeToEdge()
+        } else {
+            window.statusBarColor = Color.rgb(13, 13, 13)
+            applyLegacyNavigationColor()
+        }
         web = WebView(this)
         val content = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(13, 13, 13))
-            addView(navigationBackdrop, FrameLayout.LayoutParams(-1, 0, Gravity.BOTTOM))
             addView(web, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(content)
-        // targetSdk 36 强制边到边；宿主统一避让系统栏、刘海和键盘。
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(safe.left, safe.top, safe.right, 0)
-            val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            if (navigationBackdrop.layoutParams.height != bottom) {
-                navigationBackdrop.layoutParams = navigationBackdrop.layoutParams.apply { height = bottom }
+            val types = WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+            val safe = insets.getInsets(types)
+            // 宿主避让顶栏、侧边和键盘。底部导航区交给网页，只让背景铺到屏幕底边。
+            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && safe.bottom == nav) nav else 0
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom - bottom)
+            if (navigationBottom != bottom) {
+                navigationBottom = bottom
+                emit("navigationBottom", bottom)
             }
-            val webLayout = web.layoutParams as FrameLayout.LayoutParams
-            if (webLayout.bottomMargin != safe.bottom) {
-                web.layoutParams = webLayout.apply { bottomMargin = safe.bottom }
-            }
-            WindowInsetsCompat.CONSUMED
+            // 已由宿主和网页共同处理，清零后继续分发，避免 WebView 重复避让。
+            WindowInsetsCompat.Builder(insets).setInsets(types, Insets.NONE).build()
         }
         ViewCompat.requestApplyInsets(content)
         WindowCompat.getInsetsController(window, web).apply {
@@ -402,7 +400,10 @@ class ComposeActivity : BaseMusicActivity() {
                     }
                 } catch (_: Exception) { emptyResponse() }
             }
-            override fun onPageFinished(view: WebView, url: String) { ready = url == "$origin/app/index.html" }
+            override fun onPageFinished(view: WebView, url: String) {
+                ready = url == "$origin/app/index.html"
+                if (ready) emit("navigationBottom", navigationBottom)
+            }
         }
         web.loadUrl("$origin/app/index.html")
         lifecycleScope.launch { MessageNotifier.messages.collect { emit("notice", it) } }
@@ -696,10 +697,6 @@ class ComposeActivity : BaseMusicActivity() {
                     if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay","navidromePlay"))error("请先停止并保存录音")
                     if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","navidromePlay","background"))takePreview.stop()
                     val result: Any = when (action) {
-                        "recordNavigationColor" -> {
-                            setNavigationBackdrop(args.getInt("rgb"))
-                            true
-                        }
                         "selectLyricEngine" -> {
                             separation.selectLyrics(args.getBoolean("whisper"))
                             analyzedSongId = null
@@ -1214,8 +1211,8 @@ class ComposeActivity : BaseMusicActivity() {
                             when (args.getString("name")) {
                                 "darkTheme" -> { val v=args.getString("value"); require(v in setOf("always_off","always_on","follow_system")); themePrefs.darkTheme=v }
                                 "blackTheme" -> themePrefs.blackTheme=args.getBoolean("value")
-                                "primaryColor", "secondaryColor" -> { val v=args.getString("value"); require(v.matches(Regex("#[0-9a-fA-F]{6}"))); if(args.getString("name")=="primaryColor")themePrefs.primaryColor=Color.parseColor(v) else themePrefs.secondaryColor=Color.parseColor(v); if(themePrefs.coloredNaviBar)window.navigationBarColor=themePrefs.primaryColor }
-                                "coloredNaviBar" -> { themePrefs.coloredNaviBar=args.getBoolean("value"); window.navigationBarColor=if(themePrefs.coloredNaviBar)themePrefs.primaryColor else Color.rgb(21,21,21) }
+                                "primaryColor", "secondaryColor" -> { val v=args.getString("value"); require(v.matches(Regex("#[0-9a-fA-F]{6}"))); if(args.getString("name")=="primaryColor")themePrefs.primaryColor=Color.parseColor(v) else themePrefs.secondaryColor=Color.parseColor(v); if(themePrefs.coloredNaviBar)applyLegacyNavigationColor() }
+                                "coloredNaviBar" -> { themePrefs.coloredNaviBar=args.getBoolean("value"); applyLegacyNavigationColor() }
                                 "blacklist" -> { val a=args.getJSONArray("value"); require(a.length() <= 500); prefs.blacklist=(0 until a.length()).map { a.getString(it).trim().also { path -> require(path.length in 1..4096) } }.toSet(); if(hasPermission)refresh() }
                                 "hiddenIds" -> { val a=args.getJSONArray("value"); prefs.deleteIds=(0 until a.length()).map { a.getString(it).also { id -> require(id.toLongOrNull()!=null) } }.toSet(); if(hasPermission)refresh() }
                                 "language" -> { val v=args.getInt("value"); require(v in 0..4); remix.myplayer.helper.LanguageHelper.saveSelectLanguage(this@ComposeActivity,v) }

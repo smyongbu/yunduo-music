@@ -16,9 +16,20 @@
 
 :root[data-preview-theme="dark"] #scaleSelect{background:#222832;color:#e0e7ef;border-color:#3d4858}
 
-.phone-frame {grid-template-rows:auto minmax(0,1fr) 22px}
-/* 手动指定颜色时由预览外壳继续绘制。 */
-:root[data-follow-gesture] .android-gesture-bar {background:var(--recording-edge,#0d0d0d) !important}
+/* 模拟安卓导航栏覆盖在 WebView 上，白条下显示页面自身的背景。 */
+.phone-frame {--preview-navigation:22px;grid-template-rows:auto minmax(0,1fr) var(--preview-navigation)}
+:root[data-follow-gesture] .phone-frame {background:#0d0d0d}
+:root[data-follow-gesture] .phone-frame > #phoneApp {
+  grid-area:2 / 1 / 4 / 2;
+  isolation:isolate;
+  --navigation-bottom:var(--preview-navigation);
+}
+:root[data-follow-gesture] .android-gesture-bar {
+  grid-area:3 / 1;
+  z-index:1;
+  pointer-events:none;
+  background:transparent !important;
+}
 :root[data-follow-gesture] .android-gesture-bar i {background:#ddd !important}
 .android-status-bar {
   width:100%;
@@ -82,29 +93,3 @@
   box-shadow: none;
 }
 .preview-notification{padding:18px;border-radius:16px;color:#fff}.preview-notification p{margin:8px 0}.preview-notification-controls{display:flex;justify-content:space-between;gap:8px}.preview-notification-controls button{min-height:48px;padding:8px;background:transparent;color:inherit}
-
-/* 手势区向上轻叠页面末端，让磨砂与封面底色连续。 */
-:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar {
-  position:relative;
-  z-index:2;
-  background:var(--recording-edge,#111318) !important;
-}
-:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar::before {
-  content:"";
-  position:absolute;
-  inset:-18px 0 0;
-  pointer-events:none;
-  background:linear-gradient(to bottom,transparent,var(--recording-edge,#111318) 72%);
-  -webkit-backdrop-filter:blur(14px) saturate(140%);
-  backdrop-filter:blur(14px) saturate(140%);
-  mask-image:linear-gradient(to bottom,transparent,#000 64%);
-}
-:root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar i {
-  position:relative;
-}
-@media (prefers-reduced-transparency:reduce) {
-  :root:is([data-follow-gesture],:not(:has(#gestureColor option[value="auto"]))) .phone-frame:has(.take-detail-backdrop) .android-gesture-bar::before {
-    -webkit-backdrop-filter:none;
-    backdrop-filter:none;
-  }
-}

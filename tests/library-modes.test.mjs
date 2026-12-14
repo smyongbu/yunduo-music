@@ -128,26 +128,38 @@ async function checkRecordingCorrection() {
   const recordings = [...document.querySelectorAll('#libraryDrawer button')].find(button => button.textContent === '我的录音');
   expect(recordings, '存在我的录音入口');
   recordings.click();
-  const navigationColor = () => window.MusicHost.calls.findLast(item => item.action === 'recordNavigationColor')?.args.rgb;
+  const setBottom = px => window.NativeMusic.receive('navigationBottom', px * devicePixelRatio);
+  const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
+  const at = (selector, y) => Math.abs(bottom(selector) - y) < 1;
+  setBottom(24);
+  expect(at('#phoneApp', innerHeight - 24), '录音列表应停在手势区上方');
   for (const id of ['missing-model','has-model']) {
     (await find('.take-row[data-take="' + id + '"]')).click();
     (await find('.take-voices button:nth-child(2)')).click();
     const sheet = await find('.take-correct-window[open]');
     const actions = [...sheet.querySelectorAll('.take-correction button:not([hidden])')];
     if (id === 'missing-model') {
-      expect(navigationColor() === 0x111318, '封面不可用时，手势区应沿用录音页底色');
+      expect(at('.take-detail-backdrop', innerHeight), '没有封面时，默认背景也应铺到底边');
       expect(!actions.length && sheet.textContent.includes('从文件夹安装修音模型'), '缺少资源时只提示安装');
       sheet.querySelector('[aria-label="关闭"]').click();
       await new Promise(resolve => setTimeout(resolve, 30));
       (await find('#toolClose')).click();
       await find('.take-row');
-      expect(navigationColor() === -1, '返回我的录音时应恢复系统导航区底色');
+      expect(!document.querySelector('.take-detail-backdrop') && at('#phoneApp', innerHeight - 24), '返回列表恢复底部留白');
     } else {
       await (await find('.take-detail-backdrop img')).decode();
-      const rgb = navigationColor();
-      expect((rgb & 255) > (rgb >> 16) + 30 && (rgb & 255) < 100,'用封面下半部的蓝色生成深色手势区');
-      expect(document.documentElement.style.getPropertyValue('--recording-edge') === '#' + rgb.toString(16).padStart(6,'0'),
-        '页面底色应与传给安卓的颜色一致');
+      const art = document.querySelector('.take-detail-backdrop .take-art');
+      expect(getComputedStyle(art).filter.includes('blur(') && bottom('.take-detail-backdrop .take-art') >= innerHeight,
+        '磨砂封面延伸至系统手势区');
+      // 打开动画会暂时平移窗口，等它结束后再检查安全区边界。
+      const panels = [document.querySelector('#musicTools'), sheet];
+      await Promise.all(panels.flatMap(panel => panel.getAnimations().map(animation => animation.finished)));
+      for (const inset of [24,0,48,17.5]) {
+        setBottom(inset);
+        expect(at('.take-detail-backdrop', innerHeight) && at('.take-correct-shade', innerHeight), '背景和遮罩应铺到底边');
+        expect(at('#musicTools', innerHeight - inset), '录音详情只避让一次系统导航栏');
+        expect(bottom('.take-correct-window') <= innerHeight - inset - 11, '修音窗口底部应留出安全间距');
+      }
       expect(actions.length === 1 && actions[0].textContent === 'Diff-Pitcher 模型修音', '只提供 Diff-Pitcher 修音');
       actions[0].click();
       const request = window.MusicHost.calls.find(item => item.action === 'recordCorrect');

@@ -345,6 +345,10 @@
   async function perform(action,args={}){try{const result=await request(action,args);if(['enqueue','speed','sleep','eqSave','desktopLyrics','lyricsImport','lyricsReload','lyricsOffset'].includes(action))toast('已更新');return result}catch(e){toast(e.message);return null}}
   window.NativeMusic = {
     receive(event,data){
+      if (event === 'navigationBottom') {
+        appRoot.style.setProperty('--navigation-bottom', (data / window.devicePixelRatio) + 'px');
+        return;
+      }
       if(event==='notice'){toast(String(data));return}
       if(event==='reply'){const p=pending.get(data.id);if(!p)return;clearTimeout(p.timer);pending.delete(data.id);data.ok?p.resolve(data.data):p.reject(new Error(data.error));}
       if(event==='library')applyLibrary(data);
@@ -1000,11 +1004,7 @@
   let onRecordingChange, onCorrectionProgress, releaseRecordingAudio;
   function clearRecordingAudio() {
     appRoot.querySelector('.take-work-menu[open]')?.close();
-    const backdrop = sheet.parentElement.querySelector(':scope > .take-detail-backdrop');
-    if (backdrop) {
-      backdrop.remove();
-      setRecordingEdge(null);
-    }
+    sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
     appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
     onCorrectionProgress = null;
@@ -1468,36 +1468,10 @@
       }
     }
   }
-  function setRecordingEdge(color) {
-    document.documentElement.style.setProperty('--recording-edge',color || '');
-    if (native) void request('recordNavigationColor',{rgb:color ? parseInt(color.slice(1),16) : -1}).catch(()=>{});
-  }
-  function updateRecordingBackdrop(backdrop,row) {
-    backdrop.replaceChildren(takeArtwork(row));
-    setRecordingEdge('#111318');
-  }
   function takeDetailBackdrop(row) {
     const backdrop = takeElement('div','take-detail-backdrop');
     backdrop.setAttribute('aria-hidden','true');
-    // 只在当前封面载入时取一次下半部的颜色，压暗后与手势区共用。
-    backdrop.addEventListener('load',({target:img}) => {
-      if (!(img instanceof HTMLImageElement) || !backdrop.isConnected || !backdrop.contains(img)) return;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.fillStyle = '#111318';
-      ctx.fillRect(0,0,1,1);
-      ctx.globalAlpha = .2;
-      ctx.imageSmoothingQuality = 'high';
-      try {
-        const half = img.naturalHeight / 2;
-        ctx.drawImage(img,0,half,img.naturalWidth,half,0,0,1,1);
-        const [r,g,b] = ctx.getImageData(0,0,1,1).data;
-        setRecordingEdge('#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0')).join(''));
-      } catch { /* 跨域封面不可读时沿用深色底。 */ }
-    },true);
-    updateRecordingBackdrop(backdrop,row);
+    backdrop.append(takeArtwork(row));
     sheet.before(backdrop);
     return backdrop;
   }
@@ -1513,7 +1487,7 @@
     const backdrop = takeDetailBackdrop(row);
     function refreshArtwork(updateBackdrop = true) {
       toggle.replaceChildren(takeArtwork(row),takeElement('span','take-cover-caption','换封面'));
-      if (updateBackdrop && backdrop.isConnected) updateRecordingBackdrop(backdrop,row);
+      if (updateBackdrop && backdrop.isConnected) backdrop.replaceChildren(takeArtwork(row));
     }
     refreshArtwork(false);
     const actions = takeElement('div','take-cover-actions');
