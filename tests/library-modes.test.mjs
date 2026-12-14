@@ -28,7 +28,7 @@ function installBridge() {
     {id:'remote-13', sourceId:'-13', title:'云端已就绪', accompaniment:{status:'ready'}}
   ];
   const replies = {
-    library:{songs:[local], playlists:[], history:[]},
+    library:{songs:[local], playlists:[], history:[]}, queue:[local],
     webSettings:{}, playbackSettings:{显示云端歌曲:true}, playbackOptions:{},
     navidromeState:{address:'https://music.invalid'},
     navidromeDownloads:{songs:[{id:'remote-13'}]},
@@ -76,6 +76,17 @@ async function checkLibrary() {
   await wait(() => row('本地歌曲'), '收到曲库查询回复后本地歌曲应显示');
   await wait(() => row('云端已就绪').querySelector('.cloud-song-source')?.textContent === '已下载', '应用服务端 ID 匹配下载记录');
   expect(row('云端待准备').querySelector('.cloud-song-source')?.textContent === '云端', '未下载的歌曲保留云端标记');
+  const checkPage = async (page, control) => {
+    const panel = document.querySelector(page);
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+    for (const inset of [0,48,24]) {
+      window.NativeMusic.receive('navigationBottom', inset * devicePixelRatio);
+      expect(Math.abs(panel.getBoundingClientRect().bottom - innerHeight) < 1, page + ' 背景应铺到屏幕底边');
+      const rect = document.querySelector(control).getBoundingClientRect();
+      expect(rect.height > 0 && rect.bottom <= innerHeight - inset + 1, control + ' 应避开系统导航栏');
+    }
+  };
+  await checkPage('#phoneApp', '#miniPlayer');
   for (const [title, command] of [['本地歌曲','开始K歌'], ['云端待准备','演唱素材准备'], ['云端已就绪','开始K歌']]) {
     const menu = row(title).querySelector('.song-more');
     expect(menu?.offsetWidth >= 48 && menu.offsetHeight >= 48, title + '的三点菜单缺失或难以点按');
@@ -95,12 +106,21 @@ async function checkLibrary() {
   row('云端待准备').querySelector('.library-song-head').click();
   await wait(() => call('navidromePlay'), '听歌模式应串流播放');
   expect(call('navidromePlay').id === 'remote-12', '串流应传服务端曲目 ID');
+  window.NativeMusic.receive('state', {song:{id:'remote-12',title:'云端待准备'}, mode:1, position:0, duration:30});
+  document.querySelector('#miniOpen').click();
+  await checkPage('#musicPage', '.music-transport');
+  document.querySelector('#musicQueue').click();
+  await wait(() => document.querySelector('.queue-tracks'), '打开播放队列');
+  await checkPage('#musicTools', '.queue-tracks');
+  document.querySelector('#musicTools').close();
+  document.querySelector('#musicBack').click();
   toggle.click();
   await wait(() => toggle.getAttribute('aria-checked') === 'true', '切回 K 歌');
   row('云端已就绪').querySelector('.library-song-head').click();
   await wait(() => call('separationPlay'), '伴奏就绪后应开始演唱');
   expect(call('separationPlay').id === '-13', '演唱应传就绪歌曲的原生 ID');
   await wait(() => !document.querySelector('#homePage').hidden, '打开演唱页');
+  await checkPage('#homePage', '.playback-bar');
   document.querySelector('#homePage button[aria-label="演唱设置"]').click();
   const settings = document.querySelector('#musicTools[data-title="演唱设置"][open]');
   expect(settings?.querySelector('select[aria-label="音准显示样式"]'), '演唱设置应保留音准样式');
@@ -132,7 +152,14 @@ async function checkRecordingCorrection() {
   const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
   const at = (selector, y) => Math.abs(bottom(selector) - y) < 1;
   setBottom(24);
-  expect(at('#phoneApp', innerHeight - 24), '录音列表应停在手势区上方');
+  const list = await find('#musicTools.recording-page');
+  await Promise.all(list.getAnimations().map(animation => animation.finished));
+  const checkList = () => {
+    expect(at('#phoneApp', innerHeight) && at('#musicTools', innerHeight - 24), '录音列表仅内容区避让手势栏');
+    expect(getComputedStyle(list.parentElement).backgroundColor === getComputedStyle(list).backgroundColor,
+      '手势区与录音列表底色一致');
+  };
+  checkList();
   for (const id of ['missing-model','has-model']) {
     (await find('.take-row[data-take="' + id + '"]')).click();
     (await find('.take-voices button:nth-child(2)')).click();
@@ -145,7 +172,8 @@ async function checkRecordingCorrection() {
       await new Promise(resolve => setTimeout(resolve, 30));
       (await find('#toolClose')).click();
       await find('.take-row');
-      expect(!document.querySelector('.take-detail-backdrop') && at('#phoneApp', innerHeight - 24), '返回列表恢复底部留白');
+      expect(!document.querySelector('.take-detail-backdrop'), '返回列表时移除录音封面');
+      checkList();
     } else {
       await (await find('.take-detail-backdrop img')).decode();
       const art = document.querySelector('.take-detail-backdrop .take-art');
