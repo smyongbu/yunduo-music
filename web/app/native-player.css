@@ -1970,6 +1970,7 @@
   .take-extra-actions.two-columns > .tool-action,
   .take-extra-actions > .tool-action:is(.take-export-edited,.take-edit-lyrics,.take-delete) {grid-column:span 6}
   .take-extra-actions .take-delete {color:var(--take-warning)}
+  .take-extra-actions > :is(.take-note-score,.take-work-form) {grid-column:1 / -1}
   .take-export-format {min-width:0;margin:20px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
   .take-export-choices {display:flex;gap:8px;margin-top:6px}
   .take-export-choices label {display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid var(--take-line);border-radius:10px;color:var(--take-ink)}

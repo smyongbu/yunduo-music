@@ -2601,7 +2601,7 @@
     } catch { if (playerBox.isConnected && sheet.open) playerBox.textContent = '录音读取失败，请返回后重试。'; }
   }
   function addNativeMixTools(more, row) {
-    if (row.noteScore) info(more,'跟唱得分 ' + row.noteScore.score + ' / 10000');
+    if (row.noteScore) more.append(takeElement('p','take-note-score','跟唱得分 ' + row.noteScore.score + ' / 10000'));
     if (!row.backingAvailable && !row.mixed) return;
     const b = document.createElement('details');
     b.className = 'take-work-form';

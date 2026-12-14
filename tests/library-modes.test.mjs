@@ -26,7 +26,7 @@ function installBridge() {
     navidromeState:{address:'https://music.invalid'},
     navidromeDownloads:{songs:[{id:'remote-13'}]},
     recordings:[
-      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true},
+      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true, backingAvailable:true, noteScore:{score:7}},
       {id:'missing-model', title:'缺模型', songId:'11', created:1, duration:2, referenceAvailable:true, pitcherInstalled:false}
     ]
   };
@@ -141,6 +141,15 @@ async function checkRecordingCorrection() {
       await find('.take-correction .take-run:not([hidden])');
       expect(sheet.querySelector('.take-correct-cancel').hidden,'取消后可再修音');
       const more = await find('.take-extra-actions');
+      const infoTab = [...document.querySelectorAll('.take-editor-nav button')].find(button => button.textContent === '歌曲信息');
+      infoTab.click();
+      const score = await find('.take-note-score');
+      const mix = await find('.take-extra-actions > details');
+      const gridWidth = more.getBoundingClientRect().width;
+      expect(gridWidth > 0 && [score,mix].every(el => Math.abs(el.getBoundingClientRect().width-gridWidth) < 1),
+        '跟唱得分与混音设置各占一整行');
+      mix.querySelector('summary').click();
+      expect(mix.open && mix.querySelectorAll('input').length === 3, '混音设置可展开');
       const visibleAction = name => [...more.querySelectorAll('button:not([hidden])')].find(b=>b.textContent===name);
       expect(!visibleAction('导出修音清唱'),'未生成修音时隐藏修音清唱');
       actions[0].click();
