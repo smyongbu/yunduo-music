@@ -1673,6 +1673,9 @@
 #phoneApp :is(#musicTools .take-stage-backdrop,.take-detail-backdrop)::after {
   content:"";position:absolute;inset:0;background:var(--stage-shade)
 }
+#phoneApp .phone-dialog-layer > .take-detail-backdrop::after {
+  background:linear-gradient(to top,var(--recording-edge,#111318),transparent 92px),var(--stage-shade);
+}
 
 #phoneApp #musicTools.recording-page {
   --nav-background:var(--take-bg);

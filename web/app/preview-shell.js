@@ -17,6 +17,23 @@ document.addEventListener('DOMContentLoaded',()=>{
   bar.setAttribute('role','img');
   bar.setAttribute('aria-label','手机状态栏示例，23:51，双卡 5G、Wi-Fi，电量 84%');
   app.before(bar);
+
+  const select=document.getElementById('gestureColor');
+  if(!select)return;
+  const key='karaoke-preview-follow-gesture';
+  select.prepend(new Option('跟随页面','auto'));
+  let follow=true;
+  try{follow=localStorage.getItem(key)!=='false'}catch{}
+  if(follow)select.value='auto';
+  function updateGestureMode(event){
+    const auto=select.value==='auto';
+    if(auto)event?.stopImmediatePropagation();
+    document.documentElement.toggleAttribute('data-follow-gesture',auto);
+    if(event)try{localStorage.setItem(key,String(auto))}catch{}
+  }
+  select.addEventListener('input',updateGestureMode,true);
+  select.addEventListener('change',updateGestureMode,true);
+  updateGestureMode();
 });
 
 document.addEventListener('DOMContentLoaded',()=>{

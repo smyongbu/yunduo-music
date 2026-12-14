@@ -5,6 +5,8 @@ import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -165,6 +167,18 @@ class ComposeActivity : BaseMusicActivity() {
     }
     private val mediaScanner by lazy { MediaScanner(this) }
     private lateinit var web: WebView
+    private lateinit var navigationBackdrop: View
+    private fun setNavigationBackdrop(rgb: Int) {
+        val custom = rgb in 0..0xffffff
+        val color = if (custom) rgb or Color.BLACK else Color.rgb(13, 13, 13)
+        navigationBackdrop.setBackgroundColor(color)
+        // 旧版非全面屏窗口由系统填充导航栏，手势导航则显示底下的 View。
+        window.navigationBarColor = when {
+            custom -> color
+            themePrefs.coloredNaviBar -> themePrefs.primaryColor
+            else -> Color.rgb(21, 21, 21)
+        }
+    }
     private var ready = false
     private var knownSongs = emptyList<Song>()
     private val remoteSongs = mutableMapOf<String, Song>()
@@ -295,10 +309,12 @@ class ComposeActivity : BaseMusicActivity() {
         super.onCreate(savedInstanceState)
         karaokeGuideGain = karaokeAudioPrefs.getFloat("guide_gain", 0f)
         window.statusBarColor = Color.rgb(13, 13, 13)
-        window.navigationBarColor = if (themePrefs.coloredNaviBar) themePrefs.primaryColor else Color.rgb(21, 21, 21)
+        navigationBackdrop = View(this)
+        setNavigationBackdrop(-1)
         web = WebView(this)
         val content = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(13, 13, 13))
+            addView(navigationBackdrop, FrameLayout.LayoutParams(-1, 0, Gravity.BOTTOM))
             addView(web, FrameLayout.LayoutParams(-1, -1))
         }
         setContentView(content)
@@ -306,7 +322,15 @@ class ComposeActivity : BaseMusicActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            view.setPadding(safe.left, safe.top, safe.right, 0)
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            if (navigationBackdrop.layoutParams.height != bottom) {
+                navigationBackdrop.layoutParams = navigationBackdrop.layoutParams.apply { height = bottom }
+            }
+            val webLayout = web.layoutParams as FrameLayout.LayoutParams
+            if (webLayout.bottomMargin != safe.bottom) {
+                web.layoutParams = webLayout.apply { bottomMargin = safe.bottom }
+            }
             WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(content)
@@ -672,6 +696,10 @@ class ComposeActivity : BaseMusicActivity() {
                     if(karaoke.isRecording()&&action in setOf("play","next","previous","seek","toggle","pause","speed","karaokeTrack","recordPlay","separationPlay","navidromePlay"))error("请先停止并保存录音")
                     if(action in setOf("play","next","previous","seek","toggle","pause","karaokeRestart","karaokeTrack","recordStart","recordPlay","separationPlay","navidromePlay","background"))takePreview.stop()
                     val result: Any = when (action) {
+                        "recordNavigationColor" -> {
+                            setNavigationBackdrop(args.getInt("rgb"))
+                            true
+                        }
                         "selectLyricEngine" -> {
                             separation.selectLyrics(args.getBoolean("whisper"))
                             analyzedSongId = null

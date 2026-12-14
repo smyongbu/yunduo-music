@@ -1000,7 +1000,11 @@
   let onRecordingChange, onCorrectionProgress, releaseRecordingAudio;
   function clearRecordingAudio() {
     appRoot.querySelector('.take-work-menu[open]')?.close();
-    sheet.parentElement.querySelector(':scope > .take-detail-backdrop')?.remove();
+    const backdrop = sheet.parentElement.querySelector(':scope > .take-detail-backdrop');
+    if (backdrop) {
+      backdrop.remove();
+      setRecordingEdge(null);
+    }
     appRoot.querySelector('.take-lyrics-window[open]')?.close();
     onRecordingChange = null;
     onCorrectionProgress = null;
@@ -1464,10 +1468,36 @@
       }
     }
   }
+  function setRecordingEdge(color) {
+    document.documentElement.style.setProperty('--recording-edge',color || '');
+    if (native) void request('recordNavigationColor',{rgb:color ? parseInt(color.slice(1),16) : -1}).catch(()=>{});
+  }
+  function updateRecordingBackdrop(backdrop,row) {
+    backdrop.replaceChildren(takeArtwork(row));
+    setRecordingEdge('#111318');
+  }
   function takeDetailBackdrop(row) {
     const backdrop = takeElement('div','take-detail-backdrop');
     backdrop.setAttribute('aria-hidden','true');
-    backdrop.append(takeArtwork(row));
+    // 只在当前封面载入时取一次下半部的颜色，压暗后与手势区共用。
+    backdrop.addEventListener('load',({target:img}) => {
+      if (!(img instanceof HTMLImageElement) || !backdrop.isConnected || !backdrop.contains(img)) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.fillStyle = '#111318';
+      ctx.fillRect(0,0,1,1);
+      ctx.globalAlpha = .2;
+      ctx.imageSmoothingQuality = 'high';
+      try {
+        const half = img.naturalHeight / 2;
+        ctx.drawImage(img,0,half,img.naturalWidth,half,0,0,1,1);
+        const [r,g,b] = ctx.getImageData(0,0,1,1).data;
+        setRecordingEdge('#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0')).join(''));
+      } catch { /* 跨域封面不可读时沿用深色底。 */ }
+    },true);
+    updateRecordingBackdrop(backdrop,row);
     sheet.before(backdrop);
     return backdrop;
   }
@@ -1483,7 +1513,7 @@
     const backdrop = takeDetailBackdrop(row);
     function refreshArtwork(updateBackdrop = true) {
       toggle.replaceChildren(takeArtwork(row),takeElement('span','take-cover-caption','换封面'));
-      if (updateBackdrop) backdrop.replaceChildren(takeArtwork(row));
+      if (updateBackdrop && backdrop.isConnected) updateRecordingBackdrop(backdrop,row);
     }
     refreshArtwork(false);
     const actions = takeElement('div','take-cover-actions');
@@ -2096,7 +2126,7 @@
 
   function editMediaInformation(row,back,saveInformation,isSong=false) {
     const body = recordingPage(isSong?'修改歌曲信息':'修改基本信息',back,isSong?'返回曲库':'返回作品列表');
-    takeDetailBackdrop(row);
+    if (!isSong) takeDetailBackdrop(row);
     const infoPage = takeElement('section','take-info-page');
     body.append(infoPage);
     const artwork = takeArtwork(row);
@@ -3821,7 +3851,7 @@
   function applyWebSettings(){
     // 色彩入口已移除，统一恢复应用黑绿主题，避免旧配置持续覆盖界面。
     webSettings.darkTheme='always_on';webSettings.blackTheme=true;webSettings.primaryColor='#00e887';webSettings.secondaryColor='#00e887';
-    const dark=webSettings.darkTheme==='always_on'||(webSettings.darkTheme==='follow_system'&&matchMedia('(prefers-color-scheme: dark)').matches);appRoot.dataset.uiTheme=dark?(webSettings.blackTheme?'black':'dark'):'light';appRoot.style.setProperty('--player-accent',webSettings.primaryColor);appRoot.style.setProperty('--player-secondary',webSettings.secondaryColor);const gesture=document.querySelector('.android-gesture-bar');if(gesture)gesture.style.backgroundColor=webSettings.coloredNaviBar?webSettings.primaryColor:'';
+    const dark=webSettings.darkTheme==='always_on'||(webSettings.darkTheme==='follow_system'&&matchMedia('(prefers-color-scheme: dark)').matches);appRoot.dataset.uiTheme=dark?(webSettings.blackTheme?'black':'dark'):'light';appRoot.style.setProperty('--player-accent',webSettings.primaryColor);appRoot.style.setProperty('--player-secondary',webSettings.secondaryColor);
     if(webSettings.bottom!==0)webSettings.bottom=3;
     appRoot.dataset.playerBackground=String(webSettings.playerBackdrop);appRoot.dataset.playerBottom=String(webSettings.bottom);
     appRoot.style.setProperty('--cover-speed',(300/webSettings.animationSpeed)+'ms');

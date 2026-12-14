@@ -15,6 +15,13 @@ const chrome = [
 
 // 模拟 WebView 启动阶段。此时原生端允许 reply，但可能还未发送 library 事件。
 function installBridge() {
+  const cover = document.createElement('canvas');
+  cover.width = cover.height = 8;
+  const ctx = cover.getContext('2d');
+  ctx.fillStyle = 'red';
+  ctx.fillRect(0,0,8,4);
+  ctx.fillStyle = 'blue';
+  ctx.fillRect(0,4,8,4);
   const local = {id:'11', title:'本地歌曲', accompaniment:{status:'ready'}};
   const songs = [
     {id:'remote-12', sourceId:'-12', title:'云端待准备', accompaniment:{status:'missing'}},
@@ -26,7 +33,7 @@ function installBridge() {
     navidromeState:{address:'https://music.invalid'},
     navidromeDownloads:{songs:[{id:'remote-13'}]},
     recordings:[
-      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true, backingAvailable:true, noteScore:{score:7}},
+      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true, backingAvailable:true, noteScore:{score:7}, sourceCover:cover.toDataURL()},
       {id:'missing-model', title:'缺模型', songId:'11', created:1, duration:2, referenceAvailable:true, pitcherInstalled:false}
     ]
   };
@@ -121,17 +128,26 @@ async function checkRecordingCorrection() {
   const recordings = [...document.querySelectorAll('#libraryDrawer button')].find(button => button.textContent === '我的录音');
   expect(recordings, '存在我的录音入口');
   recordings.click();
+  const navigationColor = () => window.MusicHost.calls.findLast(item => item.action === 'recordNavigationColor')?.args.rgb;
   for (const id of ['missing-model','has-model']) {
     (await find('.take-row[data-take="' + id + '"]')).click();
     (await find('.take-voices button:nth-child(2)')).click();
     const sheet = await find('.take-correct-window[open]');
     const actions = [...sheet.querySelectorAll('.take-correction button:not([hidden])')];
     if (id === 'missing-model') {
+      expect(navigationColor() === 0x111318, '封面不可用时，手势区应沿用录音页底色');
       expect(!actions.length && sheet.textContent.includes('从文件夹安装修音模型'), '缺少资源时只提示安装');
       sheet.querySelector('[aria-label="关闭"]').click();
       await new Promise(resolve => setTimeout(resolve, 30));
       (await find('#toolClose')).click();
+      await find('.take-row');
+      expect(navigationColor() === -1, '返回我的录音时应恢复系统导航区底色');
     } else {
+      await (await find('.take-detail-backdrop img')).decode();
+      const rgb = navigationColor();
+      expect((rgb & 255) > (rgb >> 16) + 30 && (rgb & 255) < 100,'用封面下半部的蓝色生成深色手势区');
+      expect(document.documentElement.style.getPropertyValue('--recording-edge') === '#' + rgb.toString(16).padStart(6,'0'),
+        '页面底色应与传给安卓的颜色一致');
       expect(actions.length === 1 && actions[0].textContent === 'Diff-Pitcher 模型修音', '只提供 Diff-Pitcher 修音');
       actions[0].click();
       const request = window.MusicHost.calls.find(item => item.action === 'recordCorrect');

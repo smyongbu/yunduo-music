@@ -17,6 +17,9 @@
 :root[data-preview-theme="dark"] #scaleSelect{background:#222832;color:#e0e7ef;border-color:#3d4858}
 
 .phone-frame {grid-template-rows:auto minmax(0,1fr) 22px}
+/* 手动指定颜色时由预览外壳继续绘制。 */
+:root[data-follow-gesture] .android-gesture-bar {background:var(--recording-edge,#0d0d0d) !important}
+:root[data-follow-gesture] .android-gesture-bar i {background:#ddd !important}
 .android-status-bar {
   width:100%;
   aspect-ratio:1080 / 96;
