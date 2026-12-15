@@ -2,7 +2,7 @@
   "id": "dev-completed-song",
   "title": "已生成伴奏示例",
   "artist": "试听示例",
-  "album": "人声分离",
+  "album": "云朵音乐",
   "genre": "示例",
   "duration": 10.919183673469387,
   "modelId": "spleeter-2stems-fp16",

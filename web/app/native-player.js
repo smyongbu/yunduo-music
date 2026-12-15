@@ -3914,7 +3914,7 @@
   }
   function aboutPage(){
     const body=settingsPage('关于',()=>settingCategory('other'));
-    info(body,'人声分离 · 听歌与独立 K 歌');
+    info(body,'云朵音乐 · 听歌与独立 K 歌');
     info(body,'听歌核心基于 rRemix/APlayer v2.1.3.1，遵循 GPL-3.0。');
     const heading=document.createElement('h3');
     heading.textContent='K 歌模型';
