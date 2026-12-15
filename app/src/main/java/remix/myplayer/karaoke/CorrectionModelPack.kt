@@ -16,12 +16,19 @@ internal class CorrectionModelPack(private val context: Context) {
     }
 
     fun available() = android.os.Build.VERSION.SDK_INT >= 23 && Process.is64Bit() && files.all {
-        File(folder, it.getString("path")).length() == it.getLong("bytes")
+        val target = File(folder, it.getString("path"))
+        target.length() == it.getLong("bytes") || OfflineModels.contains(context, target)
     }
 
-    fun verifiedFolder(): File {
+    @Synchronized fun verifiedFolder(): File {
         check(available()) { "请在 64 位应用中安装完整的 Diff-Pitcher 模型资源" }
-        for (item in files) verify(File(folder, item.getString("path")), item)
+        for (item in files) {
+            val target = File(folder, item.getString("path"))
+            if (target.isFile && runCatching { verify(target, item) }.isSuccess) continue
+            check(OfflineModels.install(context, target, item.getLong("bytes"), item.getString("sha256"))) {
+                "Diff-Pitcher 模型校验失败，请重新同步模型"
+            }
+        }
         return folder
     }
 

@@ -36,6 +36,9 @@ kotlin {
 android {
     namespace = "remix.myplayer"
     sourceSets["main"].assets.srcDir(rootProject.file("web"))
+    providers.gradleProperty("offlineModelAssets").orNull?.let {
+        sourceSets["main"].assets.srcDir(rootProject.file(it))
+    }
     sourceSets["main"].kotlin.srcDir(rootProject.file("third-party/taglib/src/main/java"))
 
     compileSdk = 36
@@ -47,8 +50,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 53
-        versionName = "0.2.51"
+        versionCode = 54
+        versionName = "0.2.52"
 
         vectorDrawables.useSupportLibrary = true
 

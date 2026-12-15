@@ -16,13 +16,15 @@ import java.security.MessageDigest
 import kotlin.math.*
 
 /** RMVPE 参考旋律在后台预计算，每帧间隔 10 毫秒。 */
-internal class RmvpeReference(context: Context) {
+internal class RmvpeReference(private val context: Context) {
     private val folder = File(context.noBackupFilesDir, "resource-packs/rmvpe/$VERSION")
+    private val export = File(context.noBackupFilesDir, "resource-packs/rmvpe/$EXPORT_VERSION/rmvpe.onnx")
+    private var installedOffline = false
     private val installedExport by lazy {
-        File(context.noBackupFilesDir, "resource-packs/rmvpe/$EXPORT_VERSION/rmvpe.onnx")
+        export
             .takeIf { valid(it, EXPORT_SIZE, EXPORT_SHA256) }
     }
-    val cacheVersion: String get() = if (installedExport != null) EXPORT_VERSION else VERSION
+    val cacheVersion: String get() = if (OfflineModels.contains(context, export) || installedExport != null) EXPORT_VERSION else VERSION
 
     suspend fun analyze(vocals: File, status: (String) -> Unit): JSONArray {
         val model = modelFile(status)
@@ -85,7 +87,15 @@ internal class RmvpeReference(context: Context) {
     }
 
     private suspend fun modelFile(status: (String) -> Unit): File {
+        if (installedOffline && valid(export, EXPORT_SIZE, EXPORT_SHA256)) return export
         installedExport?.let { return it }
+        val coroutine = currentCoroutineContext()
+        if (OfflineModels.install(context, export, EXPORT_SIZE, EXPORT_SHA256, { coroutine.ensureActive() }) {
+            status("正在准备内置 RMVPE · ${(it * 100).toInt()}%")
+        }) {
+            installedOffline = true
+            return export
+        }
         check(folder.isDirectory || folder.mkdirs()) { "无法创建 RMVPE 模型目录" }
         val target = File(folder, "rmvpe.onnx")
         if (valid(target)) return target

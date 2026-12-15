@@ -1,5 +1,5 @@
 # 云朵音乐：听歌与独立 K 歌
-当前为源码开发版 0.2.51，听歌核心基于 rRemix/APlayer v2.1.3.1，网页主界面沿用本项目黑绿扁平美术。音乐播放页与K歌页独立，曲库顶部的「K歌模式」开关可原地开启或关闭并保存模式，当前歌曲入口按模式打开对应页面。
+当前为源码开发版 0.2.52，听歌核心基于 rRemix/APlayer v2.1.3.1，网页主界面沿用本项目黑绿扁平美术。音乐播放页与K歌页独立，曲库顶部的「K歌模式」开关可原地开启或关闭并保存模式，当前歌曲入口按模式打开对应页面。
 
 图标采用选定的第 3 款蓝天云景图，一朵被风吹拂的白云形成八分音符。安卓桌面使用自适应图标，旧版桌面、启动页和关于页共用五档 PNG 资源。
 
@@ -574,3 +574,16 @@ K 歌记住上次原唱音量，录满 3 秒才保存。「我的录音」支持
 ## 安卓开发版 0.2.51（2026-12-16）
 
 采用第 3 款云朵音符图标。开发包位于上级「编译程序\云朵音乐-0.2.51-开发版.apk」，versionCode 53。20 项音频测试通过，已在 Redmi K70 Pro 覆盖安装并核对 APK 的 SHA-256，六个现有模型文件通过校验。
+
+
+## 安卓 0.2.52 完整离线 APK
+
+完整离线版内置 Demucs（人声分离）、RMVPE（原唱音高）、SenseVoice Small INT8（歌词识别）和 Diff-Pitcher + BigVGAN（录后修音）。安装后导入手机本地歌曲即可离线使用。各功能首次调用时会从 APK 解包对应模型到应用私有目录并校验 SHA-256，后续复用。完整解包需要额外约 1.69 GB 可用空间，另需为歌曲和音轨预留空间。模型修音需要 Android 6.0 及以上的 64 位应用。
+
+普通开发构建仍使用外置模型。完整离线构建步骤：
+
+1. 用 `python tools/prepare_offline_models.py --model-root <共享模型仓库> --output app/build/offline-assets` 准备资源，脚本按大小和 SHA-256 复用共享仓库的六个文件。
+2. 用 `gradlew.bat :app:bundleFossDebug -PofflineModelAssets=app/build/offline-assets --no-configuration-cache` 构建。
+3. 用现有固定开发签名运行 `tools/package_android.py`，额外传入 `--offline`，核对 APK 内六个模型文件的大小与 SHA-256、签名和 16 KB 对齐。
+
+模型来源：[Demucs / StemSplitio](https://huggingface.co/StemSplitio/htdemucs-onnx)、[RMVPE / RVC](https://huggingface.co/lj1995/VoiceConversionWebUI)、[SenseVoice Small / FunAudioLLM](https://huggingface.co/FunAudioLLM/SenseVoiceSmall)（[权重协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，由 sherpa-onnx 转换）、[Diff-Pitcher / Higobeatz](https://huggingface.co/Higobeatz/Diff-Pitcher)（含 BigVGAN，安卓使用本项目导出的 ONNX）。

@@ -306,6 +306,9 @@ class LocalSeparation private constructor(private val context:Context) {
  private fun downloadModel(spec:JSONObject, destination:File, url:String=manifest.getString("url"), label:String="Demucs", lyric:Boolean=false,
                            progress:(String,String,Double)->Unit=::update, checkpoint:()->Unit=::checkStop) {
   val expected = spec.getLong("bytes")
+  if (OfflineModels.install(context, destination, expected, spec.getString("sha256"), checkpoint) {
+    progress(if(lyric)"lyrics" else "installing", "正在准备内置$label", if(lyric).9+.05*it else it)
+  }) return
   val part = File(destination.parentFile, destination.name + ".part")
   if (part.length() >= expected && (part.length() != expected || sha(part) != spec.getString("sha256"))) {
    check(part.delete()) { "无法清理损坏的模型下载" }

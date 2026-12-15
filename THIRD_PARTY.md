@@ -25,5 +25,5 @@
 - FLAC 编码使用 Android `MediaCodec`。
 - [Navidrome](https://navidrome.org/docs/developers/subsonic-api/) 通过公开的 Subsonic 1.16.1 HTTP API 连接。
 
-- 神经修音使用 [Diff-Pitcher](https://github.com/haidog-yaqub/DiffPitcher) 的音高控制器和 BigVGAN 声码器。开发资源从[固定版本权重](https://huggingface.co/Higobeatz/Diff-Pitcher/tree/704569e1c55d472c0c2e2410c916dcabae278b9c)导出，转换入口为 `tools/export_diff_pitcher_android.py`，APK 只包含调用代码与校验清单。
+- 神经修音使用 [Diff-Pitcher](https://github.com/haidog-yaqub/DiffPitcher) 的音高控制器和 BigVGAN 声码器。开发资源从[固定版本权重](https://huggingface.co/Higobeatz/Diff-Pitcher/tree/704569e1c55d472c0c2e2410c916dcabae278b9c)导出，转换入口为 `tools/export_diff_pitcher_android.py`，普通开发 APK 包含调用代码与校验清单，完整离线 APK 另内置固定版本的两份 ONNX 权重。
 - 多语种 Whisper Small 使用 [sherpa-onnx INT8 模型](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/tree/8f3c18b358db4d1f2fc1eae49d75cd20989e4309)，曾用于旧版 Android 的可选歌词识别。

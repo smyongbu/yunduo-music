@@ -2,6 +2,9 @@
 import argparse
 import hashlib
 import json
+import shutil
+
+from prepare_offline_models import PREFIX, assets
 from pathlib import Path
 import re
 import subprocess
@@ -43,6 +46,7 @@ def main():
     parser.add_argument('--build-tools', type=Path, required=True)
     parser.add_argument('--key-dir', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--offline', action='store_true')
     args = parser.parse_args()
     config = json.loads((args.key_dir / 'signing.json').read_text(encoding='utf-8'))
     key = args.key_dir / config['keystore']
@@ -57,7 +61,8 @@ def main():
              f'--key-pass=file:{password}'])
         with zipfile.ZipFile(archive) as apk_set:
             part = Path(work) / 'universal.apk'
-            part.write_bytes(apk_set.read('universal.apk'))
+            with apk_set.open('universal.apk') as source, part.open('wb') as output:
+                shutil.copyfileobj(source, output, 1024 * 1024)
         badging = run([args.build_tools / 'aapt2.exe', 'dump', 'badging', part])
         assert "name='xyz.karaoke.music.debug'" in badging, '包名不匹配'
         root = Path(__file__).resolve().parents[1]
@@ -95,7 +100,19 @@ def main():
                 if (name.startswith('assets/separation-models/') and not name.endswith('/'))
                 or Path(name).suffix.lower() in {'.onnx', '.ort', '.pt', '.pth', '.safetensors', '.gguf', '.tflite', '.ckpt'}
             ]
-            if model_files:
+            if args.offline:
+                expected_models = set()
+                for name, size, sha in assets():
+                    entry = 'assets/' + PREFIX + name
+                    expected_models.add(entry)
+                    with apk.open(entry) as stream:
+                        if apk.getinfo(entry).file_size != size or hashlib.file_digest(stream, 'sha256').hexdigest() != sha:
+                            raise ValueError(f'内置模型不匹配：{name}')
+                packaged_models = {name for name in apk.namelist()
+                                   if name.startswith('assets/' + PREFIX) and not name.endswith('/')}
+                if packaged_models != expected_models or set(model_files) - expected_models:
+                    raise ValueError('离线 APK 的模型文件与清单不一致')
+            elif model_files:
                 raise ValueError(f'APK contains model weights: {model_files}')
             # 通用包必须合入可选SMB实现，不能只交付有入口的基础包。
             assert any(b'SmbClientDelegateImpl' in apk.read(n) for n in apk.namelist() if n.endswith('.dex')), '缺少SMB模块'
@@ -111,11 +128,12 @@ def main():
                     if struct.unpack_from('<I', data, entry)[0] == 1:
                         assert struct.unpack_from('<Q', data, entry+48)[0] >= 16384, '64位原生库不支持16KB内存页'
         part.replace(args.output)
-    checksum = hashlib.sha256(args.output.read_bytes()).hexdigest()
+    with args.output.open('rb') as stream:
+        checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
     args.output.with_suffix('.apk.sha256').write_text(checksum+'  '+args.output.name+'\n', encoding='utf-8')
     info = {'package':'xyz.karaoke.music.debug', 'versionName':version, 'versionCode':code,
             'bytes':args.output.stat().st_size, 'sha256':checksum, 'certificateSha256':digest[1],
-            'models':len(catalog['models']), 'smbIncluded':True, 'pageAlignment':16384}
+            'models':4 if args.offline else len(catalog['models']), 'offline':args.offline, 'smbIncluded':True, 'pageAlignment':16384}
     args.output.with_suffix('.json').write_text(json.dumps(info, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(info, ensure_ascii=False))
 
