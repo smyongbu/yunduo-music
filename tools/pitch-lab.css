@@ -42,6 +42,8 @@ progress { width: 100%; margin-top: 15px; accent-color: var(--accent); }
 #status:empty { margin: 0; }
 #download { margin-inline-start: auto; color: var(--accent); }
 audio { width: 100%; margin-top: 12px; display: block; }
+.report-link { display: inline-block; margin-top: 14px; color: var(--accent); }
+#test-results { display: block; width: 100%; height: 850px; border: 0; border-radius: 16px; scroll-margin-top: 16px; }
 @media (max-width: 600px) {
   main { margin: 28px auto; }
   .panel { padding: 16px; }

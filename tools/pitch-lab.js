@@ -13,11 +13,25 @@ const original = byId('original');
 const corrected = byId('corrected');
 const download = byId('download');
 const player = byId('player');
+const reportFrame = byId('test-results');
 const api = '/dev-local/diff-pitcher';
 const headers = {'X-Karaoke-Diff-Pitcher': '1'};
 let originalUrl = '';
 let correctedUrl = '';
 let trackChange = null;
+let reportObserver;
+
+function fitReport() {
+  const reportBody = reportFrame.contentDocument?.body;
+  if (!reportBody) return;
+  reportObserver?.disconnect();
+  const resize = () => { reportFrame.style.height = `${reportBody.offsetHeight}px`; };
+  reportObserver = new ResizeObserver(resize);
+  reportObserver.observe(reportBody);
+  resize();
+}
+reportFrame.addEventListener('load', fitReport);
+if (reportFrame.contentDocument?.readyState === 'complete') fitReport();
 
 function selectTrack(useCorrected, preservePosition = true) {
   const url = useCorrected ? correctedUrl : originalUrl;

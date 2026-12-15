@@ -372,6 +372,16 @@ class Handler(BaseHTTPRequestHandler):
             elif route in ('/pitch-lab', '/pitch-lab.css', '/pitch-lab.js'):
                 asset = 'pitch-lab.html' if route == '/pitch-lab' else route[1:]
                 data, mime = (ROOT / 'tools' / asset).read_bytes(), mimetypes.guess_type(asset)[0]
+            elif route == '/pitch-lab/comparison':
+                report = ROOT / 'tools/dev-media/local/pitch-lab-comparison.html'
+                mime = 'text/html'
+                try:
+                    data = report.read_bytes()
+                except FileNotFoundError:
+                    data = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+                            '<title>清唱修音对比</title><style>:root{color-scheme:dark}'
+                            'body{margin:0;padding:16px;font-family:system-ui}</style>'
+                            '<p>这台电脑暂无清唱修音对比报告。</p></html>').encode('utf-8')
             elif match := re.fullmatch(r'/dev-local/diff-pitcher/progress/(' + _PITCHER_JOB_ID + r')', route):
                 progress = pitcher_progress(match[1])
                 if progress is None:

@@ -12,6 +12,7 @@
     <header>
       <h1>人声修音</h1>
       <p>用同一句参考人声校正音高，再切换试听原声和修音版。</p>
+      <a class="report-link" href="#test-results">查看清唱修音测试结果</a>
     </header>
     <form id="correction" class="panel">
       <h2>导入音频</h2>
@@ -47,6 +48,7 @@
       </div>
       <audio id="player" controls preload="metadata" aria-label="原声与修音试听"></audio>
     </section>
+    <iframe id="test-results" src="/pitch-lab/comparison" title="清唱修音测试结果与试听"></iframe>
   </main>
 </body>
 </html>
