@@ -1,6 +1,7 @@
 package remix.myplayer.ui.activity
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -385,11 +386,20 @@ class ComposeActivity : BaseMusicActivity() {
                     if (path.startsWith("cover/")) {
                         val id = path.removePrefix("cover/").toLongOrNull() ?: return emptyResponse()
                         val song = songs.song(id) ?: return emptyResponse()
-                        val embedded = MediaMetadataRetriever().let { retriever ->
-                            try { retriever.setDataSource(this@ComposeActivity, song.contentUri); retriever.embeddedPicture }
-                            finally { retriever.release() }
-                        }
-                        val image = embedded ?: runCatching {
+                        val embedded = runCatching {
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(this@ComposeActivity, song.contentUri)
+                                retriever.embeddedPicture
+                            } finally { retriever.release() }
+                        }.getOrNull()
+                        embeddedCoverResponse(embedded)?.let { return it }
+                        val tagged = runCatching {
+                            contentResolver.openFileDescriptor(song.contentUri, "r")
+                                ?.use(AudioTagFile::readFrontCover)?.data
+                        }.getOrNull()
+                        embeddedCoverResponse(tagged)?.let { return it }
+                        val image = runCatching {
                             val bitmap = Glide.with(applicationContext).asBitmap().load(song).submit(600, 600).get()
                             ByteArrayOutputStream().use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out); out.toByteArray() }
                         }.getOrNull() ?: return emptyResponse()
@@ -447,6 +457,14 @@ class ComposeActivity : BaseMusicActivity() {
     override fun onStop() { livePermissionSong=null; karaoke.stopLive(); takePreview.stop(); super.onStop() }
     override fun onDestroy() { ready = false; web.removeJavascriptInterface("MusicHost"); web.destroy(); super.onDestroy() }
     private fun emptyResponse() = WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
+
+    private fun embeddedCoverResponse(image: ByteArray?): WebResourceResponse? {
+        if (image == null || image.isEmpty()) return null
+        // APIC 里声明的图片类型可能与实际数据不同。
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(image, 0, image.size, options)
+        return options.outMimeType?.let { WebResourceResponse(it, null, ByteArrayInputStream(image)) }
+    }
 
     private fun recordingAudio(file: File, range: String?): WebResourceResponse {
         val total=file.length()

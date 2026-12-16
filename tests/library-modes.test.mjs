@@ -148,6 +148,44 @@ async function checkLibrary() {
   window.NativeMusic.back();
 }
 
+async function checkLibraryCoverRefresh() {
+  const receive = window.NativeMusic.receive;
+  const row = () => document.querySelector('#libraryList [data-song-id="11"]');
+  const image = () => row()?.querySelector('.mini-cover img');
+  const wait = async (predicate, label) => {
+    const end = performance.now() + 2000;
+    while (!predicate()) {
+      if (performance.now() > end) throw Error(label);
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  };
+  await wait(row, '曲库应已加载');
+  const canvas = document.createElement('canvas');
+  const song = {id:'11', title:'本地歌曲', cover:canvas.toDataURL(), accompaniment:{status:'ready'}};
+  receive('library', {songs:[song], playlists:[], history:[]});
+  await wait(() => image()?.naturalWidth, '封面应已加载');
+  const loadedCover = image();
+  const state = {song, mode:1, position:0};
+  for (const progress of [.1,.2,.3]) {
+    receive('state', {...state, separation:{revision:1, queue:[],
+      task:{songId:'11',status:'generating',progress}}});
+    if (image() !== loadedCover || !image().naturalWidth) throw Error('伴奏准备进度刷新替换了曲库封面');
+    if (!row()?.querySelector('.library-info p')?.textContent.includes(Math.round(progress*100)+'%')) {
+      throw Error('保留封面时应继续更新曲库里的伴奏进度');
+    }
+  }
+  receive('library', {songs:[{...song, title:'已刷新歌曲'}], playlists:[], history:[]});
+  if (row()?.querySelector('h3')?.textContent !== '已刷新歌曲' || image() !== loadedCover) {
+    throw Error('曲库刷新应更新歌名并保留已加载的封面');
+  }
+  receive('library', {songs:[{...song, cover:'', title:song.title}], playlists:[], history:[]});
+  if (image() || !row()?.querySelector('.mini-cover use[href$="#note"]')) {
+    throw Error('封面来源改变时应更新占位图');
+  }
+  receive('library', {songs:[song], playlists:[], history:[]});
+  await wait(() => image()?.naturalWidth, '封面来源恢复后应重新加载');
+}
+
 async function checkRecordingCorrection() {
   const expect = (value, label) => { if (!value) throw Error(label); };
   const find = async selector => {
@@ -338,9 +376,7 @@ async function checkWorkLyricsAndMix() {
   expect(mixed.args.kind==='mix','原声版继续使用已生成的原声混音');
 }
 
-test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
-  skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000
-}, async () => {
+async function runLibraryChecks(checks) {
   const temp = await realpath(tmpdir());
   const profile = await mkdtemp(join(temp, 'library-modes-'));
   const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml'};
@@ -364,7 +400,9 @@ test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
         body = body.toString().replace('<head>', `<head><script>(${installBridge})();</script>`)
           .replace('</body>', `<script>
             const report = body => fetch('/result', {method:'POST', body});
-            (${checkLibrary})().then(${checkRecordingCorrection}).then(${checkWorkLyricsAndMix}).then(() => report('通过'), error => report(error.stack));
+            const checks = [${checks.map(check => check.toString()).join(',\n')}];
+            (async () => { for (const check of checks) await check(); })()
+              .then(() => report('通过'), error => report(error.stack));
           </script></body>`);
       }
       res.setHeader('Content-Type', type + '; charset=utf-8');
@@ -393,4 +431,10 @@ test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
       await rm(profile, {recursive:true, force:true, maxRetries:5});
     }
   }
-});
+}
+
+const options = {skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000};
+test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', options, () =>
+  runLibraryChecks([checkLibrary, checkRecordingCorrection, checkWorkLyricsAndMix]));
+test('曲库和伴奏准备进度刷新保留已加载的封面', options, () =>
+  runLibraryChecks([checkLibraryCoverRefresh]));

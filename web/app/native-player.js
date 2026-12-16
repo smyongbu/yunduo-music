@@ -2805,13 +2805,16 @@
       : $('#libraryEmpty').hidden ? $('#libraryList') : $('#libraryEmpty');
     enterScreen(list, back ? -16 : 16);
   };
-  function librarySongHead(song,onPlay,remote=false,cloud=false){
+  function librarySongHead(song,onPlay,remote=false,cloud=false,art=takeElement('span','mini-cover')){
     const head=button('',onPlay);
     head.className='library-song-head';
     const verb=remote||listenOnly?'播放':hasPlayableAccompaniment(song)?'开始K歌':'演唱素材准备';
     head.setAttribute('aria-label',verb+' '+(cloud?'云端歌曲 ':'')+song.title);
-    const art=takeElement('span','mini-cover');
-    cover(art,song);
+    const artworkKey=JSON.stringify([song.sleeve || '',song.cover || '',song.modified || 0]);
+    if(art.dataset.libraryArtwork!==artworkKey){
+      art.dataset.libraryArtwork=artworkKey;
+      cover(art,song);
+    }
     const text=takeElement('div','library-info');
     const subtitle=takeElement('p','',songSubtitle(song,!remote&&!listenOnly));
     if(cloud){
@@ -2864,7 +2867,11 @@
     $('#collectionToolbar').hidden=quickPlaylist||(!collection&&!filter);$('#collectionBack').hidden=!filter;$('.view-switch').hidden=!collection;
     $('#collectionList').hidden=!collection;$('#libraryList').hidden=collection;$('.library-heading').hidden=collection;
     $('#newPlaylist').hidden=category()!=='playlist'||!!filter;$('#batchToolbar').hidden=!editMode||collection;
-    $('#libraryList').replaceChildren();$('#collectionList').replaceChildren();$('#libraryEmpty').hidden=true;
+    const songList=$('#libraryList');
+    // 伴奏进度和曲库事件会重画行，保留相同来源的图片及其解码结果。
+    const artwork=new Map([...songList.querySelectorAll('.library-song')].map(row=>
+      [row.dataset.songId,row.querySelector('.library-song-head .mini-cover')]));
+    songList.replaceChildren();$('#collectionList').replaceChildren();$('#libraryEmpty').hidden=true;
     if(collection){singableIds=[];renderGroups();return}
     const songs=visibleTracks();visibleIds=songs.map(s=>s.id);visibleSongNames=visibleIds;
     syncPlaybackMode();$('#collectionHeading').textContent=filter?.name||filter?.id||'';if(filter?.type==='playlist'){$('#collectionHeading').append(button('添加歌曲',()=>addPlaylistSongs(filter.id)),button('管理',()=>playlistActions(filter.id)))}
@@ -2898,9 +2905,10 @@
         row.dataset.navidromeId=song.navidromeId||song.id;
         row.dataset.userText='';
       }
-      row.append(librarySongHead(song,()=>online&&listenOnly?playCloudSong(song,cloudQueue):play(song.id,false),false,online));
+      row.append(librarySongHead(song,()=>online&&listenOnly?playCloudSong(song,cloudQueue):play(song.id,false),
+        false,online,artwork.get(row.dataset.songId) ?? undefined));
       row.append(songMoreButton('歌曲操作 '+song.title,event => songActions(song,event.currentTarget)));
-      $('#libraryList').append(row);
+      songList.append(row);
     });
     syncCurrentSong();updateBatchToolbar();
   }
@@ -3950,7 +3958,15 @@
   async function saveWebSetting(name,value){
     if(name==='notifyBackground'&&!playbackPrefs['经典通知样式']){toast('请先打开经典通知栏样式');return false}
     if(native&&await perform('webSettingSave',{name,value})===null)return false;
-    webSettings={...webSettings,[name]:value};save();applyWebSettings();if(native&&['ignoreMediaStore','coverSource'].includes(name)){await perform('coverRefresh');await refreshLibrary();const coverEl=$('.music-cover');delete coverEl.dataset.cover;applyState(player)}return true;
+    webSettings={...webSettings,[name]:value};save();applyWebSettings();
+    if(native&&['ignoreMediaStore','coverSource'].includes(name)){
+      await perform('coverRefresh');
+      for(const art of appRoot.querySelectorAll('#libraryList [data-library-artwork]'))delete art.dataset.libraryArtwork;
+      await refreshLibrary();
+      delete musicCover.dataset.cover;
+      applyState(player);
+    }
+    return true;
   }
   function webField(body,title,key,choices){
     const label=document.createElement('label');label.className='tool-field';label.append(document.createTextNode(title));

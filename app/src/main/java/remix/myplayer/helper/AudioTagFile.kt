@@ -40,9 +40,10 @@ object AudioTagFile {
     }
 
   fun readFrontCover(file: File): Picture? =
-    withFileDescriptor(file, ParcelFileDescriptor.MODE_READ_ONLY) { fd ->
-      TagLib.getFrontCover(fd)
-    }
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use(::readFrontCover)
+
+  fun readFrontCover(descriptor: ParcelFileDescriptor): Picture? =
+    TagLib.getFrontCover(descriptor.dup().detachFd())
 
   fun readReplayGain(file: File): ReplayGain? =
     withFileDescriptor(file, ParcelFileDescriptor.MODE_READ_ONLY) { fd ->
