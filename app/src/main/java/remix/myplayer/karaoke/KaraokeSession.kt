@@ -430,7 +430,10 @@ class KaraokeSession private constructor(private val context:Context){
    meta.put("backingAvailable",backing?.isFile==true)
    meta.put("referenceAvailable",backing?.parentFile?.let { File(it,"vocals.wav").isFile } == true)
    meta.put("pitcherInstalled",correctionPack.available())
-   meta.put("mixed",File(dir,"mix.wav").isFile)
+   val mixed=storedMixFile(dir,meta).isFile
+   meta.put("mixed",mixed)
+   if(!mixed) meta.remove("mixSettings")
+   meta.remove("mixFile")
    meta.put("delay",meta.optInt("delayMs").coerceIn(0,800)/1000.0)
    meta
   }.getOrNull()
@@ -455,6 +458,23 @@ class KaraokeSession private constructor(private val context:Context){
   val lyrics=work.optString("lyrics")
   require(lyrics.length<=20000) { "歌词过长" }
   fields.put("lyrics",lyrics)
+  for (key in listOf("lyricCues","lyricEdits")) work.optJSONArray(key)?.let { entries ->
+   require(entries.length()<=4000) { "歌词行数过多" }
+   val cleaned=JSONArray()
+   var total=0
+   var previous=Double.NEGATIVE_INFINITY
+   repeat(entries.length()) { index ->
+    val cue=entries.getJSONObject(index)
+    val time=cue.getDouble("time")
+    val text=cue.getString("text")
+    total+=text.length
+    require(time.isFinite() && time>=previous && time in -86400.0..86400.0 && total<=60000 &&
+     (key!="lyricCues" || time in 0.0..(duration+.001))) { "歌词时间或长度无效" }
+    cleaned.put(JSONObject().put("time",time).put("text",text))
+    previous=time
+   }
+   fields.put(key,cleaned)
+  }
   for (key in listOf("trim","lyricsTrim")) work.optJSONObject(key)?.let { trim ->
    val start=trim.getDouble("start")
    val end=trim.getDouble("end")
@@ -510,8 +530,12 @@ class KaraokeSession private constructor(private val context:Context){
  }
  fun file(id:String,kind:String):File {
   require(kind in setOf("voice","tuned","mix","work"))
-  val name=if(kind=="work") workFileName(recordedMeta(id)) else "$kind.wav"
-  val file=File(directory(id),name)
+  val dir=directory(id)
+  val file=when(kind) {
+   "work" -> File(dir,workFileName(recordedMeta(id)))
+   "mix" -> storedMixFile(dir,recordedMeta(id))
+   else -> File(dir,"$kind.wav")
+  }
   check(file.isFile && file.length()>44) { "音轨尚未保存" }
   return file
  }
@@ -597,25 +621,69 @@ class KaraokeSession private constructor(private val context:Context){
   }
  }
  @Synchronized fun remove(id:String){check(correctingId!=id){"请等这条录音修音完成"};check(!isRecording()&&!mixLock.isLocked){"请等待录音或混音完成"};val dir=directory(id);dir.listFiles().orEmpty().forEach{check(it.isFile&&it.delete())};check(!dir.exists()||dir.delete())}
- suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO){mixLock.lock();try{
-  require(voiceGain in 0.0..2.0&&musicGain in 0.0..2.0&&offsetMs in -1000..1000)
-  val dir=directory(id);val meta=JSONObject(File(dir,"record.json").readText());val voice=file(id,"voice");val music=File(meta.getString("accompaniment"));check(music.isFile){"伴奏文件已不可用"}
-  val part=File(dir,"mix.wav.part");val frames=(voice.length()-44)/4;val offset=(meta.getDouble("offset")*44100+offsetMs*44.1).roundToLong()
-  RandomAccessFile(voice,"r").use{v->RandomAccessFile(music,"r").use{m->RandomAccessFile(part,"rw").use{out->
-   out.setLength(44);out.seek(44);v.seek(44)
-   val voiceBytes=ByteArray(16384);val musicBytes=ByteArray(16384);val mixed=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN);var frame=0L
-   while(frame<frames){
-    val count=min(4096L,frames-frame).toInt();v.readFully(voiceBytes,0,count*4);musicBytes.fill(0)
-    val start=frame+offset;val availableFrames=(m.length()-44)/4
-    val from=max(0L,start);val to=min(availableFrames,start+count)
-    if(to>from){m.seek(44+from*4);m.readFully(musicBytes,((from-start)*4).toInt(),((to-from)*4).toInt())}
-    val a=ByteBuffer.wrap(voiceBytes).order(ByteOrder.LITTLE_ENDIAN);val b=ByteBuffer.wrap(musicBytes).order(ByteOrder.LITTLE_ENDIAN);mixed.clear()
-    repeat(count*2){mixed.putShort(AudioMath.mix(a.short,b.short,voiceGain,musicGain))};out.write(mixed.array(),0,count*4);frame+=count
+ private fun storedMixFile(dir:File,meta:JSONObject):File =
+  File(dir,if(meta.optString("mixFile")=="mix-alt.wav") "mix-alt.wav" else "mix.wav")
+
+ suspend fun mix(id:String,voiceGain:Double,musicGain:Double,offsetMs:Long):File=withContext(Dispatchers.IO) {
+  mixLock.withLock {
+   require(voiceGain in 0.0..2.0 && musicGain in 0.0..2.0 && offsetMs in -1000..1000)
+   val dir=directory(id)
+   val meta=recordedMeta(id)
+   val voice=file(id,"voice")
+   val music=backingFile(id)
+   val current=storedMixFile(dir,meta)
+   // 先生成新音轨，再通过录音元数据同时切换音轨与对应参数。
+   val target=File(dir,if(current.name=="mix.wav") "mix-alt.wav" else "mix.wav")
+   val part=File(dir,"mix.wav.part")
+   val frames=(voice.length()-44)/4
+   val offset=(meta.getDouble("offset")*44100+offsetMs*44.1).roundToLong()
+   try {
+    RandomAccessFile(voice,"r").use { vocals ->
+     RandomAccessFile(music,"r").use { backing ->
+      RandomAccessFile(part,"rw").use { output ->
+       output.setLength(44)
+       output.seek(44)
+       val voiceBytes=ByteArray(16384)
+       val musicBytes=ByteArray(16384)
+       val mixed=ByteBuffer.allocate(16384).order(ByteOrder.LITTLE_ENDIAN)
+       val availableFrames=(backing.length()-44)/4
+       var frame=0L
+       while(frame<frames) {
+        val count=min(4096L,frames-frame).toInt()
+        vocals.readFully(voiceBytes,0,count*4)
+        musicBytes.fill(0)
+        val start=frame+offset
+        val from=max(0L,start)
+        val to=min(availableFrames,start+count)
+        if(to>from) {
+         backing.seek(44+from*4)
+         backing.readFully(musicBytes,((from-start)*4).toInt(),((to-from)*4).toInt())
+        }
+        val vocalSamples=ByteBuffer.wrap(voiceBytes).order(ByteOrder.LITTLE_ENDIAN)
+        val backingSamples=ByteBuffer.wrap(musicBytes).order(ByteOrder.LITTLE_ENDIAN)
+        mixed.clear()
+        repeat(count*2) { mixed.putShort(AudioMath.mix(vocalSamples.short,backingSamples.short,voiceGain,musicGain)) }
+        output.write(mixed.array(),0,count*4)
+        frame+=count
+       }
+       AudioFiles.wavHeader(output,frames)
+       output.fd.sync()
+      }
+     }
+    }
+    synchronized(this@KaraokeSession) {
+     // 混音期间可能有新的剪辑或歌名修改，提交时保留最新元数据。
+     val latest=recordedMeta(id)
+     check(part.renameTo(target)) { "混音文件保存失败" }
+     val settings=JSONObject().put("voiceGain",voiceGain).put("musicGain",musicGain).put("offsetMs",offsetMs)
+     atomicMeta(dir,latest.put("mixFile",target.name).put("mixSettings",settings))
+    }
+    target
+   } finally {
+    part.delete()
    }
-   AudioFiles.wavHeader(out,frames);out.fd.sync()
-  }}}
-  check(part.renameTo(File(dir,"mix.wav")));File(dir,"mix.wav")
- }finally{mixLock.unlock()}}
+  }
+ }
  @Synchronized fun prepareReference(vocals:File){
   val key="${vocals.path}:${vocals.length()}:${vocals.lastModified()}"
   if(referenceKey==key)return

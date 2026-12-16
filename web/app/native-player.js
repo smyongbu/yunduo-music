@@ -548,7 +548,7 @@
     if(visualSong&&visualSong!==song?.id&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const effects={classic:[{opacity:0},{opacity:1}],parallax_push:[{transform:'translateX(8%)',opacity:.3},{transform:'translateX(0)',opacity:1}],card_squeeze:[{transform:'scale(.88)',opacity:.3},{transform:'scale(1)',opacity:1}],page_turn:[{transform:'perspective(800px) rotateY(-35deg)',opacity:.3},{transform:'perspective(800px) rotateY(0)',opacity:1}],slice_stagger:[{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],dissolve_zoom:[{transform:'scale(1.1)',opacity:0},{transform:'scale(1)',opacity:1}]};$('.music-cover').animate(effects[webSettings.animation]||effects.classic,{duration:300/webSettings.animationSpeed,easing:'ease-out'});
     }visualSong=song?.id||'';
-    renderLyrics(playbackPrefs['显示歌词翻译']===false?(data.lyric||[]).map(line=>({...line,translation:''})):data.lyric||[],position);
+    renderLyrics(playbackPrefs['显示歌词翻译']===false?(data.lyric||[]).map(line=>({...line,translation:''})):data.lyric||[],position,data.lyricPlain);
     if (confirmedLyric?.classList.contains('current')) clearLyricPreview(true);
   }
   function centerMusicLyric(behavior){
@@ -557,16 +557,19 @@
     const top=current.offsetTop+current.offsetHeight/2-lyricPanel.clientHeight*.19;
     lyricPanel.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':behavior});
   }
-  function renderLyrics(lines,position){
+  function renderLyrics(lines,position,plain=''){
     const clock=position-lyricOffset;
     const index=lines.findLastIndex(line=>Number(line.time)<=clock);
 
-    const key=JSON.stringify(lines);
+    const key=JSON.stringify(lines.length ? lines : plain);
     if(lyricPanel.dataset.lines!==key){
       if (selectedLyric?.parentElement === lyricPanel) clearLyricPreview();
       lyricPanel.dataset.lines=key;
       lyricPanel.replaceChildren();
-      if(!lines.length)lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
+      if(!lines.length){
+        if (plain) for (const text of plain.split(/\r?\n/)) lyricPanel.append(takeElement('p','',text));
+        else lyricPanel.textContent='暂无歌词，可在更多中导入 LRC';
+      }
       for(const line of lines){
         const row=button('',()=>{selectLyric(row); if (selectedLyric) alignLyric(row);});
         populateLyricRow(row,line,false);
@@ -1705,7 +1708,7 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,getTrack,editor,more,backingUrl,player,trimSource,timeline,onPublished) {
+  function renderWorkFields(container,row,getTrack,editor,more,backingUrl,player,trimSource,timeline,lyricTools,onPublished) {
     const {getTrim,isDenoised}=player;
     const formats = ['wav','mp3','flac'];
     const formatKey = 'karaoke-work-export-format';
@@ -1732,27 +1735,21 @@
     const saveLabel = '完成保存';
     const {body,fields} = takeMetadataFields(container,row,editor);
     const draftKey = row.example ? 'karaoke-work:'+(row.draftId || row.id) : null;
-    let editedLyrics = row.work?.lyrics ?? '';
-    let lyricsTrim = row.work?.lyricsTrim;
-    if (lyricsTrim === undefined && editedLyrics && getTrim) lyricsTrim = getTrim();
     const recordingDuration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
-    function lyricsForTrim(trim) {
-      const sameRange = lyricsTrim?.start === trim?.start && lyricsTrim?.end === trim?.end;
-      if (lyricsTrim === undefined ? Boolean(editedLyrics) : sameRange) {
-        return editedLyrics;
-      }
-      const {lines,shift} = recordingSourceLyrics(row);
-      const start = timeline.songTime(trim?.start ?? 0)-shift;
-      const end = timeline.songTime(trim?.end ?? recordingDuration)-shift;
-      const cues = lines.filter(line => line.text && Number.isFinite(Number(line.time)))
-        .sort((a,b) => a.time-b.time);
-      return cues.filter((cue,i) => cue.time < end && (cues[i+1]?.time ?? Infinity) > start)
-        .map(cue => cue.text).join('\n').slice(0,takeLyricLimit);
-    }
-    addTakeLyricsEditor(more, () => lyricsForTrim(getTrim?.()), value => {
-      editedLyrics = value;
-      if (getTrim) lyricsTrim = getTrim();
+    const fullRange = {start:0,end:recordingDuration};
+    const sourceCues = () => lyricTools.sourceLyricCues(recordingSourceLyrics(row),timeline);
+    const legacyText = row.work?.lyrics || '';
+    const legacyRange = row.work?.lyricsTrim || row.work?.trim || fullRange;
+    const legacyTimed = parseSongLyrics(legacyText).filter(cue => cue.text);
+    let edits = row.work?.lyricEdits;
+    const draftEdits = () => edits ?? (legacyTimed.length ? legacyTimed :
+      lyricTools.legacyLyricEdits(legacyText,legacyRange,sourceCues()));
+    const draftCues = () => lyricTools.mergeLyricEdits(sourceCues(),draftEdits());
+    addTakeLyricsEditor(more, () => lyricTools.cuesInRange(draftCues(),getTrim?.() || fullRange), (_,rows) => {
+      const range = getTrim?.() || fullRange;
+      edits = lyricTools.mergeLyricEdits(draftEdits(),lyricTools.collectLyricEdits(rows,range.start));
       autoSave();
+      player.refreshLyrics();
     });
     const exportArea=takeElement('section','take-management');
     container.append(exportArea,formatGroup);
@@ -1762,8 +1759,9 @@
     function persist() {
 
       const work=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]));
-      work.lyrics = editedLyrics;
-      if (lyricsTrim !== undefined) work.lyricsTrim = lyricsTrim;
+      work.lyricEdits = draftEdits();
+      work.lyrics = lyricTools.cuesInRange(draftCues(),getTrim?.() || fullRange)
+        .map(cue => cue.text).filter(Boolean).join('\n').slice(0,takeLyricLimit);
       if (getTrim) work.trim=getTrim();
       if (row.useRealStems) work.fullSongTimeline=true;
       row.work=work;
@@ -1810,7 +1808,17 @@
           try { picture=await coverJpeg(url,sleeveIndex(row)); }
           catch { picture=await coverJpeg('',sleeveIndex(row)); }
         }
-        const completedWork = {...work,lyrics:lyricsForTrim(work.trim),denoise};
+        const delay = backingUrl && track.key !== 'mix' ? Math.max(0,Number(row.delay) || 0) : 0;
+        const range = work.trim || {start:Math.min(delay,Math.max(0,recordingDuration-1/44100)),end:recordingDuration};
+        // 预生成的混音按录音位置和校正量读取伴奏，和直接保存时的重采样不同。
+        const mixSettings = row.mixSettings;
+        const mixOffset = track.key === 'mix' && (mixSettings?.musicGain ?? 1) > 0
+          ? time => timeline.songTime(time) - (Number(row.offset) || 0) - (mixSettings?.offsetMs || 0)/1000
+          : undefined;
+        const {lyricEdits: draftLyrics, ...fields} = work;
+        const cues = lyricTools.mergeLyricEdits(sourceCues(),draftLyrics);
+        const lyricCues = lyricTools.completedLyricCues(cues,range,mixOffset,takeLyricLimit);
+        const completedWork = {...fields,lyricCues,lyrics:lyricCues.map(cue => cue.text).filter(Boolean).join('\n'),denoise};
         const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
@@ -1983,6 +1991,7 @@
       id: 'work:'+row.id, recordingId: row.id,
       title: work?.title || row.title, artist: work?.artist, album: work?.album,
       cover: originalArt(row), duration: row.duration,
+      lyric: work?.lyricCues || [], lyricPlain: work?.lyrics || '',
       url: URL.createObjectURL(file)
     };
     const result = await perform('play',{id:playingWork.id,queue:[playingWork.id]});
@@ -1996,8 +2005,9 @@
   const takeLyricLimit = 20000;
 
   function addTakeLyricsEditor(container, getText, onInput) {
+    const cueTimes = new WeakMap();
     const lyricList = takeElement('div','take-lyric-list');
-    function appendSentence(text, after) {
+    function appendSentence(text, after, time = cueTimes.get(after?.lastChild)) {
       const row = takeElement('label','take-lyric-row');
       const number = takeElement('span','');
       const field = document.createElement('textarea');
@@ -2005,6 +2015,7 @@
       field.enterKeyHint = 'next';
       field.placeholder = '填写歌词';
       field.value = text;
+      cueTimes.set(field,time);
       row.append(number,field);
       if (after) after.after(row);
       else lyricList.append(row);
@@ -2033,7 +2044,15 @@
     lyricsDialog.append(heading,lyricList);
     const editLyrics = action(container,'修改歌词',() => {
       lyricList.replaceChildren();
-      for (const line of getText().slice(0,takeLyricLimit).split(/\r?\n/)) appendSentence(line);
+      const content = getText();
+      if (Array.isArray(content) && content.length) {
+        for (const cue of content) {
+          for (const line of cue.text.split(/\r?\n/)) appendSentence(line,null,cue.time);
+        }
+      } else {
+        const plain = typeof content === 'string' ? content : '';
+        for (const line of plain.slice(0,takeLyricLimit).split(/\r?\n/)) appendSentence(line);
+      }
       numberSentences();
       sheet.parentElement.append(lyricsShade);
       sheet.inert = true;
@@ -2086,7 +2105,10 @@
         numberSentences();
         last.focus();
       }
-      onInput([...lyricList.children].map(row => row.lastChild.value).join('\n').trim());
+      const rows = [...lyricList.children].map(row => ({
+        text:row.lastChild.value,time:cueTimes.get(row.lastChild)
+      }));
+      onInput(rows.map(row => row.text).join('\n').trim(),rows);
     });
   }
 
@@ -2111,9 +2133,20 @@
     const feedback = takeElement('p','take-meta');
     feedback.setAttribute('role','status');
     let lyrics = row.work?.lyrics ?? '';
-    addTakeLyricsEditor(actions, () => lyrics, value => { lyrics = value; });
+    let lyricCues = row.work?.lyricCues;
+    addTakeLyricsEditor(actions, () => lyricCues?.length ? lyricCues : lyrics, (value, rows) => {
+      lyrics = value;
+      if (lyricCues) {
+        const cues = new Map();
+        for (const {time,text} of rows) {
+          if (!Number.isFinite(time) || !text.trim()) continue;
+          cues.set(time,[cues.get(time),text.trim()].filter(Boolean).join('\n'));
+        }
+        lyricCues = [...cues].map(([time,text]) => ({time,text}));
+      }
+    });
     const saveButton = action(actions,'保存',async () => {
-      const work = {...row.work,lyrics};
+      const work = {...row.work,lyrics,lyricCues};
       for (const [key,field] of Object.entries(fields)) work[key] = field.value.trim();
       if (!work.title) {
         feedback.textContent = '请填写歌名';
@@ -2314,8 +2347,8 @@
       if (id === row.id) { Object.assign(row,changes); if (result) newCorrection = result; }
     };
     try {
-      const [store, {recordingPlayer}, {recordingTiming}] = await Promise.all([
-        import('./recorded-songs.js'), import('./recording-player.js'), import('./recording-timing.js')
+      const [store, {recordingPlayer}, {recordingTiming}, lyricTools] = await Promise.all([
+        import('./recorded-songs.js'), import('./recording-player.js'), import('./recording-timing.js'), import('./recording-lyrics.js')
       ]);
       let voice, savedCorrection;
       if (native) {
@@ -2391,7 +2424,10 @@
         getLyrics:() => {
           const {duration:songDuration,lines:originalLines,shift} = recordingSourceLyrics(row);
           const plain = row.work?.lyrics?.trim() || '';
-          const timed = parseSongLyrics(plain).filter(line => line.text);
+          const draft = row.work?.lyricEdits;
+          const timed = draft?.length
+            ? lyricTools.previewLyricCues({lines:originalLines,shift},recordingTiming(row),draft)
+            : parseSongLyrics(plain).filter(line => line.text);
           const source = timed.length ? timed : originalLines;
           const lines = source.filter(line => line.text && Number.isFinite(Number(line.time)))
             .map(line => ({...line,time:Number(line.time),
@@ -2475,7 +2511,7 @@
         if (native && row.mixed && !denoise) return {key:'mix'};
         return {key:'voice',audio:voice};
       }
-      renderWorkFields(details,row,getTrack,editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),onPublished);
+      renderWorkFields(details,row,getTrack,editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),lyricTools,onPublished);
       details.insertBefore(more,details.querySelector('.take-export-format'));
       const exportVoice = action(more,'导出清唱',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});
@@ -2617,19 +2653,33 @@
     const exportMix = action(b,'导出混音',() => perform('recordExport',{id:row.id,kind:'mix'}));
     play.hidden = exportMix.hidden = !row.mixed;
     if (row.backingAvailable) {
-      const voice = input(b,'人声音量（0–200%）','100','number');
-      const music = input(b,'伴奏音量（0–200%）','70','number');
-      const offset = input(b,'人声延迟校正（毫秒）','0','number');
-      action(b,'生成混音',async () => {
-        const values = [Number(voice.value),Number(music.value),Number(offset.value)];
-        if (!values.every(Number.isFinite) || values[0]<0 || values[0]>200 || values[1]<0 || values[1]>200 || Math.abs(values[2])>1000)
+      const saved = row.mixSettings;
+      const gainPercent = (gain, fallback) => Number.isFinite(gain) ? Number((gain * 100).toFixed(8)) : fallback;
+      const legacy = row.mixed && !saved ? info(b,'旧混音未记录参数。生成新混音后会保留设置。') : null;
+      const voice = input(b,'人声音量（0–200%）',gainPercent(saved?.voiceGain,100),'number');
+      const music = input(b,'伴奏音量（0–200%）',gainPercent(saved?.musicGain,70),'number');
+      const offset = input(b,'人声延迟校正（毫秒）',saved?.offsetMs ?? 0,'number');
+      const generate = action(b,'生成混音',async () => {
+        const voicePercent = voice.valueAsNumber;
+        const musicPercent = music.valueAsNumber;
+        const offsetMs = offset.valueAsNumber;
+        if (![voicePercent,musicPercent].every(value => value >= 0 && value <= 200) ||
+            !Number.isInteger(offsetMs) || Math.abs(offsetMs) > 1000)
           return toast('请检查音量和延迟范围');
+        const settings = {voiceGain:voicePercent/100,musicGain:musicPercent/100,offsetMs};
+        const controls = [voice,music,offset,generate];
+        for (const control of controls) control.disabled = true;
         b.setAttribute('aria-busy','true');
-        const result = await perform('recordMix',{id:row.id,voiceGain:values[0]/100,musicGain:values[1]/100,offsetMs:values[2]});
-        b.removeAttribute('aria-busy');
-        if (result !== null) {
-          row.mixed = true;
-          play.hidden = exportMix.hidden = false;
+        try {
+          if (await perform('recordMix',{id:row.id,...settings}) !== null) {
+            row.mixed = true;
+            row.mixSettings = settings;
+            play.hidden = exportMix.hidden = false;
+            legacy?.remove();
+          }
+        } finally {
+          for (const control of controls) control.disabled = false;
+          b.removeAttribute('aria-busy');
         }
       });
     }
@@ -4945,7 +4995,7 @@
     }
     return new Blob([buffer],{type:'audio/wav'});
   }
-  function browserState(){const song=findPlayerTrack(activeId)||{};if(Number.isFinite(fileAudio.duration))song.duration=fileAudio.duration;applyState({song:{...song,sourceSongId:fileAudio._sourceSongId||null},position:fileAudio.currentTime,duration:fileAudio.duration||0,playing:!fileAudio.paused,mode:browserMode,favorite:listRows.find(l=>l.id==='1')?.songs.includes(activeId),lyric:fileAudio._lyric||[]})}
+  function browserState(){const song=findPlayerTrack(activeId)||{};if(Number.isFinite(fileAudio.duration))song.duration=fileAudio.duration;applyState({song:{...song,sourceSongId:fileAudio._sourceSongId||null},position:fileAudio.currentTime,duration:fileAudio.duration||0,playing:!fileAudio.paused,mode:browserMode,favorite:listRows.find(l=>l.id==='1')?.songs.includes(activeId),lyric:fileAudio._lyric||[],lyricPlain:song.lyricPlain||''})}
   ['play','pause','timeupdate','loadedmetadata','seeked','ratechange'].forEach(event=>fileAudio.addEventListener(event,browserState));
   fileAudio.addEventListener('error',()=>toast('音频读取失败：文件格式不支持或文件已不可用'));
   fileAudio.addEventListener('ended',()=>{

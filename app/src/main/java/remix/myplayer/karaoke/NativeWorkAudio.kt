@@ -229,6 +229,13 @@ internal object NativeWorkAudio {
                     val skip = if (name == "USLT") 5 else 1
                     if (size > skip) comments += ("$field=" + String(id3, start + skip, size - skip, Charsets.UTF_8)).toByteArray()
                 }
+                if (name == "TXXX") {
+                    val value = String(id3, start + 1, size - 1, Charsets.UTF_8)
+                    val prefix = "UNSYNCEDLYRICS\u0000"
+                    if (value.startsWith(prefix) && value.length > prefix.length) {
+                        comments += ("UNSYNCEDLYRICS=" + value.removePrefix(prefix)).toByteArray()
+                    }
+                }
                 if (name == "APIC" && size > 14 && String(id3, start + 1, 10, Charsets.US_ASCII) == "image/jpeg") {
                     cover = id3.copyOfRange(start + 14, start + size)
                 }

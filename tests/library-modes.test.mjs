@@ -33,7 +33,7 @@ function installBridge() {
     navidromeState:{address:'https://music.invalid'},
     navidromeDownloads:{songs:[{id:'remote-13'}]},
     recordings:[
-      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, referenceAvailable:true, pitcherInstalled:true, backingAvailable:true, noteScore:{score:7}, sourceCover:cover.toDataURL()},
+      {id:'has-model', title:'有模型', songId:'11', created:2, duration:2, sourceLyrics:[{time:.25,text:'第一句'},{time:.75,text:'第二句'},{time:1.6,text:'第三句'}], referenceAvailable:true, pitcherInstalled:true, backingAvailable:true, noteScore:{score:7}, sourceCover:cover.toDataURL()},
       {id:'missing-model', title:'缺模型', songId:'11', created:1, duration:2, referenceAvailable:true, pitcherInstalled:false}
     ]
   };
@@ -51,7 +51,17 @@ function installBridge() {
       if (action === 'recordCancel') {
         setTimeout(() => window.NativeMusic.receive('reply', {id:this.correcting,ok:false,error:'已取消修音'}), 10);
       }
-      const data = action === 'navidromeSongPage'
+      const take = replies.recordings.find(row => row.id === args?.id);
+      if (action === 'recordMix') {
+        take.mixSettings = {voiceGain:args.voiceGain,musicGain:args.musicGain,offsetMs:args.offsetMs};
+        take.mixed = true;
+      }
+      if (action === 'recordWork') take.work = args.work;
+      if (action === 'recordPublish') {
+        replies.recordings.unshift({id:'published',completedFile:args.name,
+          title:args.work.title,work:args.work,duration:2,created:3});
+      }
+      const data = action === 'recordPublish' ? 'published' : action === 'navidromeSongPage'
         ? {songs:args.home ? songs : songs.map(({id, title}) => ({id, title}))}
         : replies[action] ?? true;
       setTimeout(() => window.NativeMusic.receive('reply', {id, ok:true, data}), 0);
@@ -225,6 +235,65 @@ async function checkRecordingCorrection() {
   }
 }
 
+async function checkWorkLyricsAndMix() {
+  const expect = (ok,label) => { if (!ok) throw Error(label); };
+  const wait = async (predicate, label) => {
+    const end = performance.now()+5000;
+    while (!predicate()) {
+      expect(performance.now()<end,'等待超时：'+label);
+      await new Promise(resolve => setTimeout(resolve,20));
+    }
+    return predicate();
+  };
+  const button = (name,scope='#toolBody') => [...document.querySelectorAll(scope+' button')]
+    .find(button => button.textContent.trim()===name);
+  const info = () => button('歌曲信息','.take-editor-nav');
+  const edit = () => button('修改歌词');
+  const calls = window.MusicHost.calls;
+  edit().click();
+  const lyrics = document.querySelector('.take-lyrics-window[open]');
+  const line = lyrics.querySelectorAll('textarea')[1];
+  line.value = '手改第二句';
+  line.dispatchEvent(new Event('input',{bubbles:true}));
+  lyrics.querySelector('.take-run').click();
+  button('编辑声音','.take-editor-nav').click();
+  document.querySelector('.clip-controls').click();
+  const clip = await wait(() => document.querySelector('.clip-slider input'),'剪辑界面');
+  clip.value = '0.75';
+  clip.dispatchEvent(new Event('input',{bubbles:true}));
+  document.querySelector('#toolClose').click();
+  await wait(() => !document.querySelector('.clip-slider')?.isConnected,'退出剪辑界面');
+  info().click();
+  edit().click();
+  const recut = document.querySelector('.take-lyrics-window[open]');
+  expect([...recut.querySelectorAll('textarea')].some(field => field.value==='手改第二句'),'改动剪辑后应保留手改歌词');
+  recut.querySelector('.take-run').click();
+  button('完成保存').click();
+  const published = await wait(() => calls.find(call => call.action==='recordPublish'),'完成保存');
+  expect(published.args.work.lyricCues[0].time===0 &&
+    published.args.work.lyricCues[0].text==='手改第二句','成品歌词从剪辑起点重新计时');
+  const workState = {song:{id:'published',title:'测试作品'},mode:1, position:.9,duration:2};
+  window.NativeMusic.receive('state',{...workState,lyric:published.args.work.lyricCues});
+  expect(document.querySelector('#musicLyricPanel .current')?.textContent.includes('第三句'),'成品按时间高亮歌词');
+  window.NativeMusic.receive('state',{...workState,lyric:[],lyricPlain:'旧作品歌词'});
+  expect(document.querySelector('#musicLyricPanel').textContent.includes('旧作品歌词'),'旧作品回退到纯歌词');
+
+  const pending = await wait(() => [...document.querySelectorAll('.take-count')].find(span=>span.parentElement.textContent.startsWith('未修音'))?.parentElement,'待编辑录音');
+  pending.click();
+  (await wait(() => document.querySelector('[data-take="has-model"]'),'重新打开测试录音')).click();
+  (await wait(info,'歌曲信息')).click();
+  let mix = document.querySelector('.take-extra-actions > details');
+  const [voice, music, delay] = mix.querySelectorAll('input');
+  voice.value='87.5'; music.value='0'; delay.value='-318';
+  button('生成混音','.take-extra-actions').click();
+  await wait(() => button('播放混音','.take-extra-actions')?.hidden===false,'混音生成');
+  document.querySelector('#toolClose').click();
+  (await wait(() => document.querySelector('[data-take="has-model"]'),'返回录音列表')).click();
+  (await wait(info,'重新进入歌曲信息')).click();
+  mix = document.querySelector('.take-extra-actions > details');
+  expect([...mix.querySelectorAll('input')].map(el=>el.value).join(',')==='87.5,0,-318','成功的混音参数应回填');
+}
+
 test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
   skip:!chrome && '需要安装 Chrome 或设置 CHROME_PATH', timeout:30000
 }, async () => {
@@ -251,7 +320,7 @@ test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
         body = body.toString().replace('<head>', `<head><script>(${installBridge})();</script>`)
           .replace('</body>', `<script>
             const report = body => fetch('/result', {method:'POST', body});
-            (${checkLibrary})().then(${checkRecordingCorrection}).then(() => report('通过'), error => report(error.stack));
+            (${checkLibrary})().then(${checkRecordingCorrection}).then(${checkWorkLyricsAndMix}).then(() => report('通过'), error => report(error.stack));
           </script></body>`);
       }
       res.setHeader('Content-Type', type + '; charset=utf-8');

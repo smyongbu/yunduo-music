@@ -15,6 +15,57 @@ const chrome = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ].find(path => path && existsSync(path));
 
+test('歌词改字跟随原句，剪辑及混音后重新换算播放时间', async () => {
+  const {recordingTiming} = await import('../web/app/recording-timing.js');
+  const {sourceLyricCues,mergeLyricEdits,collectLyricEdits,legacyLyricEdits,completedLyricCues} =
+    await import('../web/app/recording-lyrics.js');
+  const timeline = recordingTiming({offset:2,rate:1.25,delay:.25});
+  const source = sourceLyricCues({shift:.125,lines:[
+    {time:2.375,text:'第一句'}, {time:3.375,text:'第二句'}, {time:4.375,text:'第三句'}
+  ]},timeline);
+  const [first,second,third] = source;
+  const original = {start:second.time,end:3};
+  const imported = legacyLyricEdits('改过的第二句\n第三句',original,source);
+  assert.equal(imported[0].time,second.time);
+  const edits = collectLyricEdits([
+    {time:second.time,text:'新第二句'},
+    {time:second.time,text:'分行'},
+    {time:third.time,text:''}
+  ],original.start);
+  const merged = mergeLyricEdits(source,edits);
+  assert.equal(merged[0].text,first.text);
+  const recut = completedLyricCues(merged,{start:1.6,end:3.5});
+  assert.equal(recut[0].time,0);
+  assert.equal(recut[0].text,'新第二句\n分行');
+  assert.equal(recut[1].text,'');
+  assert.ok(Math.abs(recut[1].time-.65)<.001);
+  const mixed = completedLyricCues(merged,{start:.9,end:2.9},time => timeline.songTime(time)-2-.3);
+  assert.ok(Math.abs(mixed[1].time-.3)<.001);
+  assert.equal(mixed[1].text,'新第二句\n分行');
+  assert.equal(completedLyricCues(merged,{start:2.4,end:3.5}).length,0);
+});
+
+test('导出写入毫秒级同步歌词和纯文本备份', async () => {
+  const {waveTags} = await import('../web/app/work-export.js');
+  const tags = Buffer.from(await waveTags({
+    lyrics:'手改第一句\n最后一句',
+    lyricCues:[{time:0,text:'手改第一句'},{time:.65,text:''},{time:1.45,text:'最后一句'}]
+  }));
+  const frame = tags.indexOf('SYLT');
+  assert.ok(frame>=0 && tags.includes('[00:00.650]\n[00:01.450]最后一句'));
+  let position=frame+17;
+  const expected = [[0,'手改第一句'],[650,'\n'],[1450,'\n最后一句']];
+  for (const [time,text] of expected) {
+    const end=tags.indexOf(0,position);
+    assert.equal(tags.toString('utf8',position,end),text);
+    assert.equal(tags.readUInt32BE(end+1),time);
+    position=end+5;
+  }
+  assert.ok(tags.includes('UNSYNCEDLYRICS'));
+  const legacy = Buffer.from(await waveTags({lyrics:'只保存过歌词文字'}));
+  assert.ok(legacy.includes('USLT') && !legacy.includes('SYLT'));
+});
+
 test('人声降噪减弱停顿底噪，保留正常音量的歌声频段',async () => {
   const {VocalFilter} = await import('../web/app/vocal-filter.js');
   const data = Float32Array.from({length:44100},(_,i) =>

@@ -103,6 +103,10 @@ class ComposeActivity : BaseMusicActivity() {
     private var restoringKaraokeId:Long? = null
     private var generatedLyricFile: File? = null
     private val recordingSources=mutableMapOf<Long,String>()
+    private data class CompletedPlayback(val uri: String, val recordingId: String, val work: JSONObject? = null)
+    private var completedPlayback: CompletedPlayback? = null
+    private val workFileName = Regex("work\\.(wav|mp3|flac)")
+    private val recordingDirectoryName = Regex("[a-f0-9-]{36}")
     private val karaoke by lazy { remix.myplayer.karaoke.KaraokeSession.get(this) }
     private val takePreview=KaraokeTakePreview(lifecycleScope) { emit("notice","无法播放录音试听") }
     private var recordingPermissionSong:String?=null
@@ -435,7 +439,9 @@ class ComposeActivity : BaseMusicActivity() {
 
     override fun onMediaStoreChanged() {
         super.onMediaStoreChanged()
-        if (::web.isInitialized) lifecycleScope.launch { refresh() }
+        if (hasPermission && ::web.isInitialized) lifecycleScope.launch {
+            if (hasPermission) refresh()
+        }
     }
 
     override fun onStop() { livePermissionSong=null; karaoke.stopLive(); takePreview.stop(); super.onStop() }
@@ -514,6 +520,28 @@ class ComposeActivity : BaseMusicActivity() {
         put("modified", song.dateModified); put("cover",cover)
         put("artistCover", if (song.isLocal()) "$origin/artist/${song.artistId}" else "")
     }
+    private fun completedWorkFor(song: Song): CompletedPlayback? {
+        completedPlayback?.let { if (it.uri == song.data) return it }
+        val uri = song.contentUri
+        if (uri.scheme != "file") return null
+        val file = uri.path?.let(::File) ?: return null
+        val folder = file.parentFile ?: return null
+        if (!workFileName.matches(file.name) || !recordingDirectoryName.matches(folder.name) ||
+            folder.parentFile != File(noBackupFilesDir, "karaoke/recordings")
+        ) return null
+
+        // Activity 重建后，播放服务可能还在播放上一首作品。
+        val loading = CompletedPlayback(song.data, folder.name)
+        completedPlayback = loading
+        lifecycleScope.launch {
+            val metadata = withContext(Dispatchers.IO) {
+                runCatching { karaoke.playbackInfo(loading.recordingId).optJSONObject("work") }.getOrNull()
+            }
+            if (completedPlayback === loading) completedPlayback = loading.copy(work = metadata)
+        }
+        return loading
+    }
+
     private fun state(): JSONObject {
         val state = MusicStateSource.currentPlaybackUiState
         val progress = MusicStateSource.currentProgressState
@@ -535,8 +563,12 @@ class ComposeActivity : BaseMusicActivity() {
                 lyrics.updateLyrics(state.song, preserve = true)
             }
         }
+        val completed = completedWorkFor(state.song)
+        val workCues = completed?.work?.optJSONArray("lyricCues")
         return JSONObject().apply {
-            put("song", songJson(state.song)); put("playing", state.isPlaying)
+            val song = songJson(state.song)
+            if (completed != null) song.put("recordingId", completed.recordingId)
+            put("song", song); put("playing", state.isPlaying)
             put("position", progress.position / 1000.0); put("duration", progress.duration / 1000.0)
             put("mode", state.playMode); put("favorite", state.isFavorite); put("speed", state.speed)
             put("separation",separation.snapshot());put("karaoke",karaoke.snapshot(progress.position/1000.0))
@@ -544,8 +576,16 @@ class ComposeActivity : BaseMusicActivity() {
             put("karaokeGuideGain", karaokeGuideGain)
             put("karaokePreview",takePreview.snapshot())
             put("sleepRemaining", SleepTimer.getMillisUntilFinish())
-            put("lyricOffset", lyrics.offset / 1000.0)
-            put("lyric", lyricJson(lyrics.lyrics.orEmpty()))
+            if (completed == null) {
+                put("lyricOffset", lyrics.offset / 1000.0)
+                put("lyric", lyricJson(lyrics.lyrics.orEmpty()))
+            } else {
+                put("lyricOffset", 0)
+                put("lyric", workCues ?: JSONArray())
+                if (workCues == null || workCues.length() == 0) {
+                    put("lyricPlain", completed.work?.optString("lyrics").orEmpty())
+                }
+            }
         }
     }
     private fun lyricJson(lines: List<LyricLine>) = JSONArray(lines.map { cue ->
@@ -822,8 +862,11 @@ class ComposeActivity : BaseMusicActivity() {
                         "recordings" -> withContext(Dispatchers.IO){karaoke.list()}
                         "importCorrectionPack" -> importCorrectionPack()
                         "recordPickCover" -> chooseRecordingCover(args.getString("id"))
-                        "recordWork" -> withContext(Dispatchers.IO) {
-                            karaoke.saveWork(args.getString("id"),args.getJSONObject("work"));true
+                        "recordWork" -> {
+                            val id = args.getString("id")
+                            withContext(Dispatchers.IO) { karaoke.saveWork(id, args.getJSONObject("work")) }
+                            if (completedPlayback?.recordingId == id) completedPlayback = null
+                            true
                         }
                         "recordCorrect" -> withContext(Dispatchers.IO) {
                             val recordingId = args.getString("id")
@@ -852,6 +895,7 @@ class ComposeActivity : BaseMusicActivity() {
                                 (meta.optDouble("duration",0.0)*1000).toLong(),Uri.fromFile(file).toString(),file.length(),
                                 "",work?.optString("genre").orEmpty(),null,0,"","")
                             recordingSources[song.id]=id
+                            if (kind == "work") completedPlayback = CompletedPlayback(song.data, id, work)
                             remoteSongs[song.id.toString()]=song
                             MusicServiceRemote.service?.setPlayQueue(listOf(song),Intent().putExtra(MusicService.EXTRA_COMMAND,Command.PLAY_AT).putExtra(MusicService.EXTRA_POSITION,0))?:error("播放服务尚未就绪")
                             true

@@ -16,11 +16,49 @@ function sizeLE(n) {
 function syncSize(n) {
   return Uint8Array.of(n >>> 21 & 127,n >>> 14 & 127,n >>> 7 & 127,n & 127);
 }
+function millisecondsBE(n) {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setUint32(0,n);
+  return out;
+}
 function chunk(id,data) {
   return bytes(utf8.encode(id),sizeLE(data.length),data,new Uint8Array(data.length % 2));
 }
 function frame(id,data) {
   return bytes(utf8.encode(id),syncSize(data.length),[0,0],data);
+}
+function lrcTimestamp(ms) {
+  const minutes = String(Math.floor(ms / 60000)).padStart(2,'0');
+  const seconds = String(Math.floor(ms / 1000) % 60).padStart(2,'0');
+  const fraction = String(ms % 1000).padStart(3,'0');
+  return `[${minutes}:${seconds}.${fraction}]`;
+}
+function lyricFrames(work) {
+  const language = utf8.encode('und');
+  const cues = [];
+  const lyricCues = Array.isArray(work.lyricCues) ? work.lyricCues : [];
+  for (const cue of lyricCues) {
+    if (!cue || !Number.isFinite(cue.time) || cue.time < 0 || typeof cue.text !== 'string') continue;
+    const milliseconds = Math.round(cue.time * 1000);
+    const text = cue.text.replaceAll('\0','').replace(/\r\n?/g,'\n').trim();
+    if (milliseconds <= 0xffffffff) cues.push({milliseconds,text});
+  }
+  if (!cues.some(cue => cue.text)) {
+    return work.lyrics ? [frame('USLT',bytes([3],language,[0],utf8.encode(work.lyrics)))] : [];
+  }
+  cues.sort((a,b) => a.milliseconds - b.milliseconds);
+  // SYLT 用毫秒记录每句的开始时间。USLT 中的 LRC 供只识别文字歌词的播放器解析。
+  const entries = cues.map(({milliseconds,text},index) =>
+    bytes(utf8.encode(index ? '\n'+text : text),[0],millisecondsBE(milliseconds)));
+  const lrc = cues.map(({milliseconds,text}) => lrcTimestamp(milliseconds)+text.replaceAll('\n',' ')).join('\n');
+  const frames = [
+    frame('USLT',bytes([3],language,[0],utf8.encode(lrc))),
+    frame('SYLT',bytes([3],language,[2,1,0],...entries))
+  ];
+  if (work.lyrics) {
+    frames.push(frame('TXXX',bytes([3],utf8.encode('UNSYNCEDLYRICS'),[0],utf8.encode(work.lyrics))));
+  }
+  return frames;
 }
 export async function waveTags(work,photo) {
   const frames = [], info = [];
@@ -30,7 +68,7 @@ export async function waveTags(work,photo) {
     frames.push(frame(id,bytes([3],value)));
     info.push(chunk(key,bytes(value,[0])));
   }
-  if (work.lyrics) frames.push(frame('USLT',bytes([3],utf8.encode('und'),[0],utf8.encode(work.lyrics))));
+  frames.push(...lyricFrames(work));
   if (photo) frames.push(frame('APIC',bytes([3],utf8.encode('image/jpeg'),[0,3,0],new Uint8Array(await photo.arrayBuffer()))));
   const body = bytes(...frames);
   return bytes(chunk('LIST',bytes(utf8.encode('INFO'),...info)),chunk('id3 ',bytes(utf8.encode('ID3'),[4,0,0],syncSize(body.length),body)));
