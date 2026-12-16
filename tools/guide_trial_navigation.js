@@ -9,6 +9,7 @@
 
   window.yunduoTrial = {
     currentPage: currentTrialPage,
+    pausePlayback: () => fileAudio.pause(),
     async openPage(destination) {
       if (!trialDestinations.has(destination)) return false;
       await browserLibraryReady;
