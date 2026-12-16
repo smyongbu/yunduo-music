@@ -6,7 +6,6 @@ import android.content.ContextWrapper
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.os.Build
-import remix.myplayer.BuildConfig
 import remix.myplayer.ui.appshortcuts.shortcuttype.BaseShortcutType.Companion.ID_PREFIX
 import remix.myplayer.ui.appshortcuts.shortcuttype.LastAddedShortcutType
 import remix.myplayer.ui.appshortcuts.shortcuttype.MyLoveShortcutType
@@ -30,17 +29,10 @@ class DynamicShortcutManager(private val context: Context) : ContextWrapper(cont
   }
 
   fun setUpShortcut() {
-    shortcutManger?.removeDynamicShortcuts(listOf(ID_PREFIX + "continue_play"))
-    val shortcuts = shortcutManger?.dynamicShortcuts
-    if (BuildConfig.DEBUG) {
-      //debug模式下有leakCanary
-      if (shortcuts?.size == 0 || shortcuts?.get(0)?.id == "com.squareup.leakcanary.dynamic_shortcut") {
-        shortcutManger?.addDynamicShortcuts(defaultShortcut)
-      }
-    } else {
-      if (shortcuts?.size == 0) {
-        shortcutManger?.addDynamicShortcuts(defaultShortcut)
-      }
+    val manager = shortcutManger ?: return
+    manager.removeDynamicShortcuts(listOf(ID_PREFIX + "continue_play", "com.squareup.leakcanary.dynamic_shortcut"))
+    if (manager.dynamicShortcuts.isNullOrEmpty()) {
+      manager.addDynamicShortcuts(defaultShortcut)
     }
   }
 

@@ -27,7 +27,6 @@ paletteKtx = "1.0.0"
 billingclient = "8.0.0"
 material = "1.11.0"
 bugly = "3.3.9"
-leakcanary = "2.14"
 sardineAndroid = "0.9"
 timber = "5.0.1"
 tinypinyin = "2.0.3.RELEASE"
@@ -100,7 +99,6 @@ room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "
 # other
 image-cropper = { module = "com.vanniktech:android-image-cropper", version.ref = "imageCropper" }
 bugly = { group = "com.tencent.bugly", name = "crashreport", version.ref = "bugly" }
-leakcanary = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 xxpermissions = { module = "com.github.getActivity:XXPermissions", version.ref = "xxpermissions" }
 sardine-android = { group = "com.github.thegrizzlylabs", name = "sardine-android", version.ref = "sardineAndroid" }
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }

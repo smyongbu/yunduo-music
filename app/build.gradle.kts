@@ -26,7 +26,6 @@ fun readProperties(file: File): Properties {
 }
 
 val properties = readProperties(rootProject.file("local.properties"))
-val offlineModelAssets = providers.gradleProperty("offlineModelAssets").orNull
 
 kotlin {
     compilerOptions {
@@ -37,7 +36,7 @@ kotlin {
 android {
     namespace = "remix.myplayer"
     sourceSets["main"].assets.srcDir(rootProject.file("web"))
-    offlineModelAssets?.let {
+    providers.gradleProperty("offlineModelAssets").orNull?.let {
         sourceSets["main"].assets.srcDir(rootProject.file(it))
     }
     sourceSets["main"].kotlin.srcDir(rootProject.file("third-party/taglib/src/main/java"))
@@ -51,8 +50,8 @@ android {
         minSdk = 21
         targetSdk = 36
 
-        versionCode = 56
-        versionName = "0.2.54"
+        versionCode = 57
+        versionName = "0.2.55"
 
         vectorDrawables.useSupportLibrary = true
 
@@ -230,10 +229,6 @@ dependencies {
         exclude(group = "xpp3", module = "xpp3")
     }
     implementation(libs.timber)
-
-    if (offlineModelAssets == null) {
-        debugImplementation(libs.leakcanary)
-    }
 
     val normalImplementation by configurations
     normalImplementation(libs.bugly)
