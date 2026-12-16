@@ -2480,6 +2480,8 @@
       title.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/></svg>');
       statusHead.append(title,takeBadge(row));
       const message = takeElement('p','take-description');
+      const correctionNotice = takeElement('p','take-description',
+        '修音效果可能不理想，尤其是演唱与原唱节拍没对齐时。修音可能需要较长时间。');
       const progressArea = takeElement('div','take-correct-progress');
       const progressLabel = takeElement('span','');
       const progressValue = takeElement('span','take-correct-percent');
@@ -2495,7 +2497,7 @@
       run.className = 'take-run';
       const cancel = button('取消修音',() => cancelTakeCorrection(row.id));
       cancel.className = 'take-correct-cancel';
-      panel.append(statusHead,message,progressArea,run,cancel);
+      panel.append(statusHead,message,correctionNotice,progressArea,run,cancel);
 
       const closeButton = button('×',()=>correctionDialog.close());
       closeButton.setAttribute('aria-label','关闭');
@@ -2617,6 +2619,7 @@
         message.textContent = missingModel ? [description,installHint].filter(Boolean).join(' ') : description;
         message.hidden = !message.textContent;
         run.hidden = missingModel || !canCorrect(row) || !['available','failed','ready'].includes(state);
+        correctionNotice.hidden = run.hidden;
         if (state === 'running' && correctionDialog.open && startFocused) closeButton.focus();
         run.textContent = native ? (state === 'failed' ? '重试 Diff-Pitcher 修音' : 'Diff-Pitcher 模型修音') :
           state === 'failed' ? '重试修音' : state === 'ready' ? '重新修音' : '一键修音';
