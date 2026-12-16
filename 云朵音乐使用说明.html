@@ -210,20 +210,47 @@ button:disabled { cursor:default }
 }
 .studio { background:none }
 .cloud-scape {
-  --sky-position: 50% 50%;
+  --sky-position:50% 50%;
+  --near-note:15% 19%;
+  --far-note:84% 28%;
   position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none;
-  background:#091936;
+  background:radial-gradient(ellipse at 50% 72%,#142640,#081329 77%);
 }
 .cloud-panorama,.cloud-foreground {
-  position:absolute; inset:0; background:var(--stage-art) var(--sky-position)/cover no-repeat;
+  position:absolute; inset:-14px;
+  background:var(--stage-art) var(--sky-position)/cover no-repeat;
 }
-.cloud-panorama::after {
-  position:absolute; inset:0; content:"";
-  background:linear-gradient(180deg,#0610239e,transparent 25% 66%,#050e26ad),
-    radial-gradient(ellipse at 49% 48%,#06112929,transparent 65%);
-}
+.cloud-panorama { opacity:.53; filter:blur(5px) saturate(.73) }
 .cloud-foreground {
-  opacity:0; mask-image:linear-gradient(0deg,#000 0%,#0009 14%,transparent 36%);
+  opacity:0; filter:blur(11px) saturate(.64);
+  mask-image:linear-gradient(0deg,#000 0%,#000a 16%,transparent 40%);
+}
+.cloud-scape::after {
+  position:absolute; inset:0; content:"";
+  background:radial-gradient(ellipse at 50% 49%,#08152966,transparent 63%),
+    linear-gradient(180deg,#0713285c,transparent 28% 70%,#08112d8c);
+}
+.cloud-mist {
+  position:absolute; inset:-12%; opacity:.6;
+  background:radial-gradient(ellipse 40% 16% at 17% 68%,#9bbde842,transparent 76%),
+    radial-gradient(ellipse 47% 16% at 82% 83%,#81b9d538,transparent 75%),
+    radial-gradient(ellipse 24% 18% at 91% 48%,#75a3d228,transparent 78%);
+  animation:cloud-mist-drift 24s ease-in-out infinite alternate;
+}
+.cloud-note-light {
+  position:absolute; inset:0; opacity:.36; mix-blend-mode:screen;
+  background:radial-gradient(ellipse 12% 11% at var(--near-note),#a0cef344,transparent 76%),
+    radial-gradient(ellipse 12% 10% at var(--far-note),#80c5ea36,transparent 76%);
+  animation:cloud-note-glow 11s ease-in-out infinite alternate;
+}
+/* 环境动效跨过开场和试玩，只有前后云层的视差跟随镜头。 */
+@keyframes cloud-mist-drift {
+  from { transform:translate3d(-2.4vw,1.1vh,0) scale(1) }
+  to { transform:translate3d(3.8vw,-1.9vh,0) scale(1.06) }
+}
+@keyframes cloud-note-glow {
+  from { opacity:.30 }
+  to { opacity:.68 }
 }
 .journey-running .cloud-panorama { animation:cloud-panorama var(--journey-time) linear both }
 .journey-running .cloud-foreground { animation:cloud-foreground var(--journey-time) linear both }
@@ -235,9 +262,9 @@ button:disabled { cursor:default }
   100% { transform:translate3d(0,0,0) scale(1) }
 }
 @keyframes cloud-foreground {
-  0% { opacity:.77; transform:translate3d(5.5vw,2.5vh,0) scale(1.21) }
-  34% { opacity:.74; transform:translate3d(1vw,2.1vh,0) scale(1.18) }
-  72% { opacity:.55; transform:translate3d(-5vw,.8vh,0) scale(1.16) }
+  0% { opacity:.24; transform:translate3d(5.5vw,2.5vh,0) scale(1.21) }
+  34% { opacity:.2; transform:translate3d(1vw,2.1vh,0) scale(1.18) }
+  72% { opacity:.13; transform:translate3d(-5vw,.8vh,0) scale(1.16) }
   100% { opacity:0; transform:translate3d(-7.5vw,-.6vh,0) scale(1.13) }
 }
 
@@ -370,7 +397,7 @@ button:disabled { cursor:default }
 #openingSound[aria-pressed="true"] { color:#d6fff3; background:#215b62f5 }
 
 @media (orientation:portrait),(max-width:600px) and (min-height:420px) {
-  .cloud-scape { --sky-position:15.5% 50% }
+  .cloud-scape { --sky-position:15.5% 50%; --near-note:20% 15%; --far-note:155% 22% }
   .journey { --scene-span:99vw; --shot-width:min(87vw,480px) }
   .journey-panel { grid-template-columns:1fr; justify-items:center; gap:clamp(11px,2.45dvh,24px) }
   .journey-copy { justify-self:center; text-align:center; transform:translateZ(24px) }
@@ -388,6 +415,7 @@ button:disabled { cursor:default }
   #openingControls { top:max(4px,env(safe-area-inset-top)); right:max(10px,env(safe-area-inset-right)) }
 }
 @media (prefers-reduced-motion:reduce) {
+  .cloud-mist,.cloud-note-light { animation:none }
   .journey-running * { animation-duration:0s!important }
 }
 </style>
@@ -396,6 +424,8 @@ button:disabled { cursor:default }
 <div class="cloud-scape" aria-hidden="true">
   <div class="cloud-panorama"></div>
   <div class="cloud-foreground"></div>
+  <div class="cloud-mist"></div>
+  <div class="cloud-note-light"></div>
 </div>
 <div class="studio" id="studio">
   <header class="studio-head">
