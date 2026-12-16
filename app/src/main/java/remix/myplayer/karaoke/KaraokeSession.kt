@@ -639,6 +639,7 @@ class KaraokeSession private constructor(private val context:Context){
    val offset=(meta.getDouble("offset")*44100+offsetMs*44.1).roundToLong()
    try {
     RandomAccessFile(voice,"r").use { vocals ->
+     vocals.seek(44)
      RandomAccessFile(music,"r").use { backing ->
       RandomAccessFile(part,"rw").use { output ->
        output.setLength(44)

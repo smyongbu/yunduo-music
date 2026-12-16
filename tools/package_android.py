@@ -38,6 +38,38 @@ def verify_web_assets(apk, web_root):
         raise ValueError('APK 的网页资源与当前源码不一致：' + '、'.join(changed))
 
 
+def dex_defines(data, expected):
+    """用 DEX 类定义表核对实际定义，排除只有引用没有打包的情况。"""
+    _, strings = struct.unpack_from('<II', data, 0x38)
+    _, types = struct.unpack_from('<II', data, 0x40)
+    count, classes = struct.unpack_from('<II', data, 0x60)
+    for entry in range(classes, classes + count * 32, 32):
+        type_id = struct.unpack_from('<I', data, entry)[0]
+        string_id = struct.unpack_from('<I', data, types + type_id * 4)[0]
+        offset = struct.unpack_from('<I', data, strings + string_id * 4)[0]
+        while data[offset] & 0x80:
+            offset += 1
+        offset += 1
+        descriptor = data[offset:data.index(0, offset)]
+        if descriptor in expected:
+            yield descriptor
+
+
+def verify_startup_classes(apk):
+    expected = {
+        b'Lremix/myplayer/App_GeneratedInjector;',
+        b'Lremix/myplayer/ui/activity/ComposeActivity_GeneratedInjector;',
+        b'Lremix/myplayer/service/MusicService_GeneratedInjector;',
+    }
+    found = set()
+    for name in apk.namelist():
+        if re.fullmatch(r'classes\d*\.dex', name):
+            found.update(dex_defines(apk.read(name), expected))
+    if missing := expected - found:
+        names = ', '.join(name.decode('ascii') for name in sorted(missing))
+        raise ValueError('APK 缺少 Hilt 启动类：' + names)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', type=Path, required=True)
@@ -79,6 +111,7 @@ def main():
         run([args.build_tools / 'zipalign.exe', '-c', '-P', '16', '4', part])
         with zipfile.ZipFile(part) as apk:
             assert apk.testzip() is None, 'APK损坏'
+            verify_startup_classes(apk)
             verify_web_assets(apk, root / 'web')
             required_native = {
                 'libblur.so', 'libc++_shared.so', 'libkaraoke_separation.so', 'libkaraoke_work.so',
