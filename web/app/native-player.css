@@ -1824,12 +1824,11 @@
     flex-direction:column;
   }
   &[data-title="录音详情"]:has(.take-sound-page:not([hidden],.take-swipe-preview)) #toolBody {
-    padding-bottom:0;
     flex:1 0 auto;
     display:flex;
     flex-direction:column;
   }
-  & #toolBody:has(> .take-editor-nav:not([hidden])) {touch-action:pan-y pinch-zoom}
+  & #toolBody:has(> .take-editor-nav:not([hidden])) {touch-action:pan-y pinch-zoom;padding-bottom:0}
   #toolBody.take-swipe-active {position:relative;clip-path:inset(0);user-select:none}
   #toolBody .take-swipe-preview {position:absolute;inset-inline:clamp(14px,4.5cqw,22px);pointer-events:none}
   #toolBody .take-sound-page.take-swipe-preview {display:flex;flex-direction:column;justify-content:end;bottom:0}
@@ -1964,6 +1963,7 @@
   .take-cover-editor,.take-work-form {min-width:0}
   .take-work-form {margin-top:20px}
   .take-work-identity {display:grid;--take-field-height:49px;--take-cover-size:calc(2 * var(--take-field-height));grid-template-columns:var(--take-cover-size) minmax(0,1fr);grid-template-rows:min-content 1fr;gap:0 16px;align-items:start;margin-bottom:16px}
+  &[data-title="录音详情"] .take-work-identity {margin-bottom:4px}
   .take-work-identity .take-work-artwork {--sleeve:var(--take-cover-size);grid-row:span 2}
   .take-work-identity .take-cover-editor {grid-row:span 2;align-self:start}
   .take-cover-actions {display:grid;justify-items:center}
@@ -1997,11 +1997,19 @@
   .take-extra-actions > .tool-action:is(.take-export-edited,.take-edit-lyrics,.take-delete) {grid-column:span 6}
   .take-extra-actions .take-delete {color:var(--take-warning)}
   .take-extra-actions > :is(.take-note-score,.take-work-form) {grid-column:1 / -1}
-  .take-export-format {min-width:0;margin:20px 0 0;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
-  .take-export-choices {display:flex;gap:8px;margin-top:6px}
-  .take-export-choices label {display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-height:48px;border:1px solid var(--take-line);border-radius:10px;color:var(--take-ink)}
-  .take-export-choices label:has(:checked) {background:var(--take-raised)}
-  .take-export-choices label:has(:disabled) {opacity:.5}
+  .take-management fieldset {min-width:0;margin:0 0 10px;padding:0;border:0;color:var(--take-muted);font-size:.86rem}
+  .take-management legend {float:left;display:flex;align-items:center;min-height:48px;margin:0;padding:0 12px 0 0;font:inherit}
+  .take-export-choices {display:flex;gap:8px}
+  .take-export-choices :is(label,button) {
+    display:flex;flex:1;align-items:center;justify-content:center;gap:6px;
+    min-width:0;min-height:48px;padding:3px 0;border:1px solid var(--take-line);border-radius:12px;
+    color:var(--take-ink);background:var(--take-surface);font:inherit;
+  }
+  .take-export-choices input {margin:0;accent-color:var(--take-mint)}
+  .take-export-choices label:has(:checked) {background:var(--take-mint-surface);border-color:var(--take-mint);font-weight:600}
+  .take-export-choices button {flex-direction:column;gap:1px}
+  .take-export-choices small {font-size:.75rem;color:var(--take-mint)}
+  .take-export-choices button:disabled small {color:var(--take-muted)}
 }
 
 #phoneApp[data-ui-theme="light"] .phone-dialog-layer > .take-detail-backdrop {

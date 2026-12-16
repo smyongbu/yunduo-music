@@ -1441,7 +1441,7 @@
       if (!visible.length) {
         const empty = takeElement('div','take-empty');
         empty.append(takeArtwork({index:0},true), takeElement('strong','',rows.length ? '这里暂时没有录音' : forSong ? '这首歌还没有录音' : '还没有录音'),
-          takeElement('span','take-meta',view.playlist ? '完成保存后，作品会出现在这里。' : rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
+          takeElement('span','take-meta',view.playlist ? '保存后，作品会出现在这里。' : rows.length ? '切换到「' + (activeFilter === 'ready' ? '未修音' : '已完成作品') + '」查看其他录音。' : '在 K 歌页完成一次跟唱，录音就会出现在这里。'));
         list.append(empty);
       }
     }
@@ -1708,31 +1708,49 @@
     }
     return {body,fields};
   }
-  function renderWorkFields(container,row,getTrack,editor,more,backingUrl,player,trimSource,timeline,lyricTools,onPublished) {
-    const {getTrim,isDenoised}=player;
-    const formats = ['wav','mp3','flac'];
-    const formatKey = 'karaoke-work-export-format';
-    const savedFormat = localStorage.getItem(formatKey);
-    let exportFormat = formats.includes(savedFormat) ? savedFormat : 'wav';
-    const formatGroup = takeElement('fieldset','take-export-format');
-    formatGroup.append(takeElement('legend','','生成格式'));
+  function workOptions(title, name, options, selected) {
+    const group = takeElement('fieldset','take-export-'+name);
     const choices = takeElement('div','take-export-choices');
-    for (const format of formats) {
+    group.append(takeElement('legend','',title),choices);
+    for (const [value,caption] of options) {
       const label = takeElement('label','');
       const radio = document.createElement('input');
       radio.type = 'radio';
-      radio.name = 'work-export-format';
-      radio.value = format;
-      radio.checked = format === exportFormat;
-      radio.onchange = () => {
-        exportFormat = format;
-        localStorage.setItem(formatKey,format);
-      };
-      label.append(radio,document.createTextNode(format.toUpperCase()));
+      radio.name = 'work-export-'+name;
+      radio.value = value;
+      radio.checked = value === selected;
+      label.append(radio,document.createTextNode(caption));
       choices.append(label);
     }
-    formatGroup.append(choices);
-    const saveLabel = '完成保存';
+    return group;
+  }
+
+  function renderWorkFields(container,row,{getTrack,showCorrection},editor,more,backingUrl,player,trimSource,timeline,lyricTools,onPublished) {
+    const {getTrim,isDenoised}=player;
+    const versionGroup = workOptions('人声版本','version',[['voice','原声版'],['tuned','AI 修音版']],
+      row.hasCorrection ? 'tuned' : 'voice');
+    const tuned = versionGroup.querySelector('input[value="tuned"]');
+    const prepare = button('AI 修音版',showCorrection);
+    const hint = takeElement('small','');
+    prepare.append(hint);
+    prepare.setAttribute('aria-haspopup','dialog');
+    tuned.parentElement.after(prepare);
+    function refreshVersion() {
+      const available = row.hasCorrection;
+      if (available && tuned.disabled && !versionGroup.disabled) tuned.checked = true;
+      tuned.disabled = !available;
+      tuned.parentElement.hidden = !available;
+      prepare.hidden = available;
+      prepare.disabled = !canCorrect(row);
+      hint.textContent = prepare.disabled ? '缺少参考' : takeState(row) === 'running' ? '查看进度' : '去修音';
+    }
+    const formats = ['wav','mp3','flac'];
+    const formatKey = 'karaoke-work-export-format';
+    const savedFormat = localStorage.getItem(formatKey);
+    const formatGroup = workOptions('生成格式','format',formats.map(format => [format,format.toUpperCase()]),
+      formats.includes(savedFormat) ? savedFormat : 'wav');
+    formatGroup.onchange = event => localStorage.setItem(formatKey,event.target.value);
+    const saveLabel = '保存作品';
     const {body,fields} = takeMetadataFields(container,row,editor);
     const draftKey = row.example ? 'karaoke-work:'+(row.draftId || row.id) : null;
     const recordingDuration = row.example && !row.useRealStems ? Math.min(8,row.duration) : row.duration;
@@ -1752,7 +1770,8 @@
       player.refreshLyrics();
     });
     const exportArea=takeElement('section','take-management');
-    container.append(exportArea,formatGroup);
+    exportArea.append(versionGroup,formatGroup);
+    container.append(exportArea,more);
     const feedback=takeElement('p','take-meta');
     feedback.setAttribute('role','status');
     let pendingSave=Promise.resolve();
@@ -1785,10 +1804,10 @@
     });
     trimSource?.addEventListener('take-trim-change',autoSave);
     const publish=action(exportArea,saveLabel,async()=>{
-      const format = exportFormat;
+      const format = formatGroup.querySelector(':checked').value;
       const denoise = isDenoised();
-      const track = getTrack(denoise);
-      publish.disabled=true;
+      const track = getTrack(tuned.checked,denoise);
+      versionGroup.disabled = formatGroup.disabled = publish.disabled = true;
       publish.textContent='正在生成音乐文件…';
       try {
         feedback.textContent='正在准备音乐文件…';
@@ -1815,10 +1834,10 @@
         const mixOffset = track.key === 'mix' && (mixSettings?.musicGain ?? 1) > 0
           ? time => timeline.songTime(time) - (Number(row.offset) || 0) - (mixSettings?.offsetMs || 0)/1000
           : undefined;
-        const {lyricEdits: draftLyrics, ...fields} = work;
+        const {lyricEdits: draftLyrics, ...metadata} = work;
         const cues = lyricTools.mergeLyricEdits(sourceCues(),draftLyrics);
         const lyricCues = lyricTools.completedLyricCues(cues,range,mixOffset,takeLyricLimit);
-        const completedWork = {...fields,lyricCues,lyrics:lyricCues.map(cue => cue.text).filter(Boolean).join('\n'),denoise};
+        const completedWork = {...metadata,lyricCues,lyrics:lyricCues.map(cue => cue.text).filter(Boolean).join('\n'),denoise};
         const tags=await waveTags(completedWork,picture);
         const name=work.title.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').slice(0,100)+'.'+format;
         if (native) {
@@ -1860,11 +1879,12 @@
       }
       finally {
         publish.textContent=saveLabel;
-        publish.disabled=false;
+        versionGroup.disabled = formatGroup.disabled = publish.disabled = false;
       }
     });
     publish.classList.add('take-work-export');
     exportArea.append(feedback);
+    return refreshVersion;
   }
   async function requestDesktopCorrection(row,voice,signal) {
     const id = crypto.randomUUID();
@@ -2406,7 +2426,10 @@
       function closeCorrection() {
         shade.remove();
         sheet.inert = false;
-        if (sheet.open && opener?.isConnected) opener.focus({preventScroll:true});
+        if (sheet.open && opener?.isConnected) {
+          const target = opener.hidden ? details.querySelector('.take-export-version input:checked') : opener;
+          target?.focus({preventScroll:true});
+        }
       }
       correctionDialog.onclose = closeCorrection;
       function showCorrection() {
@@ -2508,13 +2531,13 @@
       sound.append(playerBox);
       const details = recordingEditors(body,sound,editorPlayer.pause,editorPlayer.refreshLyrics);
       const more = takeElement('div','take-extra-actions');
-      function getTrack(denoise) {
-        if (corrected) return {key:'tuned',audio:corrected};
+      function getTrack(useTuned,denoise) {
+        if (useTuned) return {key:'tuned',audio:corrected};
         if (native && row.mixed && !denoise) return {key:'mix'};
         return {key:'voice',audio:voice};
       }
-      renderWorkFields(details,row,getTrack,editor,more,backingUrl,editorPlayer,playerBox,recordingTiming(row),lyricTools,onPublished);
-      details.insertBefore(more,details.querySelector('.take-export-format'));
+      const refreshVersion = renderWorkFields(details,row,{getTrack,showCorrection},editor,more,backingUrl,
+        editorPlayer,playerBox,recordingTiming(row),lyricTools,onPublished);
       const exportVoice = action(more,'导出清唱',() => {
         if (native) return perform('recordExport',{id:row.id,kind:'voice'});
         const ext = voice.type.includes('wav') ? '.wav' : voice.type.includes('mp4') ? '.m4a' : voice.type.includes('ogg') ? '.ogg' : '.webm';
@@ -2623,6 +2646,7 @@
         if (state === 'running' && correctionDialog.open && startFocused) closeButton.focus();
         run.textContent = native ? (state === 'failed' ? '重试 Diff-Pitcher 修音' : 'Diff-Pitcher 模型修音') :
           state === 'failed' ? '重试修音' : state === 'ready' ? '重新修音' : '一键修音';
+        refreshVersion();
         exportTuned.hidden = !corrected;
         more.classList.toggle('two-columns',Boolean(corrected));
         remove.disabled = state === 'running';

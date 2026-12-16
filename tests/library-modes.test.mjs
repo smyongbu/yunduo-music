@@ -58,6 +58,11 @@ function installBridge() {
       }
       if (action === 'recordWork') take.work = args.work;
       if (action === 'recordPublish') {
+        if (this.failNextPublish) {
+          this.failNextPublish = false;
+          setTimeout(() => window.NativeMusic.receive('reply',{id,ok:false,error:'模拟作品写入失败'}),0);
+          return;
+        }
         replies.recordings.unshift({id:'published',completedFile:args.name,
           title:args.work.title,work:args.work,duration:2,created:3});
       }
@@ -206,6 +211,8 @@ async function checkRecordingCorrection() {
       expect(window.MusicHost.calls.find(item => item.action === 'recordCancel')?.args.id === id,'取消当前录音的修音任务');
       await find('.take-correction .take-run:not([hidden])');
       expect(sheet.querySelector('.take-correct-cancel').hidden,'取消后可再修音');
+      sheet.querySelector('[aria-label="关闭"]').click();
+      await new Promise(resolve => setTimeout(resolve,30));
       const more = await find('.take-extra-actions');
       const infoTab = [...document.querySelectorAll('.take-editor-nav button')].find(button => button.textContent === '歌曲信息');
       infoTab.click();
@@ -218,11 +225,21 @@ async function checkRecordingCorrection() {
       expect(mix.open && mix.querySelectorAll('input').length === 3, '混音设置可展开');
       const visibleAction = name => [...more.querySelectorAll('button:not([hidden])')].find(b=>b.textContent===name);
       expect(!visibleAction('导出修音清唱'),'未生成修音时隐藏修音清唱');
+      const versions = await find('.take-export-version');
+      const original = versions.querySelector('[value="voice"]');
+      const tuned = versions.querySelector('[value="tuned"]');
+      expect(original.checked && tuned.disabled,'未生成修音时只能保存原声');
+      versions.querySelector('button').click();
+      expect(sheet.open,'从保存选项直接打开修音弹窗');
       actions[0].click();
+      expect(original.checked && tuned.disabled,'修音中不能选用未完成的音轨');
       window.NativeMusic.receive('reply',{id:window.MusicHost.correcting,ok:true,data:123});
       await find('.take-correction[data-state="ready"]');
       sheet.querySelector('[aria-label="关闭"]').click();
       await new Promise(resolve=>setTimeout(resolve,30));
+      expect(tuned.checked && !tuned.disabled && versions.querySelector('button').hidden,'修音就绪后默认选中 AI 修音版');
+      original.parentElement.click();
+      expect(original.checked && !tuned.checked,'可以切回原声版');
       expect(!document.querySelector('.take-management select') && !visibleAction('重新修音'),'去掉音轨下拉框和重新修音入口');
       visibleAction('导出清唱').click();
       visibleAction('导出修音清唱').click();
@@ -268,8 +285,31 @@ async function checkWorkLyricsAndMix() {
   const recut = document.querySelector('.take-lyrics-window[open]');
   expect([...recut.querySelectorAll('textarea')].some(field => field.value==='手改第二句'),'改动剪辑后应保留手改歌词');
   recut.querySelector('.take-run').click();
-  button('完成保存').click();
-  const published = await wait(() => calls.find(call => call.action==='recordPublish'),'完成保存');
+  const version = document.querySelector('.take-export-version');
+  const format = document.querySelector('.take-export-format');
+  const save = button('保存作品');
+  expect(version.querySelector(':checked').value==='voice','切换标签和剪辑后保留原声选择');
+  const title = document.querySelector('.take-work-identity .tool-field input');
+  const previousTitle = title.value;
+  title.value = '';
+  save.click();
+  await wait(() => !save.disabled,'空歌名校验');
+  expect(document.activeElement===title && document.querySelector('.take-management .take-meta').textContent==='请填写歌名',
+    '歌名为空时提示补填并聚焦歌名');
+  title.value = previousTitle;
+  format.querySelector('[value="mp3"]').click();
+  window.MusicHost.failNextPublish = true;
+  save.click();
+  expect(save.disabled && version.disabled && format.disabled,'保存时锁定人声和格式');
+  await wait(() => !save.disabled,'保存失败后允许重试');
+  const original = calls.find(call => call.action==='recordPublish');
+  expect(original?.args.kind==='voice' && original.args.name.endsWith('.mp3'),'已有修音时仍可保存原声版 MP3');
+  expect(!version.disabled && !format.disabled,'失败后可重新选择版本和格式');
+  version.querySelector('[value="tuned"]').click();
+  format.querySelector('[value="wav"]').click();
+  save.click();
+  const published = await wait(() => calls.filter(call => call.action==='recordPublish')[1],'保存作品');
+  expect(published.args.kind==='tuned' && published.args.name.endsWith('.wav'),'保存 AI 修音版使用修音轨');
   expect(published.args.work.lyricCues[0].time===0 &&
     published.args.work.lyricCues[0].text==='手改第二句','成品歌词从剪辑起点重新计时');
   const workState = {song:{id:'published',title:'测试作品'},mode:1, position:.9,duration:2};
@@ -292,6 +332,10 @@ async function checkWorkLyricsAndMix() {
   (await wait(info,'重新进入歌曲信息')).click();
   mix = document.querySelector('.take-extra-actions > details');
   expect([...mix.querySelectorAll('input')].map(el=>el.value).join(',')==='87.5,0,-318','成功的混音参数应回填');
+  document.querySelector('.take-export-version input[value="voice"]').click();
+  button('保存作品').click();
+  const mixed = await wait(() => calls.filter(call => call.action==='recordPublish')[2],'保存已有混音');
+  expect(mixed.args.kind==='mix','原声版继续使用已生成的原声混音');
 }
 
 test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', {
