@@ -1819,23 +1819,24 @@
     }
   }
   &:is([data-title="录音详情"],[data-title="剪辑录音"], [data-title="修改基本信息"]) #toolBody {margin-top:8px}
-  &[open]:has(.take-sound-page:not([hidden],.take-swipe-preview)) {
-    display:flex !important;
-    flex-direction:column;
+  &[open][data-title="录音详情"]:has(.take-editor) {display:flex !important;flex-direction:column;overflow:hidden}
+  &[data-title="录音详情"] #toolBody:has(> .take-editor) {
+    display:flex;flex:1;flex-direction:column;min-height:0;padding-bottom:0;
   }
-  &[data-title="录音详情"]:has(.take-sound-page:not([hidden],.take-swipe-preview)) #toolBody {
-    flex:1 0 auto;
-    display:flex;
-    flex-direction:column;
+  .take-editor {display:flex;flex:1;flex-direction:column;min-height:0}
+  .take-editor-viewport {flex:1;min-height:0;overflow:clip;touch-action:pan-y pinch-zoom}
+  .take-editor-track {
+    display:grid;grid-template-columns:repeat(2,100%);grid-template-rows:minmax(0,1fr);
+    height:100%;transform:translateX(calc(-100% * var(--take-editor-progress,0)));
   }
-  & #toolBody:has(> .take-editor-nav:not([hidden])) {touch-action:pan-y pinch-zoom;padding-bottom:0}
-  #toolBody.take-swipe-active {position:relative;clip-path:inset(0);user-select:none}
-  #toolBody .take-swipe-preview {position:absolute;inset-inline:clamp(14px,4.5cqw,22px);pointer-events:none}
-  #toolBody .take-sound-page.take-swipe-preview {display:flex;flex-direction:column;justify-content:end;bottom:0}
-  .take-sound-page:not([hidden]) {display:flex;flex-direction:column;flex:1}
+  .take-editor-track > section {
+    min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y pinch-zoom;
+  }
+  .take-editor.is-dragging {user-select:none}
+  .take-sound-page {display:flex;flex-direction:column}
   .take-player {display:flex;flex-direction:column;flex:1}
   .take-listen-lyrics {flex:1;min-height:68px;position:relative;--lyric-blue:#529bff}
-  .take-listen-lyrics > div {position:absolute;inset:4px 0;overflow:hidden;overflow-anchor:none;padding-inline:1.4%;mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%)}
+  .take-listen-lyrics > div {position:absolute;inset:4px 0;overflow:hidden;overflow-anchor:none;padding-inline:1.4%;touch-action:pan-y pinch-zoom;mask-image:linear-gradient(transparent,#000 8%,#000 82%,transparent 98%)}
   .take-listen-lyrics > div:not(.plain)::before,.take-listen-lyrics > div:not(.plain)::after {content:"";display:block}
   .take-listen-lyrics > div::before {height:calc(19% - 1.5em)}
   .take-listen-lyrics > div::after {height:81%}
@@ -1951,12 +1952,18 @@
   .take-correction {margin:14px 0 0;padding:14px 16px;border-radius:14px;background:var(--take-surface)}
   .take-editor-nav {
     --take-editor-gap:4px;
-    position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--take-editor-gap);
+    position:relative;display:grid;flex:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--take-editor-gap);
     padding:3px;background:var(--take-surface);border-radius:12px
   }
   .take-editor-indicator {
     position:absolute;inset:3px auto 3px 3px;width:calc((100% - 6px - var(--take-editor-gap))/2);
-    border-radius:9px;background:var(--take-raised);pointer-events:none
+    border-radius:9px;background:var(--take-raised);pointer-events:none;
+    transform:translateX(calc((100% + var(--take-editor-gap)) * var(--take-editor-progress,0)));
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .take-editor:not(.is-dragging) :is(.take-editor-indicator,.take-editor-track) {
+      transition:transform 220ms cubic-bezier(.22,.8,.25,1);
+    }
   }
   .take-editor-nav button {position:relative;min-height:48px;border:0;border-radius:9px;background:transparent;color:var(--take-muted);font:inherit;font-weight:600}
   .take-editor-nav button[aria-pressed="true"] {color:var(--take-ink)}

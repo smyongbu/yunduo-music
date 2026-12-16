@@ -186,8 +186,78 @@ async function checkLibraryCoverRefresh() {
   await wait(() => image()?.naturalWidth, '封面来源恢复后应重新加载');
 }
 
+async function checkRecordingTabTransition() {
+  const find = async selector => {
+    const end = performance.now()+2500;
+    while (!document.querySelector(selector)) {
+      if (performance.now()>end) throw Error('未找到 '+selector);
+      await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    return document.querySelector(selector);
+  };
+  (await find('#libraryMenu')).click();
+  [...(await find('#libraryDrawer')).querySelectorAll('button')]
+    .find(button=>button.textContent==='我的录音').click();
+  (await find('[data-take="has-model"]')).click();
+  const nav=await find('.take-editor-nav');
+  const dialog=nav.closest('dialog');
+  await Promise.all(dialog.getAnimations().map(animation=>animation.finished));
+  const [audio,info]=nav.querySelectorAll('button');
+  const indicator=nav.querySelector('.take-editor-indicator');
+  const sound=dialog.querySelector('.take-sound-page');
+  const details=dialog.querySelector('.take-info-page');
+  const anchors=[dialog,dialog.querySelector('#toolTitle'),nav];
+  const positions=()=>anchors.map(element=>element.getBoundingClientRect().top);
+  const fixed=positions();
+  const expect=(value,message)=>{if(!value)throw Error(message);};
+  const stable=()=>expect(positions().every((top,index)=>Math.abs(top-fixed[index])<1),
+    '切换时弹窗顶边、标题和按钮应保持原位');
+  const left=element=>element.getBoundingClientRect().left;
+  const start=left(indicator);
+  const soundLeft=left(sound);
+
+  info.click();
+  const highlight=indicator.getAnimations().find(animation=>animation.transitionProperty==='transform');
+  expect(highlight,'点击标签时高亮应连续滑动');
+  const contents=dialog.querySelector('.take-editor-track');
+  const slide=contents?.getAnimations().find(animation=>animation.transitionProperty==='transform');
+  expect(slide,'点击标签时内容应和高亮一起滑动');
+  for(const animation of [highlight,slide]){
+    animation.pause();
+    animation.currentTime=animation.effect.getTiming().duration/2;
+  }
+  stable();
+  const progress=(left(indicator)-start)/(left(info)-left(audio));
+  const contentProgress=(soundLeft-left(sound))/sound.getBoundingClientRect().width;
+  expect(progress>0 && progress<1 && Math.abs(progress-contentProgress)<.03,
+    '中途画面应显示同一步进的高亮和内容');
+
+  for(const animation of [highlight,slide])animation.play();
+  const frame=()=>new Promise(requestAnimationFrame);
+  audio.click();
+  await frame();
+  info.click();
+  await frame();
+  audio.click();
+  await frame();
+  await Promise.allSettled([indicator,contents].flatMap(element=>
+    element.getAnimations().map(animation=>animation.finished)));
+  stable();
+  expect(audio.getAttribute('aria-pressed')==='true' && !sound.inert && details.inert &&
+    Math.abs(left(indicator)-start)<1 && Math.abs(left(sound)-soundLeft)<1,
+    '快速切换后应停在最后一次点选的标签 '+JSON.stringify({
+      selected:audio.getAttribute('aria-pressed'), soundInactive:sound.inert, infoInactive:details.inert,
+      indicatorOffset:left(indicator)-start, soundOffset:left(sound)-soundLeft
+    }));
+}
+
 async function checkRecordingCorrection() {
   const expect = (value, label) => { if (!value) throw Error(label); };
+  const closeCorrection = async sheet => {
+    const closed = new Promise(resolve=>sheet.addEventListener('close',resolve,{once:true}));
+    sheet.querySelector('[aria-label="关闭"]').click();
+    await closed;
+  };
   const find = async selector => {
     const end = performance.now() + 4000;
     for (;;) {
@@ -221,8 +291,7 @@ async function checkRecordingCorrection() {
     if (id === 'missing-model') {
       expect(at('.take-detail-backdrop', innerHeight), '没有封面时，默认背景也应铺到底边');
       expect(!actions.length && sheet.textContent.includes('从文件夹安装修音模型'), '缺少资源时只提示安装');
-      sheet.querySelector('[aria-label="关闭"]').click();
-      await new Promise(resolve => setTimeout(resolve, 30));
+      await closeCorrection(sheet);
       (await find('#toolClose')).click();
       await find('.take-row');
       expect(!document.querySelector('.take-detail-backdrop'), '返回列表时移除录音封面');
@@ -249,8 +318,7 @@ async function checkRecordingCorrection() {
       expect(window.MusicHost.calls.find(item => item.action === 'recordCancel')?.args.id === id,'取消当前录音的修音任务');
       await find('.take-correction .take-run:not([hidden])');
       expect(sheet.querySelector('.take-correct-cancel').hidden,'取消后可再修音');
-      sheet.querySelector('[aria-label="关闭"]').click();
-      await new Promise(resolve => setTimeout(resolve,30));
+      await closeCorrection(sheet);
       const more = await find('.take-extra-actions');
       const infoTab = [...document.querySelectorAll('.take-editor-nav button')].find(button => button.textContent === '歌曲信息');
       infoTab.click();
@@ -273,8 +341,7 @@ async function checkRecordingCorrection() {
       expect(original.checked && tuned.disabled,'修音中不能选用未完成的音轨');
       window.NativeMusic.receive('reply',{id:window.MusicHost.correcting,ok:true,data:123});
       await find('.take-correction[data-state="ready"]');
-      sheet.querySelector('[aria-label="关闭"]').click();
-      await new Promise(resolve=>setTimeout(resolve,30));
+      await closeCorrection(sheet);
       expect(tuned.checked && !tuned.disabled && versions.querySelector('button').hidden,'修音就绪后默认选中 AI 修音版');
       original.parentElement.click();
       expect(original.checked && !tuned.checked,'可以切回原声版');
@@ -438,3 +505,5 @@ test('安卓曲库、模式切换与 Diff-Pitcher 修音入口', options, () =>
   runLibraryChecks([checkLibrary, checkRecordingCorrection, checkWorkLyricsAndMix]));
 test('曲库和伴奏准备进度刷新保留已加载的封面', options, () =>
   runLibraryChecks([checkLibraryCoverRefresh]));
+test('录音编辑标签同步滑动并支持打断', options, () =>
+  runLibraryChecks([checkRecordingTabTransition]));

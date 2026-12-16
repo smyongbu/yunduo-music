@@ -1569,112 +1569,80 @@
     return editor;
   }
   function recordingEditors(body, sound, pause, refreshLyrics) {
+    const editor = takeElement('div','take-editor');
     const nav = takeElement('nav','take-editor-nav');
     nav.setAttribute('aria-label','录音编辑页面');
+    const viewport = takeElement('div','take-editor-viewport');
+    const track = takeElement('div','take-editor-track');
     const details = takeElement('section','take-info-page');
-    details.hidden = true;
     const indicator = takeElement('span','take-editor-indicator');
     indicator.setAttribute('aria-hidden','true');
-    const indicatorTransform = progress =>
-      'translateX(calc((100% + var(--take-editor-gap)) * '+progress+'))';
-    let swipe;
-    let finishTransition;
-    const select = info => {
-      if (info) pause?.();
-      else refreshLyrics();
-      sound.hidden = info;
-      details.hidden = !info;
+    const setProgress = progress => {
+      editor.style.setProperty('--take-editor-progress',String(Math.max(0,Math.min(1,progress))));
+    };
+    let selectedInfo, swipe;
+    function select(info) {
+      setProgress(Number(info));
+      if (selectedInfo === info) return;
+      selectedInfo = info;
+      const outgoing = info ? sound : details;
+      if (outgoing.contains(document.activeElement)) {
+        (info ? infoButton : audioButton).focus({preventScroll:true});
+      }
+      sound.inert = info;
+      details.inert = !info;
       audioButton.setAttribute('aria-pressed',String(!info));
       infoButton.setAttribute('aria-pressed',String(info));
-      indicator.style.transform = indicatorTransform(Number(info));
-    };
-    const choose = info => {
-      if (swipe?.incoming) return;
-      finishTransition?.();
-      select(info);
-    };
-    const audioButton = button('编辑声音',() => choose(false));
-    const infoButton = button('歌曲信息',() => choose(true));
+      if (info) pause?.();
+      else refreshLyrics();
+    }
+    const audioButton = button('编辑声音',() => select(false));
+    const infoButton = button('歌曲信息',() => select(true));
     nav.append(indicator,audioButton,infoButton);
-    body.append(nav,sound,details);
-    const swipeTabPosition = (toInfo,progress) => toInfo ? progress : 1-progress;
-    body.onpointerdown = event => {
-      if (!nav.isConnected || sheet.dataset.title !== '录音详情' || !event.isPrimary || event.button !== 0 ||
+    track.append(sound,details);
+    viewport.append(track);
+    editor.append(nav,viewport);
+    body.append(editor);
+    select(false);
+
+    viewport.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0 ||
           event.target.closest('button,input,textarea,select,label,a,[contenteditable]')) return;
-      finishTransition?.();
-      swipe = {id:event.pointerId,x:event.clientX,y:event.clientY};
+      swipe = {id:event.pointerId,x:event.clientX,y:event.clientY,width:viewport.getBoundingClientRect().width};
     };
-    body.onpointermove = event => {
+    viewport.onpointermove = event => {
       if (swipe?.id !== event.pointerId) return;
-      const x = event.clientX-swipe.x, y = event.clientY-swipe.y;
-      if (!swipe.incoming) {
+      const x = swipe.x-event.clientX, y = event.clientY-swipe.y;
+      if (swipe.start == null) {
         if (Math.max(Math.abs(x),Math.abs(y)) < 8) return;
-        const toInfo = details.hidden;
-        if (Math.abs(x) < Math.abs(y)*1.5 || (toInfo ? x >= 0 : x <= 0)) {
+        if (Math.abs(x) < Math.abs(y)*1.5 || (selectedInfo ? x >= 0 : x <= 0)) {
           swipe = null;
           return;
         }
-        const incoming = toInfo ? details : sound;
-        const outgoing = toInfo ? sound : details;
-        const width = outgoing.offsetWidth;
-        Object.assign(swipe,{incoming,outgoing,toInfo,width,
-          scale:width/outgoing.getBoundingClientRect().width,direction:toInfo ? -1 : 1});
-        body.classList.add('take-swipe-active');
-        incoming.classList.add('take-swipe-preview');
-        incoming.inert = true;
-        incoming.hidden = false;
-        incoming.style.top = nav.offsetTop+nav.offsetHeight+'px';
-        body.setPointerCapture(event.pointerId);
+        // 从当前画面接手正在收尾的动画，避免手指按下时跳到目标位置。
+        const transform = new DOMMatrixReadOnly(getComputedStyle(track).transform);
+        swipe.start = -transform.m41/track.offsetWidth;
+        editor.classList.add('is-dragging');
+        viewport.setPointerCapture(event.pointerId);
       }
-      const {incoming,outgoing,toInfo,width,scale,direction} = swipe;
-      swipe.distance = Math.min(width,Math.max(0,x*scale*direction));
-      outgoing.style.transform = 'translateX('+swipe.distance*direction+'px)';
-      incoming.style.transform = 'translateX('+(swipe.distance-width)*direction+'px)';
-      indicator.style.transform = indicatorTransform(swipeTabPosition(toInfo,swipe.distance/width));
+      swipe.offset = x/swipe.width;
+      setProgress(swipe.start+swipe.offset);
     };
     function endSwipe(event) {
       if (swipe?.id !== event.pointerId) return;
-      const {incoming,outgoing,toInfo,width,distance,direction} = swipe;
+      const offset = swipe.offset;
       swipe = null;
-      if (!incoming) return;
-      const commit = event.type === 'pointerup' && distance >= width*.25;
-      const destination = commit ? width : 0;
-      const animations = [];
-      const finish = () => {
-        if (finishTransition !== finish) return;
-        finishTransition = null;
-        for (const animation of animations) animation.cancel();
-        for (const page of [incoming,outgoing]) page.style.removeProperty('transform');
-        incoming.style.removeProperty('top');
-        incoming.classList.remove('take-swipe-preview');
-        incoming.inert = false;
-        body.classList.remove('take-swipe-active');
-        if (commit && nav.isConnected) select(toInfo);
-        else {
-          incoming.hidden = true;
-          indicator.style.transform = indicatorTransform(Number(!toInfo));
-        }
-      };
-      finishTransition = finish;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        finish();
-        return;
-      }
-      const timing = {duration:220,easing:'cubic-bezier(.22,.8,.25,1)',fill:'forwards'};
-      const targets = [
-        [outgoing,'translateX('+destination*direction+'px)'],
-        [incoming,'translateX('+(destination-width)*direction+'px)'],
-        [indicator,indicatorTransform(swipeTabPosition(toInfo,destination/width))]
-      ];
-      for (const [element,transform] of targets) {
-        animations.push(element.animate([{transform:element.style.transform},{transform}],timing));
-      }
-      animations[0].onfinish = finish;
+      if (offset == null) return;
+      editor.classList.remove('is-dragging');
+      const forward = selectedInfo ? -offset : offset;
+      select(event.type === 'pointerup' && forward >= .25 ? !selectedInfo : selectedInfo);
     }
-    body.onpointerup = endSwipe;
-    body.onpointercancel = endSwipe;
-    body.onlostpointercapture = endSwipe;
-    select(false);
+    viewport.onpointerup = endSwipe;
+    viewport.onpointercancel = endSwipe;
+    viewport.onlostpointercapture = event => {
+      // 触摸命中的子元素会先隐式捕获，转交时它的事件也会冒泡。
+      if (event.target === viewport) endSwipe(event);
+    };
     return details;
   }
   function recordingSourceLyrics(row) {
