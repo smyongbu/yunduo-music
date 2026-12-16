@@ -21,6 +21,15 @@ def run(arguments):
     return result.stdout.decode('utf-8', errors='replace')
 
 
+def verify_offline_launcher(build_tools, apk, badging):
+    manifest = run([build_tools / 'aapt2.exe', 'dump', 'xmltree', '--file', 'AndroidManifest.xml', apk])
+    launchers = re.findall(r'android:name(?:\([^)]*\))?="android\.intent\.category\.LAUNCHER"', manifest)
+    if len(launchers) != 1 or "launchable-activity: name='remix.myplayer.ui.activity.ComposeActivity'" not in badging:
+        raise ValueError('离线 APK 应仅包含云朵音乐的桌面入口')
+    if 'leakcanary' in manifest.lower():
+        raise ValueError('离线 APK 仍包含 LeakCanary 诊断组件')
+
+
 def verify_web_assets(apk, web_root):
     changed = []
     for path in sorted(web_root.rglob('*')):
@@ -97,6 +106,8 @@ def main():
                 shutil.copyfileobj(source, output, 1024 * 1024)
         badging = run([args.build_tools / 'aapt2.exe', 'dump', 'badging', part])
         assert "name='xyz.karaoke.music.debug'" in badging, '包名不匹配'
+        if args.offline:
+            verify_offline_launcher(args.build_tools, part, badging)
         root = Path(__file__).resolve().parents[1]
         source = (root / 'app/build.gradle.kts').read_text(encoding='utf-8')
         code = int(re.search(r'versionCode\s*=\s*(\d+)', source)[1])

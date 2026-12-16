@@ -26,6 +26,7 @@ fun readProperties(file: File): Properties {
 }
 
 val properties = readProperties(rootProject.file("local.properties"))
+val offlineModelAssets = providers.gradleProperty("offlineModelAssets").orNull
 
 kotlin {
     compilerOptions {
@@ -36,7 +37,7 @@ kotlin {
 android {
     namespace = "remix.myplayer"
     sourceSets["main"].assets.srcDir(rootProject.file("web"))
-    providers.gradleProperty("offlineModelAssets").orNull?.let {
+    offlineModelAssets?.let {
         sourceSets["main"].assets.srcDir(rootProject.file(it))
     }
     sourceSets["main"].kotlin.srcDir(rootProject.file("third-party/taglib/src/main/java"))
@@ -230,7 +231,9 @@ dependencies {
     }
     implementation(libs.timber)
 
-    debugImplementation(libs.leakcanary)
+    if (offlineModelAssets == null) {
+        debugImplementation(libs.leakcanary)
+    }
 
     val normalImplementation by configurations
     normalImplementation(libs.bugly)
